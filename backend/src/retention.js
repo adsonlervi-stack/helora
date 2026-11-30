@@ -13,7 +13,7 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
 /** Caminho do arquivo no bucket a partir da URL pública do Supabase Storage. */
 function storagePath(url) {
-  const m = /\/storage\/v1\/object\/public\/media\/(.+)$/.exec(String(url || "").split("?")[0]);
+  const m = /\/(?:storage\/v1\/object\/public|arquivos)\/media\/(.+)$/.exec(String(url || "").split("?")[0]);
   return m ? decodeURIComponent(m[1]) : null;
 }
 

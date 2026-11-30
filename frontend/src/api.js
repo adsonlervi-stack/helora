@@ -2,8 +2,6 @@ import axios from "axios";
 import { supabase } from "./supabaseClient.js";
 
 export const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:4000";
-/** Link de arquivo com o endereço do Helora (troca o do Supabase, inclusive os que chegam em tempo real). */
-export const fileUrl = (u) => (typeof u === "string" ? u.replace(/https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/(media|crm-files|avatars)\//, `${API_BASE}/arquivos/$1/`) : u);
 
 export const api = axios.create({
   baseURL: `${API_BASE}/api`

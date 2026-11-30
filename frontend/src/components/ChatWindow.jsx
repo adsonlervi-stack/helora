@@ -10,7 +10,7 @@ import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
 import QuickReplies from "./QuickReplies.jsx";
 import { SendTemplateSheet } from "./WaTemplates.jsx";
-import { waTemplates, fileUrl } from "../api.js";
+import { waTemplates } from "../api.js";
 import Avatar from "./Avatar.jsx";
 import ClientPanel from "./ClientPanel.jsx";
 import TransferModal from "./TransferModal.jsx";
@@ -222,14 +222,14 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
         ) : (
           <>
             {message.mediaUrl && message.mediaType === "image" && (
-              <ChatImage src={fileUrl(message.mediaUrl)} />
+              <ChatImage src={message.mediaUrl} />
             )}
             {!message.mediaUrl && message.extra?.pendingMedia && <PendingMedia message={message} onDownload={onDownload} />}
-            {message.mediaUrl && isSticker && <img src={fileUrl(message.mediaUrl)} alt="Figurinha" className="bubble-sticker" loading="lazy" />}
-            {message.mediaUrl && message.mediaType === "video" && <video src={fileUrl(message.mediaUrl)} controls className="bubble-media-video" />}
-            {message.mediaUrl && message.mediaType === "audio" && <audio src={fileUrl(message.mediaUrl)} controls className="bubble-media-audio" />}
+            {message.mediaUrl && isSticker && <img src={message.mediaUrl} alt="Figurinha" className="bubble-sticker" loading="lazy" />}
+            {message.mediaUrl && message.mediaType === "video" && <video src={message.mediaUrl} controls className="bubble-media-video" />}
+            {message.mediaUrl && message.mediaType === "audio" && <audio src={message.mediaUrl} controls className="bubble-media-audio" />}
             {message.mediaUrl && message.mediaType === "document" && (
-              <a href={fileUrl(message.mediaUrl)} target="_blank" rel="noreferrer" className="bubble-media-doc">📄 Abrir documento</a>
+              <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="bubble-media-doc">📄 Abrir documento</a>
             )}
             {!message.mediaUrl && message.mediaType && pending && <div className="bubble-media-doc">📎 Enviando anexo…</div>}
 

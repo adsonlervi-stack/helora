@@ -29,7 +29,7 @@ import { startBillingScheduler, markInvoicePaid } from "./billing.js";
 import { supabase as db } from "./config/db.js";
 import { supabase } from "./config/db.js";
 import { sendEmail, sendMail, emailConfigured } from "./email.js";
-import { rewriteFileUrls, serveFile } from "./fileProxy.js";
+import { serveFile } from "./fileProxy.js";
 import { startSupportWatcher } from "./governance.js";
 
 const PORT = process.env.PORT || 4000;
@@ -81,8 +81,6 @@ app.use(
   })
 );
 app.use(express.json());
-// Links de arquivos com o endereço do Helora (esconde o Supabase)
-app.use("/api", rewriteFileUrls);
 
 // Rotas
 app.use("/api/admin", adminRoutes);

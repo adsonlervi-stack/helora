@@ -4,27 +4,15 @@ import { Readable } from "stream";
 
 const SB = () => String(process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const BUCKETS = new Set(["media", "crm-files", "avatars"]);
-// qualquer projeto *.supabase.co (inclui links antigos de antes da migração)
-const SB_RE = /https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/(media|crm-files|avatars)\//g;
-
-export const filesBase = (req) => (process.env.FILES_PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
-
-function mapDeep(v, fn, depth = 0) {
-  if (depth > 12 || v == null) return v;
-  if (typeof v === "string") return fn(v);
-  if (Array.isArray(v)) return v.map((x) => mapDeep(x, fn, depth + 1));
-  if (typeof v === "object" && v.constructor === Object) { const o = {}; for (const k in v) o[k] = mapDeep(v[k], fn, depth + 1); return o; }
-  return v;
-}
-
-/** Middleware: troca links nas respostas (Supabase -> Helora) e nos pedidos (Helora -> Supabase). */
-export function rewriteFileUrls(req, res, next) {
-  const base = filesBase(req);
-  const toSb = new RegExp(base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/arquivos/(media|crm-files|avatars)/", "g");
-  if (req.body && typeof req.body === "object") req.body = mapDeep(req.body, (s) => (s.includes("/arquivos/") ? s.replace(toSb, (_, b) => `${SB()}/storage/v1/object/public/${b}/`) : s));
-  const json = res.json.bind(res);
-  res.json = (body) => json(mapDeep(body, (s) => (s.includes(".supabase.co/storage/") ? s.replace(SB_RE, (_, b) => `${base}/arquivos/${b}/`) : s)));
-  next();
+/** Endereço público dos arquivos novos (FILES_PUBLIC_URL > BACKEND_PUBLIC_URL > Railway). */
+export const filesBase = () => (process.env.FILES_PUBLIC_URL || process.env.BACKEND_PUBLIC_URL || "https://backend-production-b42a.up.railway.app").replace(/\/$/, "");
+/** Link do Helora para um arquivo salvo no Storage. */
+export const heloraFileUrl = (bucket, path) => `${filesBase()}/arquivos/${bucket}/${path}`;
+/** Caminho no bucket a partir de qualquer um dos dois formatos de link. */
+export function storagePathOf(url, bucket) {
+  const u = String(url || "").split("?")[0];
+  const m = new RegExp(`/(?:storage/v1/object/public|arquivos)/${bucket}/(.+)$`).exec(u);
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
 /** GET /arquivos/:bucket/* — repassa o arquivo (com suporte a Range para vídeo/áudio). */

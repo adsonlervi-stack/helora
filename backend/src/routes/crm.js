@@ -943,7 +943,7 @@ router.post("/by-conversation/:convId", async (req, res) => {
 const MEDIA_HOST = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 function cleanMsgFiles(list) {
   if (!Array.isArray(list)) return [];
-  return list.slice(0, 5).filter((f) => f && typeof f.url === "string" && (!MEDIA_HOST || f.url.startsWith(MEDIA_HOST))).map((f) => ({
+  return list.slice(0, 5).filter((f) => f && typeof f.url === "string" && (!MEDIA_HOST || f.url.startsWith(MEDIA_HOST) || f.url.includes("/arquivos/media/"))).map((f) => ({
     url: f.url.slice(0, 600), name: String(f.name || "arquivo").slice(0, 120), type: String(f.type || "").slice(0, 80)
   }));
 }

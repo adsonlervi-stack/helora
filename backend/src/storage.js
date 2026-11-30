@@ -1,5 +1,6 @@
 import { supabase } from "./config/db.js";
 import { v4 as uuid } from "uuid";
+import { heloraFileUrl, storagePathOf } from "./fileProxy.js";
 
 const MEDIA_BUCKET = "media";
 const AVATAR_BUCKET = "avatars";
@@ -38,8 +39,8 @@ export async function uploadMedia({ accountId, buffer, extension, contentType })
   });
   if (error) throw error;
 
-  const { data } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path);
-  return data.publicUrl;
+  // Arquivos novos saem com o endereço do Helora (/arquivos/...); os antigos continuam como estão.
+  return heloraFileUrl(MEDIA_BUCKET, path);
 }
 
 /**
@@ -60,8 +61,7 @@ export async function uploadAvatar({ accountId, userId, buffer, extension, conte
   });
   if (error) throw error;
 
-  const { data } = supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path);
-  return `${data.publicUrl}?v=${Date.now()}`;
+  return `${heloraFileUrl(AVATAR_BUCKET, path)}?v=${Date.now()}`;
 }
 
 /** Arquivos do CRM ficam num bucket próprio (fora da limpeza de 90 dias dos anexos de chat). */
@@ -71,9 +71,9 @@ export async function uploadCrmFile({ accountId, buffer, extension, contentType 
   const path = `${accountId}/${uuid()}.${extension}`;
   const { error } = await supabase.storage.from(bucket).upload(path, buffer, { contentType, upsert: false });
   if (error) throw error;
-  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  return heloraFileUrl(bucket, path);
 }
 export async function removeCrmFile(url) {
-  const m = /\/object\/public\/crm-files\/(.+)$/.exec(String(url || "").split("?")[0]);
-  if (m) await supabase.storage.from("crm-files").remove([decodeURIComponent(m[1])]).catch(() => {});
+  const path = storagePathOf(url, "crm-files");
+  if (path) await supabase.storage.from("crm-files").remove([path]).catch(() => {});
 }
