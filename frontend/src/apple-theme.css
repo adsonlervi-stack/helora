@@ -3945,3 +3945,18 @@ html[data-theme="dark"] .goal-track.pipe { background: rgba(255,255,255,.08); }
 .home-goal-dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .home-goal-dot.ok { color: #1f9d55; } .home-goal-dot.warn { color: #d97706; }
 html[data-theme="dark"] .home-goal { border-color: rgba(255,255,255,.1); }
+
+/* Ausência */
+.away-tab { display: flex; flex-direction: column; gap: 10px; max-width: 880px; }
+.away-intro { margin: 0 0 6px; font-size: 13.5px; color: var(--text-muted, #6e6e73); line-height: 1.5; }
+.away-sec { margin-top: 12px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted, #8e8e93); }
+.away-sec small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+.away-list { border: 1px solid rgba(0,0,0,.08); border-radius: 14px; background: var(--surface, #fff); overflow: hidden; }
+.away-row { padding: 12px 16px; border-bottom: 1px solid rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 10px; }
+.away-row:last-child { border-bottom: 0; }
+.away-head { display: flex; align-items: center; gap: 12px; }
+.away-head b { display: block; font-size: 14px; font-weight: 600; }
+.away-head small { display: block; font-size: 12px; color: var(--text-muted, #8e8e93); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.away-state { font-size: 12px; color: var(--text-muted, #8e8e93); }
+.away-row textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(0,0,0,.12); font: inherit; font-size: 13.5px; background: var(--surface, #fff); color: var(--text, #1d1d1f); }
+html[data-theme="dark"] .away-list, html[data-theme="dark"] .away-row textarea { border-color: rgba(255,255,255,.12); }

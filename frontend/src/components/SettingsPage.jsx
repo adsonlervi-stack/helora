@@ -15,9 +15,10 @@ import {
   Smartphone,
   Pencil,
   KeyRound,
-  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search } from "lucide-react";
+  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon } from "lucide-react";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
+import { AwayTab } from "./Away.jsx";
 import { getWebhooks, createWebhook, updateWebhook, deleteWebhook, testWebhook } from "../api.js";
 import { AccessLogList } from "./AdminPage.jsx";
 import { crm as crmApi } from "../api.js";
@@ -87,6 +88,7 @@ const CARDS = [
     icon: MessagesSquare
   },
   { key: "perms", label: "Abas do atendente", desc: "O que o atendente pode ver no menu", icon: ShieldCheck },
+  { key: "away", label: "Ausência", desc: "Online/ausente e mensagem automática quando o atendente ou setor está ausente", icon: Moon },
   { key: "goals", label: "Metas", desc: "Metas de vendas em valor e quantidade, medidas pelo CRM", icon: Target, ownerOnly: true },
   { key: "access", label: "Log de acessos", desc: "Quem entrou no sistema, quando e de onde (IP)", icon: History },
   { key: "labels", label: "Etiquetas", desc: "Categorize as conversas por cor", icon: Tag },
@@ -113,7 +115,7 @@ const CARDS = [
   { key: "api", label: "API e integrações", desc: "Chave, webhooks e documentação da API", icon: Plug, ownerOnly: true }
 ];
 
-export default function SettingsPage({ onGoToChannels, canManage = false, apiEnabled = false }) {
+export default function SettingsPage({ onGoToChannels, canManage = false, apiEnabled = false, profile = null }) {
   const [tab, setTab] = useState(null);
   const [cfgQ, setCfgQ] = useState("");
   useEffect(() => {
@@ -166,6 +168,7 @@ export default function SettingsPage({ onGoToChannels, canManage = false, apiEna
       {tab === "notify" && <NotifyTab />}
       {tab === "labels" && <LabelsTab />}
       {tab === "perms" && canManage && <AgentTabsTab />}
+      {tab === "away" && <AwayTab canManage={canManage} profile={profile} />}
       {tab === "goals" && canManage && <GoalsTab />}
       {tab === "access" && canManage && <AccessTab />}
       {tab === "departments" && <DepartmentsTab />}

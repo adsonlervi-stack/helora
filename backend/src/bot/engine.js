@@ -91,7 +91,7 @@ export async function handleIncoming(accountId, conversation, rawText, send) {
       if (route.departmentId) patch.departmentId = route.departmentId;
       await updateConversation(accountId, conversation.id, patch).catch(() => {});
       Object.assign(conversation, patch);
-      return null;
+      // segue para o aviso de horário/ausência; como está em modo humano, o bot não responde depois
     }
   }
 
@@ -116,6 +116,19 @@ export async function handleIncoming(accountId, conversation, rawText, send) {
   }
 
   if (conversation.mode === "human") {
+    // Atendente (ou setor) ausente: avisa o cliente, no máximo uma vez a cada 2h por conversa.
+    try {
+      const { awayTextFor } = await import("../presence.js");
+      const away = await awayTextFor(accountId, conversation);
+      if (away) {
+        const vars = conversation.flowVars || {};
+        const last = vars.__awayAt ? new Date(vars.__awayAt).getTime() : 0;
+        if (Date.now() - last >= 2 * 3600 * 1000) {
+          await updateConversation(accountId, conversation.id, { flowVars: { ...vars, __awayAt: new Date().toISOString() } }).catch(() => {});
+          return away;
+        }
+      }
+    } catch (err) { console.error("[Ausência] erro:", err.message); }
     // Um atendente humano assumiu a conversa, o bot fica em silêncio.
     return null;
   }

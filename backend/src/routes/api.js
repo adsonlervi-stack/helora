@@ -397,6 +397,32 @@ router.delete("/departments/:id", requireOwner, async (req, res) => {
 
 // ---------- Equipe (atendentes + setores de cada um) ----------
 
+// Presença (online/ausente) e mensagens de ausência
+router.post("/presence", async (req, res) => {
+  const { ping, goOffline } = await import("../presence.js");
+  if (req.body?.offline) goOffline(req.userId); else ping(req.accountId, req.userId, req.body?.idleMs);
+  res.json({ ok: true });
+});
+router.get("/presence", async (req, res) => {
+  const { onlineIds } = await import("../presence.js");
+  res.json({ online: onlineIds(req.accountId) });
+});
+router.get("/away-messages", async (req, res) => {
+  try { const { getAwayConfig } = await import("../presence.js"); res.json(await getAwayConfig(req.accountId)); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.put("/away-messages", async (req, res) => {
+  try {
+    const { getAwayConfig, saveAwayConfig } = await import("../presence.js");
+    const isMgr = req.role === "owner" || req.isSuperAdmin;
+    const cur = await getAwayConfig(req.accountId), b = req.body || {};
+    // Atendente comum só mexe na própria mensagem.
+    const next = isMgr ? { users: { ...cur.users, ...(b.users || {}) }, departments: { ...cur.departments, ...(b.departments || {}) } }
+      : { ...cur, users: { ...cur.users, ...(b.users?.[req.userId] ? { [req.userId]: b.users[req.userId] } : {}) } };
+    res.json(await saveAwayConfig(req.accountId, next));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.get("/team", async (req, res) => {
   const team = await listTeam(req.accountId);
   // Gestor vê o e-mail de login de cada um (pra saber com qual entrar).

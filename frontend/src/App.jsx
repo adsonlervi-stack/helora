@@ -37,6 +37,7 @@ import TermsGate from "./components/TermsGate.jsx";
 import InstallPrompt from "./components/InstallPrompt.jsx";
 import NotifyPrompt from "./components/NotifyPrompt.jsx";
 import ConnectionsPage from "./components/ConnectionsPage.jsx";
+import { usePresence } from "./components/Away.jsx";
 import IaHeloraPage from "./components/IaHeloraPage.jsx";
 
 export default function App() {
@@ -54,6 +55,8 @@ export default function App() {
     window.addEventListener("popstate", on);
     return () => window.removeEventListener("popstate", on);
   }, []);
+  // Presença: online enquanto o painel está aberto e a pessoa mexe nele (15 min parado = ausente)
+  usePresence(!!profile?.id && !profile?.isSuperAdmin);
   const [billingBlocked, setBillingBlocked] = useState(false);
   const [tabs, setTabs] = useState({ enabledTabs: null, agentTabs: null });
   useEffect(() => {
@@ -414,7 +417,7 @@ export default function App() {
           )}
           {activeSection === "deals" && <DealsPage onOpenConversation={openConversation} />}
           {activeSection === "settings" && (
-            <SettingsPage onGoToChannels={() => setSection("channels")} canManage={profile.role === "owner" || profile.isSuperAdmin} apiEnabled={!!profile.isSuperAdmin || !!tabs.enabledTabs?.includes("api")} />
+            <SettingsPage profile={profile} onGoToChannels={() => setSection("channels")} canManage={profile.role === "owner" || profile.isSuperAdmin} apiEnabled={!!profile.isSuperAdmin || !!tabs.enabledTabs?.includes("api")} />
           )}
           {activeSection === "channels" && <ChannelsPage />}
           {activeSection === "reports" && <ReportsPage />}

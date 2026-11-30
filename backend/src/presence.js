@@ -1,0 +1,58 @@
+// Presença dos atendentes: online se o painel está aberto (ping nos últimos 3 min)
+// e a pessoa mexeu no mouse/teclado nos últimos 15 min. Fica em memória.
+import { supabase } from "./config/db.js";
+import { getIntegration, saveIntegration } from "./integrations/store.js";
+
+const IDLE_MS = 15 * 60 * 1000;
+const SEEN_MS = 3 * 60 * 1000;
+const STARTED = Date.now(); // logo após reiniciar ninguém pingou ainda: não dá ausência nos 3 primeiros minutos
+const seen = new Map(); // userId -> { accountId, seenAt, activeAt }
+
+export function ping(accountId, userId, idleMs = 0) {
+  const now = Date.now();
+  seen.set(userId, { accountId, seenAt: now, activeAt: now - Math.max(0, Math.min(Number(idleMs) || 0, 24 * 3600e3)) });
+}
+export function goOffline(userId) { seen.delete(userId); }
+export function isOnline(userId) {
+  const s = seen.get(userId); if (!s) return false;
+  const now = Date.now();
+  return now - s.seenAt < SEEN_MS && now - s.activeAt < IDLE_MS;
+}
+export function onlineIds(accountId) {
+  return [...seen.entries()].filter(([id, s]) => s.accountId === accountId && isOnline(id)).map(([id]) => id);
+}
+
+// Mensagens de ausência: { users: { [id]: { enabled, text } }, departments: { [id]: { enabled, text } } }
+export async function getAwayConfig(accountId) {
+  const c = (await getIntegration(accountId, "away_messages").catch(() => null))?.config || {};
+  return { users: c.users || {}, departments: c.departments || {} };
+}
+export async function saveAwayConfig(accountId, cfg) {
+  const clean = (o) => Object.fromEntries(Object.entries(o || {}).slice(0, 500).map(([k, v]) => [k, { enabled: !!v?.enabled, text: String(v?.text || "").slice(0, 1000) }]));
+  const out = { users: clean(cfg.users), departments: clean(cfg.departments) };
+  await saveIntegration(accountId, "away_messages", out);
+  return out;
+}
+
+export const DEFAULT_AWAY = "Olá! No momento estou ausente, mas já já retorno e continuo o seu atendimento. 🙂";
+
+/** Texto de ausência para a conversa, ou null se alguém responsável está online / nada configurado. */
+export async function awayTextFor(accountId, conversation) {
+  if (Date.now() - STARTED < SEEN_MS) return null;
+  const cfg = await getAwayConfig(accountId);
+  const agent = conversation.assignedAgentId;
+  if (agent) {
+    const u = cfg.users[agent];
+    if (!u?.enabled || isOnline(agent)) return null;
+    return u.text || DEFAULT_AWAY;
+  }
+  const dep = conversation.departmentId;
+  if (dep) {
+    const d = cfg.departments[dep];
+    if (!d?.enabled) return null;
+    const { data } = await supabase.from("profile_departments").select("profile_id").eq("department_id", dep);
+    if ((data || []).some((r) => isOnline(r.profile_id))) return null;
+    return d.text || DEFAULT_AWAY;
+  }
+  return null;
+}
