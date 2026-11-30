@@ -266,13 +266,21 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
   };
   const [tab, setTab] = useState("instr");
   const [deps, setDeps] = useState([]);
+  const [vc, setVc] = useState({ humanDelay: true, listenAudio: true, replyAudio: "never", voice: "nova", speed: 1, useBrain: true });
+  useEffect(() => { if (a.id) aiPrompts.voice(a.id).then(setVc).catch(() => {}); }, [a.id]);
+  const [playing, setPlaying] = useState(false);
+  const preview = async () => {
+    setPlaying(true);
+    try { const blob = await aiPrompts.previewVoice({ voice: vc.voice, speed: vc.speed, text: `Oi! Aqui é ${f.name || "a assistente"}. Como posso te ajudar hoje?` }); const au = new Audio(URL.createObjectURL(blob)); au.onended = () => setPlaying(false); await au.play(); }
+    catch (e) { notify(errText(e), "error"); setPlaying(false); }
+  };
   const [busy, setBusy] = useState(false);
   useEffect(() => { getDepartments().then(setDeps).catch(() => {}); }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
     setBusy(true);
     try {
-      if (f.id) { await aiPrompts.update(f.id, f); await syncChannels(f.id); } else { const c = await aiPrompts.create(f); await syncChannels(c.id); setF({ ...f, id: c.id }); notify("Atendente criado. Agora alimente o conhecimento e teste.", "success"); setTab("know"); setBusy(false); return; }
+      if (f.id) { await aiPrompts.update(f.id, f); await syncChannels(f.id); await aiPrompts.saveVoice(f.id, vc); } else { const c = await aiPrompts.create(f); await syncChannels(c.id); await aiPrompts.saveVoice(c.id, vc).catch(() => {}); setF({ ...f, id: c.id }); notify("Atendente criado. Agora alimente o conhecimento e teste.", "success"); setTab("know"); setBusy(false); return; }
       notify("Salvo.", "success");
       onSaved();
     } catch (e) { notify(errText(e), "error"); }
@@ -307,6 +315,32 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
               );
             })}
           </Group>
+          <Group title="Áudio e voz">
+            <Row label="Ouvir os áudios do cliente"><Switch checked={vc.listenAudio} onChange={(v) => setVc({ ...vc, listenAudio: v })} /></Row>
+            <Row label="Responder por áudio">
+              <select value={vc.replyAudio} onChange={(e) => setVc({ ...vc, replyAudio: e.target.value })}>
+                <option value="never">Não, só texto</option>
+                <option value="when_audio">Quando o cliente mandar áudio</option>
+                <option value="always">Sempre</option>
+              </select>
+            </Row>
+            {vc.replyAudio !== "never" && <>
+              <Row label="Voz">
+                <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end" }}>
+                  <select value={vc.voice} onChange={(e) => setVc({ ...vc, voice: e.target.value })}>
+                    {[["nova", "Nova · feminina, jovem"], ["shimmer", "Shimmer · feminina, suave"], ["coral", "Coral · feminina, alegre"], ["sage", "Sage · feminina, calma"], ["alloy", "Alloy · neutra"], ["ash", "Ash · masculina, jovem"], ["echo", "Echo · masculina, suave"], ["onyx", "Onyx · masculina, grave"], ["fable", "Fable · masculina, expressiva"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                  <Button variant="secondary" disabled={playing} onClick={preview}>{playing ? "Tocando…" : "Ouvir"}</Button>
+                </div>
+              </Row>
+              <Row label="Velocidade">
+                <select value={vc.speed} onChange={(e) => setVc({ ...vc, speed: Number(e.target.value) })}>
+                  <option value={0.9}>Mais devagar</option><option value={1}>Normal</option><option value={1.1}>Mais rápida</option>
+                </select>
+              </Row>
+            </>}
+            <Row label="Ritmo humano (espera e mostra digitando…)"><Switch checked={vc.humanDelay !== false} onChange={(v) => setVc({ ...vc, humanDelay: v })} /></Row>
+          </Group>
           <Group title="Quando passar para uma pessoa" hint="Transfere quando o cliente pede ou quando a IA não sabe responder.">
             <Row label="Setor que recebe">
               <select value={f.transferDepartmentId || ""} onChange={set("transferDepartmentId")}><option value="">Fila geral</option>{deps.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
@@ -316,7 +350,12 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
           </Group>
         </>
       )}
-      {tab === "know" && f.id && <Knowledge agentId={f.id} isManager={isManager} />}
+      {tab === "know" && f.id && <>
+        <Group title="Cérebro da empresa">
+          <Row label="Usar também o Cérebro da empresa"><Switch checked={vc.useBrain !== false} disabled={!isManager} onChange={async (v) => { const n = { ...vc, useBrain: v }; setVc(n); try { await aiPrompts.saveVoice(f.id, n); notify(v ? "Vai usar o Cérebro da empresa e o conhecimento deste atendente." : "Vai usar só o conhecimento deste atendente.", "success"); } catch (e) { notify(errText(e), "error"); } }} /></Row>
+        </Group>
+        <Knowledge agentId={f.id} isManager={isManager} />
+      </>}
       {tab === "test" && f.id && <TestChat id={f.id} name={f.name} />}
     </Sheet>
   );
@@ -343,9 +382,9 @@ function TestChat({ id, name }) {
       <div className="ih-test-msgs">
         {!msgs.length && <div className="ap-empty">Escreva como se fosse o cliente. Ex.: "Oi, quero fazer seguro do meu carro"</div>}
         {msgs.map((m, i) => <div key={i} className={`ih-wa ${m.role} ${m.note ? "note" : ""}`}>{m.content}</div>)}
-        {busy && <div className="ih-wa assistant">digitando…</div>}
+        {busy && <div className="ih-wa assistant ih-typing"><i /><i /><i /></div>}
       </div>
-      <div className="cx-inline"><textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Mensagem do cliente" /><button className="pill-btn primary" disabled={busy || !text.trim()} onClick={send}><Send size={14} /></button></div>
+      <div className="ih-test-compose"><textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Escreva como se fosse o cliente…" /><button disabled={busy || !text.trim()} onClick={send} title="Enviar"><Send size={17} /></button></div>
     </div>
   );
 }

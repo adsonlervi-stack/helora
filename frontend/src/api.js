@@ -507,7 +507,10 @@ export const aiPrompts = {
   list: () => api.get("/ai/prompts").then((r) => r.data),
   create: (d) => api.post("/ai/prompts", d).then((r) => r.data),
   update: (id, d) => api.patch(`/ai/prompts/${id}`, d).then((r) => r.data),
-  remove: (id) => api.delete(`/ai/prompts/${id}`)
+  remove: (id) => api.delete(`/ai/prompts/${id}`),
+  voice: (id) => api.get(`/ai/prompts/${id}/voice`).then((r) => r.data),
+  saveVoice: (id, d) => api.put(`/ai/prompts/${id}/voice`, d).then((r) => r.data),
+  previewVoice: (d) => api.post("/ai/voice-preview", d, { responseType: "blob" }).then((r) => r.data)
 };
 export const getWebhooks = () => api.get("/webhooks").then((r) => r.data);
 export const createWebhook = (b) => api.post("/webhooks", b).then((r) => r.data);

@@ -27,6 +27,14 @@ import { updateConversation, recordFlowEvent, addLabelToConversation, listMessag
 import { aiChat, resolveAI, transcribeAudio } from "../aiClient.js";
 import { brainContext } from "../integrations/brain.js";
 
+/** Voz e cérebro do atendente IA (guardado em account_integrations, provider ai_voice_<id>). */
+export async function attendantSettings(accountId, promptId) {
+  if (!promptId) return { humanDelay: true, listenAudio: true, replyAudio: "never", voice: "nova", speed: 1, useBrain: true };
+  const { getIntegration } = await import("../integrations/store.js");
+  const c = (await getIntegration(accountId, `ai_voice_${promptId}`).catch(() => null))?.config || {};
+  return { humanDelay: c.humanDelay !== false, listenAudio: c.listenAudio !== false, replyAudio: ["never", "when_audio", "always"].includes(c.replyAudio) ? c.replyAudio : "never", voice: c.voice || "nova", speed: Number(c.speed) || 1, useBrain: c.useBrain !== false };
+}
+
 const HUMAN_TAG = "[[HUMANO]]";
 const DONE_TAG = "[[FIM]]";
 
@@ -45,6 +53,7 @@ async function aiTurn({ accountId, conversation, node, vars, dryRun, text, testH
     prompt = data || null;
   }
   const historySize = prompt?.history_size || 20;
+  const st = await attendantSettings(accountId, prompt?.id || null);
   let history = [];
   let lastIn = null;
   if (testHistory?.length) history = testHistory.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") })).filter((m) => m.content);
@@ -56,7 +65,7 @@ async function aiTurn({ accountId, conversation, node, vars, dryRun, text, testH
     // Áudio do cliente → transcreve e a IA responde em texto. Outras mídias → mensagem padrão.
     const transcripts = new Map();
     for (const m of recent) {
-      if (m.direction === "in" && m.mediaType === "audio" && !String(m.text || "").trim() && m.mediaUrl && m === lastIn) {
+      if (st.listenAudio && m.direction === "in" && m.mediaType === "audio" && !String(m.text || "").trim() && m.mediaUrl && m === lastIn) {
         const t = await transcribeAudio(m.mediaUrl).catch((err) => { console.warn("[IA] transcrição:", err.message); return null; });
         if (t) transcripts.set(m.id, t);
       }
@@ -78,7 +87,19 @@ async function aiTurn({ accountId, conversation, node, vars, dryRun, text, testH
   const instructions = prompt?.prompt || d.instructions || "";
   // Cérebro: busca o que a empresa alimentou (documentos, planilhas, sites, e-mails) sobre o que o cliente perguntou
   const lastUser = [...history].reverse().find((m) => m.role === "user")?.content || String(text || "");
-  const brain = lastUser ? await brainContext(accountId, lastUser.slice(-1500), 5, prompt?.id || null).catch(() => "") : "";
+  let brain = "";
+  if (lastUser) {
+    if (st.useBrain || !prompt?.id) brain = await brainContext(accountId, lastUser.slice(-1500), 5, prompt?.id || null).catch(() => "");
+    else {
+      // só o conhecimento deste atendente (sem o cérebro da empresa toda)
+      const { searchBrain } = await import("../integrations/brain.js");
+      const hits = await searchBrain(accountId, lastUser.slice(-1500), 10, prompt.id).catch(() => []);
+      const ids = [...new Set(hits.map((h) => h.doc_id))];
+      const { data: docs } = ids.length ? await supabase.from("brain_docs").select("id, agent_ids").in("id", ids) : { data: [] };
+      const own = new Set((docs || []).filter((d) => (d.agent_ids || []).includes(prompt.id)).map((d) => d.id));
+      brain = hits.filter((h) => own.has(h.doc_id)).slice(0, 5).map((h, i) => `[${i + 1}] ${h.title}${h.url ? ` (${h.url})` : ""}\n${h.content}`).join("\n\n---\n\n");
+    }
+  }
   const system = [
     `Você é o atendente virtual de ${acc?.name || "uma empresa"} no WhatsApp. Responda em português do Brasil, de forma natural, curta e humana (sem markdown além de *negrito*).`,
     instructions ? `PROMPT DA EMPRESA (siga à risca):\n${instructions}` : "",
@@ -98,7 +119,7 @@ async function aiTurn({ accountId, conversation, node, vars, dryRun, text, testH
     if (prompt.transfer_message_enabled === false) out = "";
     else if (prompt.transfer_message) out = prompt.transfer_message;
   }
-  return { text: out, port, prompt };
+  return { text: out, port, prompt, settings: st, clientSentAudio: lastIn?.mediaType === "audio" };
 }
 
 /** Acha o card do CRM do cliente pelo número do WhatsApp (últimos 8 dígitos). */
@@ -495,7 +516,42 @@ export async function testAttendant(accountId, promptId, messages) {
  * Pede um humano → transfere (setor do prompt) e a IA para de responder.
  */
 export async function runChannelAttendant({ accountId, conversation, promptId }) {
+  const t0 = Date.now();
   const r = await aiTurn({ accountId, conversation, node: { data: { promptId } }, vars: conversation.flowVars || {}, dryRun: false });
+  // Responder por áudio (voz da IA), só no WhatsApp
+  const wantAudio = r.text && conversation.platform === "whatsapp" && r.port !== "human" &&
+    (r.settings?.replyAudio === "always" || (r.settings?.replyAudio === "when_audio" && r.clientSentAudio));
+  // Ritmo humano: "digitando…" (ou "gravando áudio…") e espera proporcional ao tamanho da resposta
+  if (r.text && r.settings?.humanDelay !== false) {
+    const len = r.text.length;
+    const target = Math.min(wantAudio ? 14000 : 12000, 2500 + len * (wantAudio ? 55 : 45)) * (0.85 + Math.random() * 0.3);
+    const wait = Math.max(0, target - (Date.now() - t0));
+    if (conversation.platform === "whatsapp" && wait > 0) {
+      try {
+        const { sendPresence } = await import("../whatsapp/baileysClient.js");
+        const { whatsappChannel } = await import("../messaging.js");
+        const ch = await whatsappChannel(accountId, conversation);
+        await sendPresence(ch, conversation.externalId, wantAudio ? "recording" : "composing").catch(() => {});
+        await new Promise((ok) => setTimeout(ok, wait));
+        await sendPresence(ch, conversation.externalId, "paused").catch(() => {});
+      } catch { await new Promise((ok) => setTimeout(ok, wait)); }
+    } else if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+  }
+  if (wantAudio) {
+    try {
+      const { synthesizeSpeech } = await import("../aiClient.js");
+      const { uploadMedia } = await import("../storage.js");
+      const { sendWhatsAppMedia } = await import("../whatsapp/baileysClient.js");
+      const { whatsappChannel } = await import("../messaging.js");
+      const { addMessage } = await import("../config/db.js");
+      const buf = await synthesizeSpeech(r.text.replace(/\*/g, ""), { voice: r.settings.voice, speed: r.settings.speed });
+      const channelId = await whatsappChannel(accountId, conversation);
+      const waId = await sendWhatsAppMedia(channelId, conversation.externalId, { buffer: buf, mediaType: "audio", mimetype: "audio/ogg; codecs=opus" });
+      const mediaUrl = await uploadMedia({ accountId, buffer: buf, extension: "ogg", contentType: "audio/ogg" }).catch(() => null);
+      await addMessage({ accountId, conversationId: conversation.id, direction: "out", author: "bot", text: r.text, mediaUrl, mediaType: "audio", whatsappMessageId: waId, senderName: r.prompt?.name || "Helora IA", status: "sent" }).catch(() => {});
+      r.text = null;
+    } catch (e) { console.warn("[IA] resposta em áudio falhou, vai em texto:", e.message); }
+  }
   if (r.port === "human") {
     const patch = { mode: "human", isNew: false };
     if (r.prompt?.transfer_department_id) patch.departmentId = r.prompt.transfer_department_id;

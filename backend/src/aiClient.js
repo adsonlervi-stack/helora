@@ -124,3 +124,18 @@ export async function transcribeAudio(url) {
   if (!r.ok) throw new Error(data?.error?.message || `Falha na transcrição (${r.status})`);
   return String(data.text || "").trim() || null;
 }
+
+
+/** Voz da IA (OpenAI TTS). Devolve áudio OGG/Opus, o formato de nota de voz do WhatsApp. */
+export const TTS_VOICES = ["nova", "shimmer", "coral", "sage", "alloy", "ash", "echo", "onyx", "fable"];
+export async function synthesizeSpeech(text, { voice = "nova", speed = 1, format = "opus" } = {}) {
+  if (!process.env.OPENAI_API_KEY) throw new Error("Voz da IA não configurada no servidor.");
+  const r = await fetch("https://api.openai.com/v1/audio/speech", {
+    method: "POST",
+    headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ model: process.env.TTS_MODEL || "gpt-4o-mini-tts", voice: TTS_VOICES.includes(voice) ? voice : "nova", input: String(text).slice(0, 3800), speed: Math.min(1.5, Math.max(0.75, Number(speed) || 1)), response_format: format,
+      instructions: "Fale em português do Brasil, com tom simpático, natural e acolhedor, como um atendente de WhatsApp." })
+  });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e?.error?.message || `Falha na voz (${r.status})`); }
+  return Buffer.from(await r.arrayBuffer());
+}

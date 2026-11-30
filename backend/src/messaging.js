@@ -23,7 +23,7 @@ export function baileysQuoted(conversation, q) {
   };
 }
 
-async function whatsappChannel(accountId, conversation) {
+export async function whatsappChannel(accountId, conversation) {
   const channelId = conversation.channelId || (await getPrimaryWhatsAppChannel(accountId));
   if (!channelId) throw new Error("Nenhum dispositivo de WhatsApp conectado.");
   return channelId;

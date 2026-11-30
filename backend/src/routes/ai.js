@@ -74,4 +74,24 @@ router.delete("/prompts/:id", requireOwner, async (req, res) => {
   } catch (err) { fail(res, err); }
 });
 
+// Voz e cérebro do atendente IA
+router.get("/prompts/:id/voice", async (req, res) => {
+  const { attendantSettings } = await import("../bot/flowRunner.js");
+  res.json(await attendantSettings(req.accountId, req.params.id));
+});
+router.put("/prompts/:id/voice", requireOwner, async (req, res) => {
+  const { saveIntegration } = await import("../integrations/store.js");
+  const b = req.body || {};
+  const cfg = { humanDelay: b.humanDelay !== false, listenAudio: b.listenAudio !== false, replyAudio: ["never", "when_audio", "always"].includes(b.replyAudio) ? b.replyAudio : "never", voice: String(b.voice || "nova"), speed: Math.min(1.5, Math.max(0.75, Number(b.speed) || 1)), useBrain: b.useBrain !== false };
+  await saveIntegration(req.accountId, `ai_voice_${req.params.id}`, cfg);
+  res.json(cfg);
+});
+router.post("/voice-preview", async (req, res) => {
+  try {
+    const { synthesizeSpeech } = await import("../aiClient.js");
+    const buf = await synthesizeSpeech(String(req.body?.text || "Olá! Eu sou a assistente virtual. Como posso te ajudar hoje?").slice(0, 300), { voice: req.body?.voice, speed: req.body?.speed, format: "mp3" });
+    res.set("content-type", "audio/mpeg").send(buf);
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
 export default router;
