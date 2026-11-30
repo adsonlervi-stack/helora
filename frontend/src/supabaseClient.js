@@ -12,4 +12,8 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 // Chave "anon": só consegue LER (as policies de RLS no Supabase não
 // permitem escrita para esse papel). Toda escrita acontece através da
 // API REST do backend, que usa a service_role key.
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Sem a trava entre abas do navegador: com o Helora aberto em várias abas, essa trava
+// podia segurar o login e deixar a tela presa em "Carregando sua conta…".
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { lock: async (_name, _timeout, fn) => await fn() }
+});
