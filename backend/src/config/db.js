@@ -477,7 +477,11 @@ export async function listTeam(accountId) {
     .eq("account_id", accountId)
     .order("name");
   if (error) throw error;
+  // canais liberados para cada um (nenhum = todos)
+  const { data: pc } = await supabase.from("profile_channels").select("profile_id, channel_id").in("profile_id", data.map((p) => p.id));
+  const chOf = {}; for (const r of pc || []) (chOf[r.profile_id] ||= []).push(r.channel_id);
   return data.map((p) => ({
+    channelIds: chOf[p.id] || [],
     id: p.id,
     name: p.name,
     role: p.role,

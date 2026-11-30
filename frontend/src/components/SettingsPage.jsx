@@ -115,8 +115,14 @@ const CARDS = [
   { key: "api", label: "API e integrações", desc: "Chave, webhooks e documentação da API", icon: Plug, ownerOnly: true }
 ];
 
+const CFG_SLUGS = { aiagents: "atendentes-ia", attendance: "atendimento", notify: "notificacoes", auto: "respostas-automaticas", canned: "respostas-rapidas", perms: "abas-do-atendente", goals: "metas", access: "log-de-acessos", labels: "etiquetas", departments: "setores", team: "equipe", scheduled: "mensagens-agendadas", devices: "dispositivos", api: "api" };
+const CFG_BY_SLUG = Object.fromEntries(Object.entries(CFG_SLUGS).map(([k, v]) => [v, k]));
+
 export default function SettingsPage({ onGoToChannels, canManage = false, apiEnabled = false, profile = null }) {
-  const [tab, setTab] = useState(null);
+  // Subpágina no endereço: /configuracoes/equipe etc. (F5 volta para a mesma)
+  const [tab, setTabState] = useState(() => { const p = window.location.pathname.split("/").filter(Boolean); return p[0] === "configuracoes" && p[1] ? (CFG_BY_SLUG[p[1]] || null) : null; });
+  const setTab = (k) => { setTabState(k); try { const url = "/configuracoes" + (k ? "/" + (CFG_SLUGS[k] || k) : ""); if (window.location.pathname !== url) window.history.pushState(null, "", url); } catch {} };
+  useEffect(() => { const on = () => { const p = window.location.pathname.split("/").filter(Boolean); if (p[0] === "configuracoes") setTabState(p[1] ? (CFG_BY_SLUG[p[1]] || null) : null); }; window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on); }, []);
   const [cfgQ, setCfgQ] = useState("");
   useEffect(() => {
     const on = (e) => e.detail === "settings" && setTab(null);
@@ -737,6 +743,9 @@ function TeamTab({ canManage, profile }) {
   useEffect(() => { const f = () => presenceApi.online().then(setOnline); f(); const i = setInterval(f, 30000); return () => clearInterval(i); }, []);
   const [departments, setDepartments] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [channels, setChannels] = useState([]);
+  useEffect(() => { getChannels().then((l) => setChannels(Array.isArray(l) ? l : [])).catch(() => {}); }, []);
+  const chName = (id) => channels.find((c) => c.id === id)?.name || "Canal";
 
   const load = () => {
     getTeam().then(setTeam).catch(console.error);
@@ -774,6 +783,11 @@ function TeamTab({ canManage, profile }) {
                   {member.isSuperAdmin ? "Admin do sistema" : ROLE_LABEL[member.role]}
                 </span>
                 {member.email && <span className="team-member-email">{member.email}</span>}
+                <span className="team-channels" title="Canais que esta pessoa acessa">
+                  {member.role !== "agent" || !(member.channelIds || []).length
+                    ? <span className="team-ch all">Todos os canais</span>
+                    : member.channelIds.map((id) => <span key={id} className="team-ch">{chName(id)}</span>)}
+                </span>
               </div>
               {member.role === "agent" ? (
                 <div className="team-dept-chips">
