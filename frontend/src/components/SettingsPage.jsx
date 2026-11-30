@@ -791,24 +791,9 @@ function TeamTab({ canManage, profile }) {
               </div>
               {member.role === "agent" ? (
                 <div className="team-dept-chips">
-                  {departments.map((d) => {
-                    const active = member.departments.some((md) => md.id === d.id);
-                    return (
-                      <button
-                        key={d.id}
-                        className={`filter-tab ${active ? "active" : ""}`}
-                        onClick={() => canManage && toggleDept(member, d.id)}
-                        disabled={!canManage}
-                      >
-                        {d.name}
-                      </button>
-                    );
-                  })}
-                  {departments.length === 0 && (
-                    <span style={{ color: "var(--text-muted)", fontSize: 12 }}>
-                      Crie um setor primeiro na aba Setores.
-                    </span>
-                  )}
+                  {member.departments.length
+                    ? member.departments.map((d) => <span key={d.id} className="team-dept">{d.name}</span>)
+                    : <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Sem setor</span>}
                 </div>
               ) : (
                 <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Acesso total à empresa</span>
