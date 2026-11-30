@@ -1,5 +1,6 @@
 // Mensagens de ausência por atendente e por setor + presença (online/ausente).
 import React, { useEffect, useState } from "react";
+import { Clock } from "lucide-react";
 import { api, getTeam, getDepartments } from "../api.js";
 import { Switch, Sheet } from "./ui.jsx";
 import BusinessHoursEditor, { DEFAULT_HOURS } from "./BusinessHoursEditor.jsx";
@@ -65,7 +66,7 @@ export function AwayButton({ kind, id, name, label = "Ausência" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="resolve-btn team-edit-btn" onClick={() => setOpen(true)} title="Horário e mensagem de ausência">🌙 {label}</button>
+      <button type="button" className="resolve-btn team-edit-btn" onClick={() => setOpen(true)} title="Horário e mensagem de ausência"><Clock size={13} style={{ marginRight: 5, verticalAlign: -2 }} />{label}</button>
       {open && <Sheet title="Horário e ausência" subtitle={name} onClose={() => setOpen(false)} width={640}><AwayForm kind={kind} id={id} onSaved={() => setOpen(false)} /></Sheet>}
     </>
   );

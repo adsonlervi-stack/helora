@@ -19,6 +19,7 @@ import {
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
 import { AwayButton, OnlineDot, presenceApi } from "./Away.jsx";
+import { Sheet, Group, Row, Button } from "./ui.jsx";
 import { getWebhooks, createWebhook, updateWebhook, deleteWebhook, testWebhook } from "../api.js";
 import { AccessLogList } from "./AdminPage.jsx";
 import { crm as crmApi } from "../api.js";
@@ -690,73 +691,45 @@ function MemberEditor({ member, onClose, onSaved }) {
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-card deal-modal team-editor" onClick={(e) => e.stopPropagation()}>
-        <h3>Editar usuário</h3>
-        {member.email && <p style={{ marginTop: -6 }}>Login: {member.email}</p>}
-
-        <label className="login-field">
-          <span>Nome</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="login-field">
-          <span>Papel</span>
-          <select className="deal-stage-select" value={role} onChange={(e) => setRole(e.target.value)}>
+    <Sheet
+      title="Editar usuário"
+      subtitle={member.email ? `Login: ${member.email}` : undefined}
+      onClose={onClose}
+      width={600}
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>Fechar</Button>
+        <Button disabled={busy || !name.trim()} onClick={() => run(() => updateTeamMemberApi(member.id, { name, role, ...(role === "agent" ? perms : {}) }), "Dados salvos.", true)}>{busy ? "Salvando…" : "Salvar"}</Button>
+      </>}
+    >
+      {msg && msg.text && <div className={`admin-feedback ${msg.type}`} style={{ marginBottom: 12 }}>{msg.text}</div>}
+      <Group title="Dados">
+        <Row label="Nome"><input value={name} onChange={(e) => setName(e.target.value)} /></Row>
+        <Row label="Papel">
+          <select value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="agent">Atendente (vê só os setores dele)</option>
             <option value="owner">Gestor (vê tudo e administra a empresa)</option>
           </select>
-        </label>
-        <PermissionPicker value={perms} onChange={setPerms} opts={opts} role={role} />
-        <button
-          className="connect-btn"
-          disabled={busy || !name.trim()}
-          onClick={() => run(() => updateTeamMemberApi(member.id, { name, role, ...(role === "agent" ? perms : {}) }), "Dados salvos.")}
-        >
-          Salvar
-        </button>
-
-        <div className="team-editor-section">
-          <label className="login-field">
-            <span>Nova senha</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="mín. 6 caracteres" autoComplete="new-password" />
-          </label>
-          <button
-            className="resolve-btn"
-            disabled={busy || password.length < 6}
-            onClick={() =>
-              run(() => setTeamMemberPasswordApi(member.id, password), "Senha alterada.").then(() => setPassword(""))
-            }
-          >
-            Definir nova senha
-          </button>
+        </Row>
+      </Group>
+      {role === "agent" && <Group title="O que ele vê"><div style={{ padding: "4px 0" }}><PermissionPicker value={perms} onChange={setPerms} opts={opts} role={role} /></div></Group>}
+      <Group title="Senha" hint="Deixe em branco para manter a senha atual.">
+        <Row label="Nova senha">
+          <div style={{ display: "flex", gap: 8, width: "100%" }}>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="mín. 6 caracteres" autoComplete="new-password" style={{ flex: 1 }} />
+            <Button variant="secondary" disabled={busy || password.length < 6} onClick={() => run(() => setTeamMemberPasswordApi(member.id, password), "Senha alterada.").then(() => setPassword(""))}>Definir</Button>
+          </div>
+        </Row>
+      </Group>
+      <Group title="Remover acesso" hint="Ele perde o acesso; as conversas continuam na empresa.">
+        <div style={{ padding: "6px 0" }}>
+          {!confirmRemove
+            ? <Button variant="danger" disabled={busy} onClick={() => setConfirmRemove(true)}><Trash2 size={14} /> Remover usuário</Button>
+            : <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><span>Remover {member.name}?</span>
+                <Button variant="danger" disabled={busy} onClick={() => run(() => removeTeamMemberApi(member.id), "", true)}>Sim, remover</Button>
+                <Button variant="secondary" onClick={() => setConfirmRemove(false)}>Cancelar</Button></div>}
         </div>
-
-        <div className="team-editor-section">
-          {!confirmRemove ? (
-            <button className="reply-delete team-remove-btn" disabled={busy} onClick={() => setConfirmRemove(true)}>
-              <Trash2 size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
-              Remover usuário
-            </button>
-          ) : (
-            <div className="wa-confirm">
-              <span>Remover {member.name}? Ele perde o acesso; as conversas continuam na empresa.</span>
-              <button className="connect-btn wa-danger" disabled={busy} onClick={() => run(() => removeTeamMemberApi(member.id), "", true)}>
-                Sim, remover
-              </button>
-              <button className="resolve-btn" onClick={() => setConfirmRemove(false)}>
-                Cancelar
-              </button>
-            </div>
-          )}
-        </div>
-
-        {msg && msg.text && <div className={`admin-feedback ${msg.type}`}>{msg.text}</div>}
-
-        <button className="modal-close" onClick={onClose}>
-          Fechar
-        </button>
-      </div>
-    </div>
+      </Group>
+    </Sheet>
   );
 }
 
