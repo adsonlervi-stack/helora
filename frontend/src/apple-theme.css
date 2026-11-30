@@ -3991,3 +3991,9 @@ html[data-theme="dark"] .new-member-grid input, html[data-theme="dark"] .new-mem
 
 /* Contador de não lidas: bolinha redonda */
 .cv-unread, .unread-badge { border-radius: 999px !important; min-width: 20px; height: 20px; padding: 0 6px !important; display: inline-flex !important; align-items: center; justify-content: center; line-height: 1 !important; box-sizing: border-box; }
+
+/* Atividades do CRM: tela toda e responsivo */
+.ac { max-width: none !important; width: 100%; }
+.ac-bar { flex-wrap: wrap !important; overflow-x: visible !important; }
+@media (max-width: 900px) { .ac-kpis { grid-template-columns: repeat(2, 1fr) !important; } }
+@media (max-width: 520px) { .ac-kpis { grid-template-columns: 1fr 1fr !important; gap: 8px !important; } .ac-bar > * { flex: 1 1 auto; } }
