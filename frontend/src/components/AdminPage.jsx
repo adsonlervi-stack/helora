@@ -109,14 +109,18 @@ function AccountsTab() {
 
   const [showNew, setShowNew] = useState(false);
   const [q, setQ] = useState("");
-  const shown = accounts.filter((a) => a.name.toLowerCase().includes(q.toLowerCase()));
+  const [showArchived, setShowArchived] = useState(false);
+  const isArch = (a) => a.blocked_reason === "archived";
+  const archivedCount = accounts.filter(isArch).length;
+  const shown = accounts.filter((a) => isArch(a) === showArchived && a.name.toLowerCase().includes(q.toLowerCase()));
   const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
   return (
     <>
       <div className="ap-page-head">
         <div>
-          <p style={{ fontSize: 15 }}>{accounts.length} {accounts.length === 1 ? "empresa cadastrada" : "empresas cadastradas"}</p>
+          <p style={{ fontSize: 15 }}>{accounts.length - archivedCount} {accounts.length - archivedCount === 1 ? "empresa ativa" : "empresas ativas"}
+            {archivedCount > 0 && <> · <button className="ap-arch-toggle" onClick={() => setShowArchived((v) => !v)}>{showArchived ? "Voltar para as ativas" : `${archivedCount} arquivada(s)`}</button></>}</p>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <input className="ap-search" placeholder="Buscar empresa" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -141,7 +145,7 @@ function AccountsTab() {
               {a.aiPlan?.plan ? <>{a.aiPlan.name}<b>{a.aiPlan.used}{a.aiPlan.limit ? ` / ${a.aiPlan.limit}` : ""}</b>
                 {a.aiPlan.limit ? <i style={{ "--p": `${Math.min(100, (a.aiPlan.used / a.aiPlan.limit) * 100)}%` }} className={a.aiPlan.used >= a.aiPlan.limit ? "full" : a.aiPlan.used >= a.aiPlan.limit * 0.8 ? "warn" : ""} /> : null}</> : "Sem plano"}
             </span>
-            <span className={`ap-pill ${a.status}`}>{STATUS_LABEL[a.status] || a.status}</span>
+            <span className={`ap-pill ${isArch(a) ? "archived" : a.status}`}>{isArch(a) ? "Arquivada" : STATUS_LABEL[a.status] || a.status}</span>
             <div className="ap-list-actions">
               <Button onClick={() => enterAccount(a)}><LogIn size={14} /> Entrar</Button>
               <Button variant="secondary" onClick={() => setEditing(a)}><Briefcase size={14} /> Editar</Button>
@@ -152,7 +156,7 @@ function AccountsTab() {
             </div>
           </div>
         ))}
-        {!shown.length && <div className="ap-empty">{accounts.length ? "Nenhuma empresa encontrada." : "Nenhuma empresa ainda. Clique em Nova empresa para começar."}</div>}
+        {!shown.length && <div className="ap-empty">{showArchived ? "Nenhuma empresa arquivada." : accounts.length ? "Nenhuma empresa encontrada." : "Nenhuma empresa ainda. Clique em Nova empresa para começar."}</div>}
       </div>
 
       {showNew && (

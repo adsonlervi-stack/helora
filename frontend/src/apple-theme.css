@@ -3997,3 +3997,5 @@ html[data-theme="dark"] .new-member-grid input, html[data-theme="dark"] .new-mem
 .ac-bar { flex-wrap: wrap !important; overflow-x: visible !important; }
 @media (max-width: 900px) { .ac-kpis { grid-template-columns: repeat(2, 1fr) !important; } }
 @media (max-width: 520px) { .ac-kpis { grid-template-columns: 1fr 1fr !important; gap: 8px !important; } .ac-bar > * { flex: 1 1 auto; } }
+.ap-arch-toggle { border: 0; background: none; color: #0071e3; font: inherit; cursor: pointer; padding: 0; }
+.ap-pill.archived { background: #f2f2f7; color: #6e6e73; }

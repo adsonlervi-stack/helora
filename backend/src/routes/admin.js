@@ -237,6 +237,61 @@ router.patch("/accounts/:id", async (req, res) => {
   }
 });
 
+// Arquivar / desarquivar empresa: some da lista principal e o acesso fica bloqueado (dados guardados).
+router.post("/accounts/:id/archive", async (req, res) => {
+  const { supabase } = await import("../config/db.js");
+  invalidateTabs(req.params.id);
+  const archived = req.body?.archived !== false;
+  const { data, error } = await supabase.from("accounts")
+    .update(archived ? { status: "suspended", blocked_reason: "archived" } : { status: "active", blocked_reason: null })
+    .eq("id", req.params.id).select().single();
+  if (error) return res.status(400).json({ error: error.message });
+  if (archived) {
+    // desliga os WhatsApps (sem desconectar o aparelho): ao desarquivar, é só reconectar
+    const { data: chans } = await supabase.from("channels").select("id").eq("account_id", req.params.id);
+    const wa = await import("../whatsapp/baileysClient.js");
+    for (const c of chans || []) await wa.stopWhatsAppForChannel(c.id).catch(() => {});
+  }
+  res.json(data);
+});
+
+// Excluir empresa de vez: exige digitar o nome. Apaga conversas, CRM, usuários, arquivos e conexões.
+router.delete("/accounts/:id", async (req, res) => {
+  const { supabase } = await import("../config/db.js");
+  const id = req.params.id;
+  if (id === "00000000-0000-0000-0000-000000000001") return res.status(400).json({ error: "A empresa principal não pode ser excluída." });
+  const { data: acc } = await supabase.from("accounts").select("id, name").eq("id", id).maybeSingle();
+  if (!acc) return res.status(404).json({ error: "Empresa não encontrada." });
+  if (String(req.body?.confirm || "").trim() !== acc.name.trim()) return res.status(400).json({ error: "Digite o nome exato da empresa para confirmar." });
+  try {
+    // 1) desliga os WhatsApps da empresa
+    const { data: chans } = await supabase.from("channels").select("id, platform").eq("account_id", id);
+    const wa = await import("../whatsapp/baileysClient.js");
+    for (const c of chans || []) await wa.stopWhatsAppForChannel(c.id, { logout: true, wipe: true }).catch(() => {});
+    // 2) usuários da empresa (fora super admins) — o login também sai
+    const { data: profs } = await supabase.from("profiles").select("id, is_super_admin").eq("account_id", id);
+    // 3) tabelas sem exclusão em cascata primeiro, depois a empresa (o resto vai em cascata)
+    for (const t of ["messages", "conversation_labels", "notes", "csat_responses", "conversations", "auto_replies", "system_status", "labels", "canned_responses"]) {
+      const { error } = await supabase.from(t).delete().eq("account_id", id);
+      if (error && !/does not exist|schema cache/i.test(error.message)) throw new Error(`${t}: ${error.message}`);
+    }
+    const { error: e2 } = await supabase.from("accounts").delete().eq("id", id);
+    if (e2) throw e2;
+    for (const p of profs || []) if (!p.is_super_admin) await supabase.auth.admin.deleteUser(p.id).catch(() => {});
+    // 4) arquivos da empresa
+    for (const bucket of ["media", "crm-files"]) {
+      for (let round = 0; round < 50; round++) {
+        const { data: files } = await supabase.storage.from(bucket).list(id, { limit: 1000 });
+        if (!files?.length) break;
+        await supabase.storage.from(bucket).remove(files.map((f) => `${id}/${f.name}`)).catch(() => {});
+        if (files.length < 1000) break;
+      }
+    }
+    console.log(`[admin] empresa excluída: ${acc.name} (${id}) por ${req.userId}`);
+    res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ---------- Gestão: painel e cobranças ----------
 
 router.get("/dashboard", async (req, res) => {

@@ -250,6 +250,8 @@ export const saveBotFlow = (flow) => api.post("/bot-flow", { flow }).then((r) =>
 export const getAdminAccounts = () => api.get("/admin/accounts").then((r) => r.data);
 export const createAdminAccount = (data) => api.post("/admin/accounts", data).then((r) => r.data);
 export const updateAdminAccountApi = (id, patch) => api.patch(`/admin/accounts/${id}`, patch).then((r) => r.data);
+export const archiveAdminAccountApi = (id, archived) => api.post(`/admin/accounts/${id}/archive`, { archived }).then((r) => r.data);
+export const deleteAdminAccountApi = (id, confirm) => api.delete(`/admin/accounts/${id}`, { data: { confirm } }).then((r) => r.data);
 export const getAdminUsers = () => api.get("/admin/users").then((r) => r.data);
 
 // ---- Comunicados ----

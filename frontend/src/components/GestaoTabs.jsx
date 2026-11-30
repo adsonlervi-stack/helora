@@ -1,4 +1,4 @@
-import { askPrompt } from "../dialogs.js";
+import { askPrompt, askConfirm } from "../dialogs.js";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { Building2, TrendingUp, AlertTriangle, Wallet, CheckCircle2, Plus } from "lucide-react";
@@ -7,6 +7,8 @@ import {
   getManagementDashboard,
   getAdminAccounts,
   updateAdminAccountApi,
+  archiveAdminAccountApi,
+  deleteAdminAccountApi,
   getInvoices,
   generateInvoicesApi,
   createInvoiceApi,
@@ -88,6 +90,7 @@ const COMPANY_TABS = [
 // ------------------------------------------------- Dados comerciais da empresa
 export function CommercialEditor({ account, onClose, onSaved }) {
   const [f, setF] = useState({
+    name: account.name || "",
     planName: account.plan_name || "",
     monthlyPrice: account.monthly_price ?? 0,
     dueDay: account.due_day ?? 10,
@@ -143,6 +146,9 @@ export function CommercialEditor({ account, onClose, onSaved }) {
         <Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar alterações"}</Button>
       </>}
     >
+      <Group title="Empresa">
+        <Row label="Nome"><input value={f.name} onChange={set("name")} placeholder="Nome da empresa" /></Row>
+      </Group>
       <Group title="Plano e cobrança" hint={f.billingMethod === "asaas" ? "Automática: o sistema gera a fatura, cobra por PIX no Asaas, manda os e-mails e bloqueia 2 dias após o vencimento sem pagamento." : "Manual: crie a cobrança em Gestão → Cobranças e cole o link de pagamento da Pagar.me. Nada é bloqueado automaticamente."}>
         <Row label="Plano">
           <select value={planId} onChange={(e) => pickPlan(e.target.value)}>
@@ -200,6 +206,21 @@ export function CommercialEditor({ account, onClose, onSaved }) {
         <Row label="Observações" stack><textarea rows={3} value={f.notes} onChange={set("notes")} placeholder="Anotações internas" /></Row>
       </Group>
       {error && <div className="admin-feedback error" style={{ marginTop: 14 }}>{error}</div>}
+      <Group title="Arquivar ou excluir" hint="Arquivar bloqueia o acesso e desliga os WhatsApps, mas guarda tudo; dá para desarquivar. Excluir apaga a empresa de vez: conversas, CRM, usuários, arquivos e conexões.">
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", padding: "4px 0" }}>
+          <Button variant="secondary" disabled={busy} onClick={async () => {
+            const arch = account.blocked_reason === "archived";
+            if (!await askConfirm(arch ? `Desarquivar ${account.name}? O acesso volta a ser liberado.` : `Arquivar ${account.name}? Ninguém da empresa consegue entrar e os WhatsApps são desligados. Os dados ficam guardados.`)) return;
+            setBusy(true); try { await archiveAdminAccountApi(account.id, !arch); onSaved(); onClose(); } catch (e) { setError(errText(e)); } setBusy(false);
+          }}>{account.blocked_reason === "archived" ? "Desarquivar empresa" : "Arquivar empresa"}</Button>
+          <Button variant="danger" disabled={busy} onClick={async () => {
+            const typed = await askPrompt(`Isso apaga ${account.name} de vez (conversas, CRM, usuários, arquivos e conexões) e não tem volta.\n\nDigite o nome da empresa para confirmar:`, "");
+            if (typed == null) return;
+            if (typed.trim() !== account.name.trim()) { setError("O nome digitado não confere. Nada foi excluído."); return; }
+            setBusy(true); try { await deleteAdminAccountApi(account.id, typed.trim()); onSaved(); onClose(); } catch (e) { setError(errText(e)); } setBusy(false);
+          }}>Excluir empresa</Button>
+        </div>
+      </Group>
     </Sheet>
   );
 }
