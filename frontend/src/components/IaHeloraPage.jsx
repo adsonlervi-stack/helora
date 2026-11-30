@@ -269,16 +269,18 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
   const [vc, setVc] = useState({ humanDelay: true, listenAudio: true, replyAudio: "never", voice: "nova", speed: 1, useBrain: true });
   useEffect(() => { if (a.id) aiPrompts.voice(a.id).then(setVc).catch(() => {}); }, [a.id]);
   useEffect(() => () => { try { audioRef.current?.pause(); } catch {} }, []);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(false); // "loading" | true | false
   const [previewUrl, setPreviewUrl] = useState(null);
   const audioRef = useRef(null);
   // Toca a amostra: o player é criado no clique (o navegador só deixa tocar som depois de um clique)
   const preview = async () => {
+    if (playing === "loading") return;
     if (playing && audioRef.current) { audioRef.current.pause(); setPlaying(false); return; }
     const au = audioRef.current || new Audio();
     audioRef.current = au;
+    au.onplaying = null; au.onended = null;
     try { au.src = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"; au.play().catch(() => {}); } catch {}
-    setPlaying(true);
+    setPlaying("loading");
     try {
       const blob = await aiPrompts.previewVoice({ voice: vc.voice, speed: vc.speed, text: `Oi! Aqui é ${f.name || "a assistente"}. Como posso te ajudar hoje?` });
       if (!(blob instanceof Blob) || !String(blob.type).startsWith("audio")) throw new Error("A voz não respondeu agora. Tente de novo em instantes.");
@@ -286,6 +288,7 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
       setPreviewUrl(url);
       au.src = url;
       au.onended = () => setPlaying(false);
+      au.onplaying = () => setPlaying(true);
       await au.play();
     } catch (e) {
       setPlaying(false);
@@ -348,7 +351,7 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
                   <select value={vc.voice} onChange={(e) => setVc({ ...vc, voice: e.target.value })}>
                     {[["nova", "Nova · feminina, jovem"], ["shimmer", "Shimmer · feminina, suave"], ["coral", "Coral · feminina, alegre"], ["sage", "Sage · feminina, calma"], ["alloy", "Alloy · neutra"], ["ash", "Ash · masculina, jovem"], ["echo", "Echo · masculina, suave"], ["onyx", "Onyx · masculina, grave"], ["fable", "Fable · masculina, expressiva"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
-                  <Button variant="secondary" onClick={(e) => { e.preventDefault(); e.stopPropagation(); preview(); }}>{playing ? "Parar" : "Ouvir"}</Button>
+                  <Button variant="secondary" onClick={(e) => { e.preventDefault(); e.stopPropagation(); preview(); }}>{playing === "loading" ? "Gerando voz…" : playing ? "■ Parar" : "▶ Ouvir"}</Button>
                 </div>
               </Row>
               {previewUrl && !playing && <div style={{ padding: "6px 14px 10px" }}><audio controls src={previewUrl} style={{ width: "100%", height: 36 }} /></div>}
