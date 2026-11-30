@@ -3925,3 +3925,23 @@ html[data-theme="dark"] .goals-prods button:not(.on) { border-color: rgba(255,25
 .goal-track.pipe { background: rgba(0,0,0,.06); }
 .goal-track.pipe i { background: repeating-linear-gradient(135deg, rgba(0,113,227,.45) 0 6px, rgba(0,113,227,.25) 6px 12px); }
 html[data-theme="dark"] .goal-track.pipe { background: rgba(255,255,255,.08); }
+
+/* Início: resumo das metas */
+.home-goals-head { display: flex; align-items: center; justify-content: space-between; }
+.home-goals-head button { border: 0; background: none; color: #0071e3; font: inherit; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.home-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.home-goal { text-align: left; border: 1px solid rgba(0,0,0,.08); background: var(--surface, #fff); border-radius: 14px; padding: 12px 14px; cursor: pointer; font: inherit; color: inherit; display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, transform .15s; }
+.home-goal:hover { border-color: rgba(0,113,227,.35); transform: translateY(-1px); }
+.home-goal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.home-goal-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-goal-pct { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.home-goal-pct.ok { color: #1f9d55; }
+.home-goal-track { height: 6px; border-radius: 99px; background: rgba(0,113,227,.1); overflow: hidden; }
+.home-goal-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg,#1b7cff,#0050c8); }
+.home-goal-foot > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-goal-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; }
+.home-goal-foot small { color: var(--text-muted, #8e8e93); }
+.home-goal-dot { font-size: 11px; color: var(--text-muted, #8e8e93); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.home-goal-dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.home-goal-dot.ok { color: #1f9d55; } .home-goal-dot.warn { color: #d97706; }
+html[data-theme="dark"] .home-goal { border-color: rgba(255,255,255,.1); }

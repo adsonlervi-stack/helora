@@ -66,15 +66,34 @@ export function GoalCard({ g, filters }) {
   );
 }
 
-/** Cartões no Início; some se não houver metas. */
-export function GoalsWidget() {
+/** Resumo compacto no Início (só leitura); clique leva ao Painel > Metas. Some se não houver metas. */
+export function GoalsWidget({ onOpen }) {
   const [list, setList] = useState(null);
   useEffect(() => { crm.goalsProgress().then(setList).catch(() => setList([])); }, []);
   if (!list?.length) return null;
+  const open = () => { try { localStorage.setItem("helora:dash-sub", "metas"); } catch {} onOpen?.(); };
   return (
     <>
-      <div className="home2-label">Metas</div>
-      <div className="goal-grid">{list.map((g) => <GoalCard key={g.id} g={g} />)}</div>
+      <div className="home2-label home-goals-head"><span>Metas do mês</span><button onClick={open}>Ver todas</button></div>
+      <div className="home-goals">
+        {list.slice(0, 8).map((g) => {
+          const byValue = g.targetValue > 0;
+          const done = byValue ? g.value : g.count, target = byValue ? g.targetValue : g.targetCount;
+          const p = target ? Math.round((done / target) * 100) : 0;
+          const proj = byValue ? g.projectedValue : g.projectedCount;
+          const st = p >= 100 ? "ok" : proj >= target ? "ok" : "warn";
+          return (
+            <button key={g.id} className="home-goal" onClick={open}>
+              <div className="home-goal-top"><span className="home-goal-name">{g.name}</span><b className={`home-goal-pct ${p >= 100 ? "ok" : ""}`}>{p}%</b></div>
+              <div className="home-goal-track"><i style={{ width: Math.min(100, p) + "%" }} /></div>
+              <div className="home-goal-foot">
+                <span>{byValue ? brl(done) : `${done} vendas`} <small>de {byValue ? brl(target) : target}</small></span>
+                <span className={`home-goal-dot ${st}`}>{p >= 100 ? "Batida" : st === "ok" ? "No ritmo" : "Abaixo do ritmo"}</span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
     </>
   );
 }

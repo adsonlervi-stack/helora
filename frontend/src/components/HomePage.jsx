@@ -77,7 +77,7 @@ export default function HomePage({ profile, conversations = [], onNavigate, onOp
         ))}
       </div>
 
-      <GoalsWidget />
+      <GoalsWidget onOpen={() => onNavigate("overview")} />
 
       <div className="home2-cols">
         <section className="home2-box">

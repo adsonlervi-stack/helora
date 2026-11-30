@@ -1685,12 +1685,15 @@ export async function runPolicyJobs() {
 
 // ---------------------------------------------------------------- Metas de vendas
 // Guardadas em account_integrations (provider "crm_goals"): { goals: [{ id, name, period, start, end, scope, ownerId, pipelineId, tagId, targetValue, targetCount, entries: [] }] }
+// Períodos no horário de Brasília (UTC-3); o servidor roda em UTC.
+const BRT = 3 * 3600e3;
+const brt = (y, m, d, end = false) => new Date(Date.UTC(y, m, d, end ? 23 : 0, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0) + BRT);
 const goalPeriod = (g, now = new Date()) => {
-  const y = now.getFullYear(), m = now.getMonth();
-  if (g.period === "custom" && g.start && g.end) return [new Date(g.start + "T00:00:00"), new Date(g.end + "T23:59:59.999")];
-  if (g.period === "quarter") { const q = Math.floor(m / 3) * 3; return [new Date(y, q, 1), new Date(y, q + 3, 0, 23, 59, 59, 999)]; }
-  if (g.period === "year") return [new Date(y, 0, 1), new Date(y, 11, 31, 23, 59, 59, 999)];
-  return [new Date(y, m, 1), new Date(y, m + 1, 0, 23, 59, 59, 999)];
+  const l = new Date(now.getTime() - BRT), y = l.getUTCFullYear(), m = l.getUTCMonth();
+  if (g.period === "custom" && g.start && g.end) { const [a1, a2, a3] = g.start.split("-").map(Number), [b1, b2, b3] = g.end.split("-").map(Number); return [brt(a1, a2 - 1, a3), brt(b1, b2 - 1, b3, true)]; }
+  if (g.period === "quarter") { const q = Math.floor(m / 3) * 3; return [brt(y, q, 1), brt(y, q + 3, 0, true)]; }
+  if (g.period === "year") return [brt(y, 0, 1), brt(y, 11, 31, true)];
+  return [brt(y, m, 1), brt(y, m + 1, 0, true)];
 };
 // Filtros com vários itens (vendedores, funis, etiquetas, produtos); aceita o formato antigo de um item só.
 const arr = (nv, nOne, ov, oOne) => Array.isArray(nv) ? nv.filter(Boolean).slice(0, 50) : nOne !== undefined ? (nOne ? [nOne] : []) : Array.isArray(ov) ? ov : oOne ? [oOne] : [];
@@ -1808,7 +1811,7 @@ router.get("/goals/progress", async (req, res) => {
             if (pids(g).length) { const pv = (l.crm_lead_products || []).filter((p) => pids(g).includes(p.product_id)).reduce((a, p) => a + (Number(p.price) || 0) * (Number(p.qty) || 1), 0); if (pv) v = pv; }
             return { ...l, value: v };
           });
-        const ents = (g.entries || []).filter((x) => { const t = new Date(x.date + "T12:00:00"); return t >= s && t <= e; });
+        const ents = (g.entries || []).filter((x) => { const t = new Date(x.date + "T15:00:00Z"); return t >= s && t <= e; });
         const value = rows.reduce((a, l) => a + (Number(l.value) || 0), 0) + ents.reduce((a, x) => a + x.value, 0);
         const count = rows.length + ents.reduce((a, x) => a + x.count, 0);
         const matchG = (l) => (!many(g, "ownerId").length || many(g, "ownerId").includes(l.owner_id)) && (!many(g, "pipelineId").length || many(g, "pipelineId").includes(l.pipeline_id)) && (!many(g, "tagId").length || (l.tag_ids || []).some((t) => many(g, "tagId").includes(t))) && (!pids(g).length || hasProd(l, pids(g)));
