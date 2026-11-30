@@ -344,9 +344,9 @@ router.post("/brain/ask", async (req, res) => {
 // ------------------------------------------------------------ Atendentes IA nos canais
 router.get("/attendants/channels", async (req, res) => {
   try {
-    const { data, error } = await supabase.from("channels").select("id, name, platform, phone, ai_prompt_id").eq("account_id", req.accountId).order("created_at");
+    const { data, error } = await supabase.from("channels").select("*").eq("account_id", req.accountId).order("created_at");
     if (error) throw error;
-    res.json((data || []).map((c) => ({ id: c.id, name: c.name, platform: c.platform, phone: c.phone, attendantId: c.ai_prompt_id })));
+    res.json((data || []).map((c) => ({ id: c.id, name: c.name, platform: c.platform, phone: c.phone || c.phone_number || c.config?.phone || null, attendantId: c.ai_prompt_id || null })));
   } catch (err) { fail(res, err); }
 });
 router.put("/attendants/channels/:channelId", requireOwner, async (req, res) => {
