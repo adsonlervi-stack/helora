@@ -228,21 +228,6 @@ export function Attendants({ isManager }) {
   return (
     <div className="ih-att">
       <div className="ih-card">
-        <div className="ih-card-head"><div><h3>Canais</h3><p>Escolha qual atendente IA responde em cada número.</p></div></div>
-        {!channels.length && <div className="ap-empty">Nenhum canal cadastrado.</div>}
-        {channels.map((c) => (
-          <div key={c.id} className="ih-ch">
-            <span className="ih-ch-ico">{c.platform === "whatsapp" ? <Smartphone size={16} /> : <MessageCircle size={16} />}</span>
-            <div className="ih-ch-name"><strong>{c.name || c.platform}</strong><small>{c.phone ? `+${c.phone}` : c.platform}</small></div>
-            <select disabled={!isManager} value={c.attendantId || ""} onChange={(e) => setCh(c, e.target.value)}>
-              <option value="">Sem IA (usa o fluxo do canal)</option>
-              {(list || []).map((p) => { const ok = String(p.prompt || "").trim().length >= 30; return <option key={p.id} value={p.id} disabled={!ok}>🤖 {p.name}{ok ? "" : " (falta o prompt)"}</option>; })}
-            </select>
-            {c.attendantId && <span className="ih-live">IA atendendo</span>}
-          </div>
-        ))}
-      </div>
-      <div className="ih-card">
         <div className="ih-card-head">
           <div><h3>Atendentes IA</h3><p>Cada atendente tem instruções e conhecimento próprios.</p></div>
           {isManager && <Button onClick={() => setEdit({ ...BLANK })}><Plus size={15} /> Novo atendente</Button>}
@@ -263,13 +248,22 @@ export function Attendants({ isManager }) {
         </div>
         {list && !list.length && <div className="ap-empty">Crie o primeiro atendente IA: dê um nome, escreva como ele deve atender e alimente com documentos.</div>}
       </div>
-      {edit && <AttendantSheet a={edit} isManager={isManager} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {edit && <AttendantSheet a={edit} channels={channels} isManager={isManager} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
     </div>
   );
 }
 
-function AttendantSheet({ a, isManager, onClose, onSaved }) {
+function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
   const [f, setF] = useState(a);
+  // canais onde este atendente responde (cada canal tem no máximo um atendente)
+  const [chSel, setChSel] = useState(() => channels.filter((c) => a.id && c.attendantId === a.id).map((c) => c.id));
+  const syncChannels = async (id) => {
+    for (const c of channels) {
+      const want = chSel.includes(c.id), has = c.attendantId === id;
+      if (want && !has) await integrations.setChannelAttendant(c.id, id);
+      if (!want && has) await integrations.setChannelAttendant(c.id, null);
+    }
+  };
   const [tab, setTab] = useState("instr");
   const [deps, setDeps] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -278,7 +272,7 @@ function AttendantSheet({ a, isManager, onClose, onSaved }) {
   const save = async () => {
     setBusy(true);
     try {
-      if (f.id) await aiPrompts.update(f.id, f); else { const c = await aiPrompts.create(f); setF({ ...f, id: c.id }); notify("Atendente criado. Agora alimente o conhecimento e teste.", "success"); setTab("know"); setBusy(false); return; }
+      if (f.id) { await aiPrompts.update(f.id, f); await syncChannels(f.id); } else { const c = await aiPrompts.create(f); await syncChannels(c.id); setF({ ...f, id: c.id }); notify("Atendente criado. Agora alimente o conhecimento e teste.", "success"); setTab("know"); setBusy(false); return; }
       notify("Salvo.", "success");
       onSaved();
     } catch (e) { notify(errText(e), "error"); }
@@ -301,6 +295,17 @@ function AttendantSheet({ a, isManager, onClose, onSaved }) {
               <textarea rows={9} value={f.prompt} onChange={set("prompt")} placeholder={"Ex.: Você é a Ana, da Parcer Seguros. Atenda com simpatia, pergunte o nome do cliente e qual seguro ele procura (auto, vida, residencial, empresarial). Para cotação, peça os dados necessários. Nunca informe preço sem cotação. Em caso de sinistro, transfira para um atendente."} />
             </Row>
             <div className={`ih-req ${String(f.prompt || "").trim().length >= 30 ? "ok" : ""}`}>{String(f.prompt || "").trim().length >= 30 ? "✓ Prompt preenchido" : `Obrigatório: descreva quem é o atendente, o que ele faz e o que não pode fazer (${String(f.prompt || "").trim().length}/30 caracteres no mínimo).`}</div>
+          </Group>
+          <Group title="Canais onde ele atende">
+            {!channels.length && <div className="ap-empty" style={{ padding: 14 }}>Nenhum canal conectado ainda.</div>}
+            {channels.map((c) => {
+              const on = chSel.includes(c.id), other = c.attendantId && c.attendantId !== f.id;
+              return (
+                <Row key={c.id} label={<span className="ih-ch-name"><strong>{c.name || c.platform}</strong><small>{c.phone ? `+${c.phone}` : c.platform}{other && !on ? " · já tem outro atendente IA" : ""}</small></span>}>
+                  <Switch checked={on} disabled={!isManager} onChange={(v) => setChSel(v ? [...chSel, c.id] : chSel.filter((x) => x !== c.id))} />
+                </Row>
+              );
+            })}
           </Group>
           <Group title="Quando passar para uma pessoa" hint="Transfere quando o cliente pede ou quando a IA não sabe responder.">
             <Row label="Setor que recebe">
