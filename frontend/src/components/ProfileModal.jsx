@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { X, UserRound, KeyRound, Mail, CalendarDays, Inbox } from "lucide-react";
 import { updateMyProfileApi, changeMyPasswordApi, integrations, googleStatusApi, googleAuthUrlApi, googleDisconnectApi } from "../api.js";
+import { AwayForm } from "./Away.jsx";
 import MailBox from "./MailBox.jsx";
 
 /** Meu perfil: qualquer usuário troca o nome e a senha. O e-mail não muda. */
@@ -52,8 +53,9 @@ export default function ProfileModal({ profile, email, onClose, onSaved }) {
         <div className="pf-tabs">
           <button className={tab === "dados" ? "on" : ""} onClick={() => setTab("dados")}>Dados e senha</button>
           <button className={tab === "int" ? "on" : ""} onClick={() => setTab("int")}>Integrações</button>
+          <button className={tab === "away" ? "on" : ""} onClick={() => setTab("away")}>Horário e ausência</button>
         </div>
-        {tab === "int" ? <Integrations /> : <>
+        {tab === "away" ? <div className="profile-block"><AwayForm kind="users" id={profile?.id} /></div> : tab === "int" ? <Integrations /> : <>
         <form onSubmit={saveName} className="profile-block">
           <div className="fe-field-label"><UserRound size={14} /> Dados</div>
           <label className="login-field"><span>Nome</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>

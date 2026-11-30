@@ -2,6 +2,7 @@
 // e a pessoa mexeu no mouse/teclado nos últimos 15 min. Fica em memória.
 import { supabase } from "./config/db.js";
 import { getIntegration, saveIntegration } from "./integrations/store.js";
+import { isOpenNow } from "./bot/businessHours.js";
 
 const IDLE_MS = 15 * 60 * 1000;
 const SEEN_MS = 3 * 60 * 1000;
@@ -28,7 +29,7 @@ export async function getAwayConfig(accountId) {
   return { users: c.users || {}, departments: c.departments || {} };
 }
 export async function saveAwayConfig(accountId, cfg) {
-  const clean = (o) => Object.fromEntries(Object.entries(o || {}).slice(0, 500).map(([k, v]) => [k, { enabled: !!v?.enabled, text: String(v?.text || "").slice(0, 1000) }]));
+  const clean = (o) => Object.fromEntries(Object.entries(o || {}).slice(0, 500).map(([k, v]) => [k, { enabled: !!v?.enabled, text: String(v?.text || "").slice(0, 1000), hours: v?.hours?.days ? { enabled: !!v.hours.enabled, tz: "America/Sao_Paulo", days: v.hours.days } : null }]));
   const out = { users: clean(cfg.users), departments: clean(cfg.departments) };
   await saveIntegration(accountId, "away_messages", out);
   return out;
@@ -43,15 +44,19 @@ export async function awayTextFor(accountId, conversation) {
   const agent = conversation.assignedAgentId;
   if (agent) {
     const u = cfg.users[agent];
-    if (!u?.enabled || isOnline(agent)) return null;
+    // Ausente = fora do próprio horário (se definiu um) ou sem mexer no Helora há 15 min
+    if (!u?.enabled) return null;
+    const inHours = !u.hours?.enabled || isOpenNow(u.hours);
+    if (inHours && isOnline(agent)) return null;
     return u.text || DEFAULT_AWAY;
   }
   const dep = conversation.departmentId;
   if (dep) {
     const d = cfg.departments[dep];
     if (!d?.enabled) return null;
+    const inHours = !d.hours?.enabled || isOpenNow(d.hours);
     const { data } = await supabase.from("profile_departments").select("profile_id").eq("department_id", dep);
-    if ((data || []).some((r) => isOnline(r.profile_id))) return null;
+    if (inHours && (data || []).some((r) => isOnline(r.profile_id))) return null;
     return d.text || DEFAULT_AWAY;
   }
   return null;

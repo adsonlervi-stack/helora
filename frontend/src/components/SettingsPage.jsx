@@ -18,7 +18,7 @@ import {
   Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon } from "lucide-react";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
-import { AwayTab } from "./Away.jsx";
+import { AwayButton, OnlineDot, presenceApi } from "./Away.jsx";
 import { getWebhooks, createWebhook, updateWebhook, deleteWebhook, testWebhook } from "../api.js";
 import { AccessLogList } from "./AdminPage.jsx";
 import { crm as crmApi } from "../api.js";
@@ -88,7 +88,6 @@ const CARDS = [
     icon: MessagesSquare
   },
   { key: "perms", label: "Abas do atendente", desc: "O que o atendente pode ver no menu", icon: ShieldCheck },
-  { key: "away", label: "Ausência", desc: "Online/ausente e mensagem automática quando o atendente ou setor está ausente", icon: Moon },
   { key: "goals", label: "Metas", desc: "Metas de vendas em valor e quantidade, medidas pelo CRM", icon: Target, ownerOnly: true },
   { key: "access", label: "Log de acessos", desc: "Quem entrou no sistema, quando e de onde (IP)", icon: History },
   { key: "labels", label: "Etiquetas", desc: "Categorize as conversas por cor", icon: Tag },
@@ -168,11 +167,10 @@ export default function SettingsPage({ onGoToChannels, canManage = false, apiEna
       {tab === "notify" && <NotifyTab />}
       {tab === "labels" && <LabelsTab />}
       {tab === "perms" && canManage && <AgentTabsTab />}
-      {tab === "away" && <AwayTab canManage={canManage} profile={profile} />}
       {tab === "goals" && canManage && <GoalsTab />}
       {tab === "access" && canManage && <AccessTab />}
       {tab === "departments" && <DepartmentsTab />}
-      {tab === "team" && <TeamTab canManage={canManage} />}
+      {tab === "team" && <TeamTab canManage={canManage} profile={profile} />}
       {tab === "scheduled" && <ScheduledMessagesTab />}
       {tab === "api" && canManage && apiEnabled && <ApiTab />}
     </div>
@@ -538,6 +536,7 @@ function DepartmentsTab() {
         {departments.map((d) => (
           <div className="reply-item" key={d.id}>
             <span className="reply-response" style={{ opacity: d.active === false ? 0.45 : 1 }}>{d.name}{d.active === false ? " (desativado)" : ""}</span>
+            <AwayButton kind="departments" id={d.id} name={d.name} label="Horário/ausência" />
             <button className="reply-delete" title="Editar nome" onClick={async () => {
               const n = await askPrompt("Novo nome do setor:", d.name);
               if (n && n.trim()) { await updateDepartmentApi(d.id, { name: n.trim() }); load(); }
@@ -761,8 +760,10 @@ function MemberEditor({ member, onClose, onSaved }) {
   );
 }
 
-function TeamTab({ canManage }) {
+function TeamTab({ canManage, profile }) {
   const [team, setTeam] = useState([]);
+  const [online, setOnline] = useState([]);
+  useEffect(() => { const f = () => presenceApi.online().then(setOnline); f(); const i = setInterval(f, 30000); return () => clearInterval(i); }, []);
   const [departments, setDepartments] = useState([]);
   const [editing, setEditing] = useState(null);
 
@@ -797,7 +798,7 @@ function TeamTab({ canManage }) {
           {team.map((member) => (
             <div className="team-member-row" key={member.id}>
               <div className="team-member-info">
-                <span className="team-member-name">{member.name || "Sem nome"}</span>
+                <span className="team-member-name"><OnlineDot on={online.includes(member.id)} /> {member.name || "Sem nome"} <small className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{online.includes(member.id) ? "online" : "ausente"}</small></span>
                 <span className={`team-role-badge ${member.role}`}>
                   {member.isSuperAdmin ? "Admin do sistema" : ROLE_LABEL[member.role]}
                 </span>
@@ -827,6 +828,7 @@ function TeamTab({ canManage }) {
               ) : (
                 <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Acesso total à empresa</span>
               )}
+              {(canManage || member.id === profile?.id) && !member.isSuperAdmin && <AwayButton kind="users" id={member.id} name={member.name} />}
               {canManage && !member.isSuperAdmin && (
                 <button className="resolve-btn team-edit-btn" onClick={() => setEditing(member)}>
                   <Pencil size={13} style={{ marginRight: 5, verticalAlign: -2 }} />

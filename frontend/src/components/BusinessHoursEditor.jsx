@@ -20,7 +20,7 @@ export const DEFAULT_HOURS = {
 };
 
 /** Editor de horário de atendimento (empresa ou fluxo). */
-export default function BusinessHoursEditor({ value, onChange, enableLabel = "Usar horário de atendimento" }) {
+export default function BusinessHoursEditor({ value, onChange, enableLabel = "Usar horário de atendimento", hideMessage = false }) {
   const v = value?.days ? { ...DEFAULT_HOURS, ...value } : { ...DEFAULT_HOURS, ...(value || {}) };
   const set = (patch) => onChange({ ...v, ...patch });
   const setDay = (k, patch) => set({ days: { ...v.days, [k]: { ...v.days[k], ...patch } } });
@@ -48,10 +48,10 @@ export default function BusinessHoursEditor({ value, onChange, enableLabel = "Us
             )}
           </div>
         ))}
-        <label className="login-field">
+        {!hideMessage && <label className="login-field">
           <span>Mensagem automática fora do horário</span>
           <textarea rows={3} value={v.message} onChange={(e) => set({ message: e.target.value })} />
-        </label>
+        </label>}
       </div>
     </div>
   );

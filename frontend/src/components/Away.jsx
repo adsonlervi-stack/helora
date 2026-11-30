@@ -1,7 +1,8 @@
 // Mensagens de ausência por atendente e por setor + presença (online/ausente).
 import React, { useEffect, useState } from "react";
 import { api, getTeam, getDepartments } from "../api.js";
-import { Switch } from "./ui.jsx";
+import { Switch, Sheet } from "./ui.jsx";
+import BusinessHoursEditor, { DEFAULT_HOURS } from "./BusinessHoursEditor.jsx";
 import { notify } from "../dialogs.js";
 
 export const presenceApi = {
@@ -33,53 +34,39 @@ export function OnlineDot({ on, size = 9 }) {
 
 const DEF = "Olá! No momento estou ausente, mas já já retorno e continuo o seu atendimento. 🙂";
 
-function AwayRow({ name, sub, online, value, onSave, disabled }) {
-  const [text, setText] = useState(value?.text || "");
-  useEffect(() => setText(value?.text || ""), [value?.text]);
-  const enabled = !!value?.enabled;
+/** Horário + mensagem de ausência de um atendente (kind="users") ou setor (kind="departments"). */
+export function AwayForm({ kind, id, onSaved }) {
+  const [v, setV] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get("/away-messages").then((r) => setV(r.data?.[kind]?.[id] || { enabled: false, text: "", hours: null })).catch(() => setV({ enabled: false, text: "" })); }, [kind, id]);
+  if (!v) return <div className="away-form muted">Carregando…</div>;
+  const save = async () => {
+    setBusy(true);
+    try { await api.put("/away-messages", { [kind]: { [id]: v } }); notify("Horário e ausência salvos.", "success"); onSaved?.(); }
+    catch (e) { notify(e?.response?.data?.error || "Erro ao salvar", "error"); }
+    setBusy(false);
+  };
   return (
-    <div className="away-row">
-      <div className="away-head">
-        <OnlineDot on={online} />
-        <div style={{ flex: 1, minWidth: 0 }}><b>{name}</b>{sub && <small>{sub}</small>}</div>
-        <span className="away-state">{online ? "Online" : "Ausente"}</span>
-        <Switch checked={enabled} disabled={disabled} onChange={(v) => onSave({ enabled: v, text })} />
-      </div>
-      {enabled && (
-        <textarea rows={2} value={text} disabled={disabled} placeholder={DEF} onChange={(e) => setText(e.target.value)}
-          onBlur={() => { if (text !== (value?.text || "")) onSave({ enabled, text }); }} />
-      )}
+    <div className="away-form">
+      <div className="away-line"><div><b>Mensagem de ausência</b><small>{kind === "users" ? "Vai para o cliente quando esta pessoa está fora do horário dela ou 15 min sem mexer no Helora." : "Vai quando a conversa está no setor, sem atendente, e ninguém do setor está disponível."}</small></div><Switch checked={!!v.enabled} onChange={(x) => setV({ ...v, enabled: x })} /></div>
+      {v.enabled && <>
+        <textarea rows={3} value={v.text || ""} placeholder={DEF} onChange={(e) => setV({ ...v, text: e.target.value })} />
+        <div className="away-sub">Horário de atendimento {kind === "users" ? "dele(a)" : "do setor"}</div>
+        <BusinessHoursEditor value={v.hours || { ...DEFAULT_HOURS, enabled: false }} onChange={(h) => setV({ ...v, hours: h })} enableLabel="Definir horário próprio (fora dele, conta como ausente)" hideMessage />
+        <small className="muted">A mensagem vai no máximo uma vez a cada 2 horas por conversa.</small>
+      </>}
+      <div><button className="connect-btn" disabled={busy} onClick={save}>Salvar</button></div>
     </div>
   );
 }
 
-export function AwayTab({ canManage, profile }) {
-  const [cfg, setCfg] = useState({ users: {}, departments: {} });
-  const [team, setTeam] = useState([]);
-  const [deps, setDeps] = useState([]);
-  const [online, setOnline] = useState([]);
-  useEffect(() => {
-    api.get("/away-messages").then((r) => setCfg({ users: {}, departments: {}, ...r.data })).catch(() => {});
-    getTeam().then((t) => setTeam(Array.isArray(t) ? t : t?.members || [])).catch(() => {});
-    getDepartments().then(setDeps).catch(() => {});
-    const load = () => presenceApi.online().then(setOnline);
-    load(); const id = setInterval(load, 30000); return () => clearInterval(id);
-  }, []);
-  const save = async (kind, id, v) => {
-    try { const r = await api.put("/away-messages", { [kind]: { [id]: v } }); setCfg({ users: {}, departments: {}, ...r.data }); notify("Mensagem de ausência salva.", "success"); }
-    catch (e) { notify(e?.response?.data?.error || "Erro ao salvar", "error"); }
-  };
-  const members = canManage ? team : team.filter((m) => m.id === profile?.id);
-  const depOnline = (d) => team.some((m) => online.includes(m.id) && (m.departments || []).some((x) => x.id === d.id));
+/** Botão que abre o horário/ausência numa janela. */
+export function AwayButton({ kind, id, name, label = "Ausência" }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="away-tab">
-      <p className="away-intro">Quem fica <b>15 minutos sem mexer</b> no Helora (ou fecha o painel) aparece como <b>ausente</b>. Se o cliente mandar mensagem nessa hora, recebe a mensagem de ausência, no máximo uma vez a cada 2 horas por conversa. Vale para conversas que já estão com um atendente ou num setor.</p>
-      <div className="away-sec">Atendentes</div>
-      <div className="away-list">{members.map((m) => <AwayRow key={m.id} name={m.name || m.email} sub={(m.departments || []).map((d) => d.name).join(", ")} online={online.includes(m.id)} value={cfg.users[m.id]} onSave={(v) => save("users", m.id, v)} />)}</div>
-      {canManage && deps.length > 0 && <>
-        <div className="away-sec">Setores <small>quando a conversa está no setor sem atendente definido e ninguém do setor está online</small></div>
-        <div className="away-list">{deps.map((d) => <AwayRow key={d.id} name={d.name} online={depOnline(d)} value={cfg.departments[d.id]} onSave={(v) => save("departments", d.id, v)} />)}</div>
-      </>}
-    </div>
+    <>
+      <button type="button" className="resolve-btn team-edit-btn" onClick={() => setOpen(true)} title="Horário e mensagem de ausência">🌙 {label}</button>
+      {open && <Sheet title="Horário e ausência" subtitle={name} onClose={() => setOpen(false)} width={640}><AwayForm kind={kind} id={id} onSaved={() => setOpen(false)} /></Sheet>}
+    </>
   );
 }
