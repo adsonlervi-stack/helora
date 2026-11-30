@@ -28,12 +28,12 @@ export function Sheet({ title, subtitle, onClose, children, footer, width = 620 
 }
 
 /** Grupo de linhas com título pequeno acima (como nos Ajustes do iPhone). */
-export function Group({ title, hint, children }) {
+export function Group({ title, hint, children, keepHint = false }) {
   return (
     <section className="ap-group">
       {title && <div className="ap-group-title">{title}</div>}
       <div className="ap-group-box">{children}</div>
-      {hint && <div className="ap-group-hint">{hint}</div>}
+      {hint && <div className={`ap-group-hint${keepHint ? " keep" : ""}`}>{hint}</div>}
     </section>
   );
 }

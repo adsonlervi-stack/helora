@@ -4029,3 +4029,6 @@ html[data-theme="dark"] .me-perms .perm-picker, html[data-theme="dark"] .me-inpu
 .team-dept { font-size: 12.5px; padding: 4px 12px; border-radius: 99px; background: #0071e3; color: #fff; font-weight: 600; white-space: nowrap; }
 .team-dept-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .team-top { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-bottom: 14px; }
+
+/* Menos dicas: o sistema já é conhecido. Fica só o que tem código/endereço ou aviso importante. */
+.card-subtitle:not(:has(code)):not(.keep), .ap-group-hint:not(.keep), .goals-intro, .away-intro, .admin-hint, .page-hint { display: none !important; }

@@ -206,7 +206,7 @@ export function CommercialEditor({ account, onClose, onSaved }) {
         <Row label="Observações" stack><textarea rows={3} value={f.notes} onChange={set("notes")} placeholder="Anotações internas" /></Row>
       </Group>
       {error && <div className="admin-feedback error" style={{ marginTop: 14 }}>{error}</div>}
-      <Group title="Arquivar ou excluir" hint="Arquivar bloqueia o acesso e desliga os WhatsApps, mas guarda tudo; dá para desarquivar. Excluir apaga a empresa de vez: conversas, CRM, usuários, arquivos e conexões.">
+      <Group title="Arquivar ou excluir" keepHint hint="Arquivar bloqueia o acesso e desliga os WhatsApps, mas guarda tudo; dá para desarquivar. Excluir apaga a empresa de vez: conversas, CRM, usuários, arquivos e conexões.">
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", padding: "4px 0" }}>
           <Button variant="secondary" disabled={busy} onClick={async () => {
             const arch = account.blocked_reason === "archived";
