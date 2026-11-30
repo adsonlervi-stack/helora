@@ -1513,7 +1513,8 @@ router.post("/conversations/:id/send-media", upload.single("file"), async (req, 
       mediaType,
       whatsappMessageId,
       senderName: req.userName,
-      status: "sent"
+      status: "sent",
+      extra: mediaType === "document" ? { file: { name: Buffer.from(req.file.originalname || "arquivo", "latin1").toString("utf8").slice(0, 160), size: req.file.size } } : undefined
     });
 
     await updateConversation(req.accountId, conversation.id, { mode: "human" });

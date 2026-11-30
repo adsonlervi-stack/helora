@@ -26,6 +26,24 @@ function dayLabel(t) {
   if (diff > 1 && diff < 7) { const w = d.toLocaleDateString("pt-BR", { weekday: "long" }); return w[0].toUpperCase() + w.slice(1); }
   return d.toLocaleDateString("pt-BR", d.getFullYear() === now.getFullYear() ? { day: "2-digit", month: "long" } : { day: "2-digit", month: "2-digit", year: "numeric" });
 }
+
+// Cartão de documento (como no WhatsApp): ícone do tipo, nome, tamanho e baixar.
+const DOC_COLORS = { pdf: "#e5484d", doc: "#2b6cdf", docx: "#2b6cdf", xls: "#1f9d55", xlsx: "#1f9d55", csv: "#1f9d55", ppt: "#e8780c", pptx: "#e8780c", zip: "#8e7cc3", rar: "#8e7cc3", txt: "#6e6e73" };
+function DocCard({ message }) {
+  const url = message.mediaUrl || "";
+  const txt = (message.text || "").replace(/^📄\s*/, "").trim();
+  const name = message.extra?.file?.name || (/\.[a-z0-9]{2,5}$/i.test(txt) ? txt : "") || "Documento";
+  const ext = ((name.includes(".") ? name : url.split("?")[0]).split(".").pop() || "").toLowerCase().slice(0, 4);
+  const color = DOC_COLORS[ext] || "#0071e3";
+  const size = fmtSize(message.extra?.file?.size);
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="doc-card" title="Abrir documento">
+      <span className="doc-card-ico" style={{ background: color }}>{ext ? ext.toUpperCase() : "DOC"}</span>
+      <span className="doc-card-info"><b>{name}</b><small>{[ext && ext.toUpperCase(), size, "Toque para abrir"].filter(Boolean).join(" · ")}</small></span>
+      <span className="doc-card-dl" aria-hidden="true">⤓</span>
+    </a>
+  );
+}
 import {
   getCannedResponses, getDepartments, getTeam, getConversationChannelStatus, sendTypingApi, getPresenceApi,
   getStickersApi, sendStickerApi, createScheduledMessageApi, getScheduledMessages, cancelScheduledMessageApi, getContactsPage
@@ -177,6 +195,8 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
       }
     }
   }
+  // Documento: o nome do arquivo já aparece no cartão, não repete como texto
+  if (message.mediaType === "document" && message.mediaUrl && /^(📄\s*)?[^\n]{1,200}\.[a-z0-9]{2,5}$/i.test((bodyText || "").trim()) && !/\s{2,}/.test(bodyText)) bodyText = "";
   const isSticker = message.mediaType === "sticker";
   const authorLabel = message.extra?.fromPhone
     ? "📱 Envio externo (celular)"
@@ -229,7 +249,7 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
             {message.mediaUrl && message.mediaType === "video" && <video src={message.mediaUrl} controls className="bubble-media-video" />}
             {message.mediaUrl && message.mediaType === "audio" && <audio src={message.mediaUrl} controls className="bubble-media-audio" />}
             {message.mediaUrl && message.mediaType === "document" && (
-              <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="bubble-media-doc">📄 Abrir documento</a>
+              <DocCard message={message} />
             )}
             {!message.mediaUrl && message.mediaType && pending && <div className="bubble-media-doc">📎 Enviando anexo…</div>}
 
