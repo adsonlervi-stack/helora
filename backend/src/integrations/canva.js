@@ -42,7 +42,7 @@ async function tokenRequest(params) {
 
 /** Rota pública de retorno do Canva. */
 export async function canvaCallback(req, res) {
-  const back = (ok, msg) => res.redirect(`${FRONT() || ""}/?aba=connections&canva=${ok ? "ok" : "erro"}${msg ? `&msg=${encodeURIComponent(msg)}` : ""}`);
+  const back = (ok, msg) => res.redirect(`${FRONT() || ""}/conexoes?canva=${ok ? "ok" : "erro"}${msg ? `&msg=${encodeURIComponent(msg)}` : ""}`);
   try {
     const st = pending.get(String(req.query.state || ""));
     pending.delete(String(req.query.state || ""));

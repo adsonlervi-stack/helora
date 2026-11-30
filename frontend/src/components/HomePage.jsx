@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { PlusCircle, UserPlus, MessageCirclePlus, Upload, Briefcase, MessageCircle, RefreshCw, Plus, Megaphone, HelpCircle, BookOpen, AlertTriangle } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import { GoalsWidget } from "./Goals.jsx";
+import { urlFor } from "../routes.js";
 import { crm, getAnnouncements } from "../api.js";
 
 function greeting() {
@@ -23,8 +24,8 @@ const when = (iso) => {
   return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("pt-BR");
 };
 const go = (aba, extra = {}) => {
-  const q = new URLSearchParams({ aba, ...extra });
-  window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
+  const { lead, ...rest } = extra;
+  window.history.replaceState(null, "", urlFor(aba, rest, lead || null));
 };
 
 export default function HomePage({ profile, conversations = [], onNavigate, onOpenConversation, onNewConversation }) {

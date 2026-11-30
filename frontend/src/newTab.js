@@ -1,5 +1,9 @@
 // Abrir em nova guia: Ctrl/Cmd/Shift + clique ou clique com a rodinha do mouse.
-export const tabUrl = (params) => `${window.location.pathname}?${new URLSearchParams(params)}`;
+export const tabUrl = (params) => {
+  if (params.c) return `/conversas/${params.c}`;
+  if (params.aba === "crm" && params.lead) return `/crm/${params.lead}`;
+  return `/?${new URLSearchParams(params)}`;
+};
 export const wantsNewTab = (e) => !!e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1);
 export const openNewTab = (params) => window.open(tabUrl(params), "_blank", "noopener");
 /** Props para um elemento clicável que também abre em nova guia. */

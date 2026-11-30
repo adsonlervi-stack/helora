@@ -38,7 +38,7 @@ export default function CrmCarteira() {
     const blob = new Blob(["﻿" + rows.map((l) => l.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "carteira-de-clientes.csv"; a.click();
   };
-  const openLead = (id) => window.open(`${window.location.pathname}?aba=crm&lead=${id}`, "_blank");
+  const openLead = (id) => window.open(`/crm/${id}`, "_blank");
 
   return (
     <div className="cart">

@@ -340,7 +340,7 @@ export default function ChannelsPage() {
             <div className="ch2-menu" onMouseLeave={() => setMenu(false)}>
               <div className="ch2-menu-t">Adicionar novo canal</div>
               {ADD.map((o) => (
-                <button key={o.k} onClick={() => { setMenu(false); if (o.go) { window.history.replaceState(null, "", `${window.location.pathname}?aba=${o.go}`); window.location.reload(); } else if (o.k === "cloud" && metaCfg.waConfigId) connectWa(); else if (o.k === "ig" && igOn) connectIg(); else if ((o.k === "ig" || o.k === "fb") && metaOn) setMetaOpen("start"); else setShowNew(o.preset); }}>
+                <button key={o.k} onClick={() => { setMenu(false); if (o.go) { window.history.replaceState(null, "", `/${({ connections: "conexoes", channels: "canais" })[o.go] || o.go}`); window.location.reload(); } else if (o.k === "cloud" && metaCfg.waConfigId) connectWa(); else if (o.k === "ig" && igOn) connectIg(); else if ((o.k === "ig" || o.k === "fb") && metaOn) setMetaOpen("start"); else setShowNew(o.preset); }}>
                   <span className="ch2-mi" style={{ background: o.color }}><o.icon size={18} /></span>
                   <span><strong>{o.title}</strong><small>{o.sub}</small></span>
                   <ChevronRight size={16} />

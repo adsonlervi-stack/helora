@@ -379,7 +379,7 @@ function TaskSheet({ task, team, profile, isManager, onClose, onChange, onDelete
           </button>
         )}
         {task.leadId && (
-          <a href={`?aba=crm&lead=${task.leadId}`} title="Abrir o card do CRM ligado a esta tarefa">
+          <a href={`/crm/${task.leadId}`} title="Abrir o card do CRM ligado a esta tarefa">
             <KanbanSquare size={16} /><span>Abrir card</span>
           </a>
         )}

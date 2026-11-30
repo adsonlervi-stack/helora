@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { HelpCircle, LogOut, Camera, UserRound, Moon, Sun } from "lucide-react";
 import { supabase } from "../supabaseClient.js";
 import { uploadAvatar } from "../api.js";
+import { pathFor } from "../routes.js";
 import Avatar from "./Avatar.jsx";
 
 function roleLabel(profile) {
@@ -87,7 +88,7 @@ export default function IconRail({ items, section, onChange, unreadTotal, profil
         {items.map(({ key, label, icon: Icon }) => (
           <a
             key={key}
-            href={`?aba=${key}`}
+            href={pathFor(key)}
             className={`nav-sidebar-item ${section === key ? "active" : ""}`}
             onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onChange(key); }}
             title={label}

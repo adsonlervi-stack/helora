@@ -62,7 +62,7 @@ export async function pushIncoming(accountId, conversationId, preview) {
       const muted = new Set((m || []).filter((r) => (r.config?.ids || []).includes(conversationId)).map((r) => r.provider.slice(6)));
       users = users.filter((u) => !muted.has(u));
     }
-    await pushToUsers(users, { title: conv.name || "Nova mensagem", body: preview || "Nova mensagem", url: `/?c=${conversationId}`, tag: conversationId });
+    await pushToUsers(users, { title: conv.name || "Nova mensagem", body: preview || "Nova mensagem", url: `/conversas/${conversationId}`, tag: conversationId });
   } catch (err) {
     console.warn("[Push] incoming:", err.message);
   }

@@ -316,7 +316,7 @@ export default function CrmLeadPage({ ctx, lead: initial, onClose, onChanged }) 
                 </div>
               )}
             </div>
-            <a className="lp-icon lp-newtab" href={`${window.location.pathname}?aba=crm&lead=${lead.id}`} target="_blank" rel="noopener noreferrer" title="Abrir este card em nova guia"><ExternalLink size={17} /></a>
+            <a className="lp-icon lp-newtab" href={`/crm/${lead.id}`} target="_blank" rel="noopener noreferrer" title="Abrir este card em nova guia"><ExternalLink size={17} /></a>
             <button className="lp-icon" onClick={close} title="Fechar (Esc)"><X size={18} /></button>
           </div>
         </header>

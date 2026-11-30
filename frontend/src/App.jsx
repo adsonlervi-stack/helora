@@ -38,6 +38,7 @@ import InstallPrompt from "./components/InstallPrompt.jsx";
 import NotifyPrompt from "./components/NotifyPrompt.jsx";
 import ConnectionsPage from "./components/ConnectionsPage.jsx";
 import { usePresence } from "./components/Away.jsx";
+import { sectionFromUrl, subIdFromUrl, pathFor, SLUGS } from "./routes.js";
 import IaHeloraPage from "./components/IaHeloraPage.jsx";
 
 export default function App() {
@@ -46,12 +47,13 @@ export default function App() {
 
   const [section, setSection] = useState(() => {
     const q = new URLSearchParams(window.location.search);
-    if (q.get("aba")) return q.get("aba");
+    const fromUrl = sectionFromUrl();
+    if (fromUrl) return fromUrl;
     return q.get("secao") === "financeiro" ? "finance" : q.get("c") ? "conversations" : "home";
   });
   // Cada aba tem seu endereço (?aba=crm): dá para abrir em nova guia e usar o voltar do navegador
   useEffect(() => {
-    const on = () => { const a = new URLSearchParams(window.location.search).get("aba"); if (a) setSection(a); };
+    const on = () => { const a = sectionFromUrl(); if (a) setSection(a); };
     window.addEventListener("popstate", on);
     return () => window.removeEventListener("popstate", on);
   }, []);
@@ -110,7 +112,7 @@ export default function App() {
   const [footerNote, setFooterNote] = useState(null);
   const [profileError, setProfileError] = useState(null);
   const [profileRetryKey, setProfileRetryKey] = useState(0);
-  const [pendingConversationId, setPendingConversationId] = useState(() => { try { const c = new URLSearchParams(window.location.search).get("c"); if (c) window.history.replaceState(null, "", window.location.pathname); return c || null; } catch { return null; } });
+  const [pendingConversationId, setPendingConversationId] = useState(() => { try { const c = new URLSearchParams(window.location.search).get("c") || (sectionFromUrl() === "conversations" ? subIdFromUrl() : null); if (c) window.history.replaceState(null, "", pathFor("conversations")); return c || null; } catch { return null; } });
   const [newConversationContact, setNewConversationContact] = useState(null);
   const [floatOpen, setFloatOpen] = useState(null);
   useEffect(() => { const on = (e) => setFloatOpen(e.detail ? `${e.detail}` : null); window.addEventListener("helora:float-chat", on); return () => window.removeEventListener("helora:float-chat", on); }, []);
@@ -356,13 +358,19 @@ export default function App() {
   if (mobileApp && !MOBILE_NAV_KEYS.includes(activeSection)) activeSection = "conversations";
   if (!isHeloraPanel && !tabAllowed(activeSection)) activeSection = "conversations";
   if (billingBlocked && !isHeloraPanel) activeSection = "finance";
-  const urlAba = new URLSearchParams(window.location.search).get("aba");
-  if (urlAba !== activeSection && !new URLSearchParams(window.location.search).get("c")) {
-    const next = `${window.location.pathname}?aba=${encodeURIComponent(activeSection)}`;
-    setTimeout(() => {
-      if (new URLSearchParams(window.location.search).get("aba") === activeSection) return;
-      if (urlAba) window.history.pushState(null, "", next); else window.history.replaceState(null, "", next);
-    }, 0);
+  // Endereço da página: /conversas, /crm, /painel… (troca o ?aba= antigo pelo caminho)
+  {
+    const cur = sectionFromUrl();
+    const legacy = new URLSearchParams(window.location.search).has("aba") || window.location.pathname === "/";
+    if (cur !== activeSection || legacy) {
+      setTimeout(() => {
+        if (sectionFromUrl() === activeSection && !new URLSearchParams(window.location.search).has("aba") && window.location.pathname !== "/") return;
+        const q = new URLSearchParams(window.location.search); q.delete("aba"); q.delete("c");
+        const keepSub = sectionFromUrl() === activeSection && window.location.pathname.split("/").filter(Boolean).length > 1;
+        const next = (keepSub ? window.location.pathname.replace(/^\/[^/]+/, "/" + (SLUGS[activeSection] || activeSection)) : pathFor(activeSection)) + (q.toString() ? "?" + q : "");
+        if (cur && cur !== activeSection && !legacy) window.history.pushState(null, "", next); else window.history.replaceState(null, "", next);
+      }, 0);
+    }
   }
   const unreadTotal = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
   const canEditFooter = profile.role === "owner" || profile.isSuperAdmin;

@@ -23,7 +23,7 @@ const j = async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok |
 
 export const igCallbackRouter = Router();
 igCallbackRouter.get("/instagram/callback", async (req, res) => {
-  const back = (ok, msg) => res.redirect(`${FRONT() || "/"}/?aba=channels&ig=${ok ? "ok" : "erro"}${msg ? `&msg=${encodeURIComponent(msg)}` : ""}`);
+  const back = (ok, msg) => res.redirect(`${FRONT() || "/"}/canais?ig=${ok ? "ok" : "erro"}${msg ? `&msg=${encodeURIComponent(msg)}` : ""}`);
   try {
     const st = readState(req.query.state);
     if (!st || !req.query.code) return back(false, req.query.error_description || "Link expirado. Tente de novo.");

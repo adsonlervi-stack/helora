@@ -19,6 +19,7 @@ import { createTaskApi } from "../api.js";
 import CrmCliente from "./CrmCliente.jsx";
 import CrmActivities from "./CrmActivities.jsx";
 import CrmEmpresas, { ClientsSidePanel, ClientForm } from "./CrmEmpresas.jsx";
+import { sectionFromUrl, subIdFromUrl, urlFor } from "../routes.js";
 import CrmReportSheet from "./CrmReportSheet.jsx";
 
 const COLORS = ["#0a84ff", "#5ac8fa", "#bf5af2", "#ff375f", "#ff9f0a", "#ffcc00", "#30d158", "#64d2ff", "#8e8e93", "#ac8e68"];
@@ -175,7 +176,7 @@ function FunnelView({ ctx }) {
     return () => { window.removeEventListener("helora:client", oc); window.removeEventListener("helora:open-lead", ol); };
   }, [leads]);
   // Card aberto pelo endereço (?aba=crm&lead=ID), ex.: aberto em nova guia
-  const urlLead = useRef(new URLSearchParams(window.location.search).get("lead"));
+  const urlLead = useRef(new URLSearchParams(window.location.search).get("lead") || (sectionFromUrl() === "crm" ? subIdFromUrl() : null));
   useEffect(() => {
     const id = urlLead.current;
     if (!id || !leads) return;
@@ -185,12 +186,10 @@ function FunnelView({ ctx }) {
     else crm.leads({ include: "all" }).then((list) => { const x = (list || []).find((y) => y.id === id); if (x) setOpen(x); }).catch(() => {});
   }, [leads]);
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    if (q.get("aba") !== "crm") return;
+    if (sectionFromUrl() !== "crm") return;
     const id = open && !open.isNew && open.id ? open.id : null;
-    if ((q.get("lead") || null) === id) return;
-    if (id) q.set("lead", id); else q.delete("lead");
-    window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
+    if (subIdFromUrl() === id && !new URLSearchParams(window.location.search).has("lead")) return;
+    window.history.replaceState(null, "", urlFor("crm", { lead: null }, id));
   }, [open]);
   const [over, setOver] = useState(null);
   const [editCol, setEditCol] = useState(null);
@@ -251,8 +250,7 @@ function FunnelView({ ctx }) {
     urlAction.current = null;
     if (a === "novo") setOpen({ isNew: true, stage: stages[0]?.id });
     if (a === "importar") setImporting(true);
-    const q = new URLSearchParams(window.location.search); q.delete("acao");
-    window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? "?" + q : ""}`);
+    window.history.replaceState(null, "", urlFor("crm", { acao: null }, subIdFromUrl()));
   }, [stages]);
   const colOf = (l) => (all ? colKey(pipeById.get(l.pipelineId)?.stages?.find((st) => st.id === l.stage)?.name || l.stage) : l.stage);
   const fieldsOf = (l) => (all ? pipeById.get(l.pipelineId)?.fields || [] : modelFields);

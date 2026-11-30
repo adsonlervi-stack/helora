@@ -132,7 +132,7 @@ async function alertOnce(accountId, month, level, used, total) {
       message: full
         ? `A ${acc?.name || "sua empresa"} usou ${used} de ${total} atendimentos da Helora IA neste mês.\n\nAs conversas que já estavam com a IA continuam normalmente. Conversas novas passam para o fluxo e para a equipe até ${nextMonthStart()}, quando o contador zera. Para continuar com a IA agora, fale com a gente e aumente o plano.`
         : `A ${acc?.name || "sua empresa"} já usou ${used} de ${total} atendimentos da Helora IA neste mês. O contador zera em ${nextMonthStart()}.`,
-      buttonText: "Ver o uso da IA", buttonLink: `${appUrl()}/?aba=ia`
+      buttonText: "Ver o uso da IA", buttonLink: `${appUrl()}/ia`
     }).catch(() => {});
   }
 }

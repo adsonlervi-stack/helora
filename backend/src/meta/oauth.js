@@ -38,7 +38,7 @@ const PENDING = "meta_pending";
 
 export const metaCallbackRouter = Router();
 metaCallbackRouter.get("/meta/callback", async (req, res) => {
-  const back = (ok, msg) => res.redirect(`${FRONT() || "/"}/?aba=channels&meta=${ok ? "ok" : "erro"}${msg ? `&msg=${encodeURIComponent(msg)}` : ""}`);
+  const back = (ok, msg) => res.redirect(`${FRONT() || "/"}/canais?meta=${ok ? "ok" : "erro"}${msg ? `&msg=${encodeURIComponent(msg)}` : ""}`);
   try {
     const st = readState(req.query.state);
     if (!st || !req.query.code) return back(false, req.query.error_description || "Link expirado. Tente de novo.");
