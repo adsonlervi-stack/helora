@@ -711,24 +711,22 @@ function MemberEditor({ member, onClose, onSaved }) {
           </select>
         </Row>
       </Group>
-      {role === "agent" && <Group title="O que ele vê"><div style={{ padding: "4px 0" }}><PermissionPicker value={perms} onChange={setPerms} opts={opts} role={role} /></div></Group>}
-      <Group title="Senha" hint="Deixe em branco para manter a senha atual.">
-        <Row label="Nova senha">
-          <div style={{ display: "flex", gap: 8, width: "100%" }}>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="mín. 6 caracteres" autoComplete="new-password" style={{ flex: 1 }} />
-            <Button variant="secondary" disabled={busy || password.length < 6} onClick={() => run(() => setTeamMemberPasswordApi(member.id, password), "Senha alterada.").then(() => setPassword(""))}>Definir</Button>
-          </div>
-        </Row>
-      </Group>
-      <Group title="Remover acesso" hint="Ele perde o acesso; as conversas continuam na empresa.">
-        <div style={{ padding: "6px 0" }}>
-          {!confirmRemove
-            ? <Button variant="danger" disabled={busy} onClick={() => setConfirmRemove(true)}><Trash2 size={14} /> Remover usuário</Button>
-            : <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><span>Remover {member.name}?</span>
-                <Button variant="danger" disabled={busy} onClick={() => run(() => removeTeamMemberApi(member.id), "", true)}>Sim, remover</Button>
-                <Button variant="secondary" onClick={() => setConfirmRemove(false)}>Cancelar</Button></div>}
+      {role === "agent" && <div className="me-section"><div className="me-label">O que ele vê</div><div className="me-perms"><PermissionPicker value={perms} onChange={setPerms} opts={opts} role={role} /></div></div>}
+      <div className="me-section">
+        <div className="me-label">Trocar senha</div>
+        <div className="me-inline">
+          <input className="me-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Nova senha (mín. 6 caracteres)" autoComplete="new-password" />
+          <Button variant="secondary" disabled={busy || password.length < 6} onClick={() => run(() => setTeamMemberPasswordApi(member.id, password), "Senha alterada.").then(() => setPassword(""))}>Definir senha</Button>
         </div>
-      </Group>
+      </div>
+      <div className="me-section me-danger">
+        {!confirmRemove
+          ? <><div><b>Remover usuário</b><small>Ele perde o acesso; as conversas continuam na empresa.</small></div>
+              <Button variant="danger" disabled={busy} onClick={() => setConfirmRemove(true)}><Trash2 size={14} /> Remover</Button></>
+          : <><div><b>Remover {member.name}?</b><small>Essa ação tira o acesso dele agora.</small></div>
+              <div className="me-inline" style={{ flex: "none" }}><Button variant="secondary" onClick={() => setConfirmRemove(false)}>Cancelar</Button>
+                <Button variant="danger" disabled={busy} onClick={() => run(() => removeTeamMemberApi(member.id), "", true)}>Sim, remover</Button></div></>}
+      </div>
     </Sheet>
   );
 }
@@ -771,7 +769,7 @@ function TeamTab({ canManage, profile }) {
           {team.map((member) => (
             <div className="team-member-row" key={member.id}>
               <div className="team-member-info">
-                <span className="team-member-name"><OnlineDot on={online.includes(member.id)} /> {member.name || "Sem nome"} <small className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{online.includes(member.id) ? "online" : "ausente"}</small></span>
+                <span className="team-member-name"><OnlineDot on={online.includes(member.id)} /> <span>{member.name || "Sem nome"}</span> <small className="muted team-presence">{online.includes(member.id) ? "online" : "ausente"}</small></span>
                 <span className={`team-role-badge ${member.role}`}>
                   {member.isSuperAdmin ? "Admin do sistema" : ROLE_LABEL[member.role]}
                 </span>
@@ -801,13 +799,15 @@ function TeamTab({ canManage, profile }) {
               ) : (
                 <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Acesso total à empresa</span>
               )}
-              {(canManage || member.id === profile?.id) && !member.isSuperAdmin && <AwayButton kind="users" id={member.id} name={member.name} />}
-              {canManage && !member.isSuperAdmin && (
-                <button className="resolve-btn team-edit-btn" onClick={() => setEditing(member)}>
-                  <Pencil size={13} style={{ marginRight: 5, verticalAlign: -2 }} />
-                  Editar
-                </button>
-              )}
+              <div className="team-actions">
+                {(canManage || member.id === profile?.id) && !member.isSuperAdmin && <AwayButton kind="users" id={member.id} name={member.name} />}
+                {canManage && !member.isSuperAdmin && (
+                  <button className="resolve-btn team-edit-btn" onClick={() => setEditing(member)}>
+                    <Pencil size={13} style={{ marginRight: 5, verticalAlign: -2 }} />
+                    Editar
+                  </button>
+                )}
+              </div>
             </div>
           ))}
           {team.length === 0 && (

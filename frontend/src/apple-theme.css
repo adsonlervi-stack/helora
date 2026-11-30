@@ -3999,3 +3999,26 @@ html[data-theme="dark"] .new-member-grid input, html[data-theme="dark"] .new-mem
 @media (max-width: 520px) { .ac-kpis { grid-template-columns: 1fr 1fr !important; gap: 8px !important; } .ac-bar > * { flex: 1 1 auto; } }
 .ap-arch-toggle { border: 0; background: none; color: #0071e3; font: inherit; cursor: pointer; padding: 0; }
 .ap-pill.archived { background: #f2f2f7; color: #6e6e73; }
+
+/* Equipe: linha organizada em colunas */
+.team-member-row { display: grid !important; grid-template-columns: minmax(260px, 1.3fr) minmax(180px, 1fr) auto; align-items: center; gap: 16px; padding: 14px 4px !important; }
+.team-member-info { display: flex !important; flex-direction: column; align-items: flex-start !important; gap: 4px !important; min-width: 0; }
+.team-member-name { display: inline-flex !important; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.team-presence { font-weight: 400; font-size: 12px; }
+.team-member-info .team-role-badge { order: 3; }
+.team-member-email { order: 2; }
+.team-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.team-actions .team-edit-btn { display: inline-flex; align-items: center; height: 34px; margin: 0 !important; }
+@media (max-width: 860px) { .team-member-row { grid-template-columns: 1fr; } .team-actions { justify-content: flex-start; } }
+
+/* Janela Editar usuário */
+.me-section { margin: 18px 0 0; }
+.me-label { font-size: 13px; font-weight: 600; color: var(--text-muted, #6e6e73); margin: 0 4px 8px; }
+.me-perms .perm-picker { margin: 0; background: #fff; border: 1px solid rgba(0,0,0,.06); }
+.me-inline { display: flex; gap: 8px; align-items: center; }
+.me-input { flex: 1; height: 40px; padding: 0 14px; border-radius: 11px; border: 1px solid rgba(0,0,0,.12); font: inherit; font-size: 14px; background: #fff; color: var(--text, #1d1d1f); min-width: 0; }
+.me-input:focus { outline: none; border-color: #0071e3; box-shadow: 0 0 0 3px rgba(0,113,227,.15); }
+.me-danger { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #fff; border: 1px solid rgba(229,72,77,.18); }
+.me-danger b { display: block; font-size: 14px; }
+.me-danger small { display: block; font-size: 12.5px; color: var(--text-muted, #6e6e73); margin-top: 2px; }
+html[data-theme="dark"] .me-perms .perm-picker, html[data-theme="dark"] .me-input, html[data-theme="dark"] .me-danger { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
