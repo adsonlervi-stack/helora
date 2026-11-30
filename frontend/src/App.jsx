@@ -23,7 +23,7 @@ import SupportChat from "./components/SupportChat.jsx";
 import FloatingChat from "./components/FloatingChat.jsx";
 import NotifyToasts from "./components/NotifyToasts.jsx";
 import { notifyEvent } from "./notifications.js";
-import { getConversations, getWhatsAppStatus, getAccount, getActingAccount, leaveAccount } from "./api.js";
+import { api, getConversations, getWhatsAppStatus, getAccount, getActingAccount, leaveAccount } from "./api.js";
 import { supabase } from "./supabaseClient.js";
 import { getAccountTabsApi, logSessionApi } from "./api.js";
 import { subscribePush } from "./notifications.js";
@@ -163,11 +163,10 @@ export default function App() {
     let cancelled = false;
     setProfileError(null);
 
-    supabase
-      .from("profiles")
-      .select("account_id, role, is_super_admin, name, avatar_url, accounts!profiles_account_id_fkey(name)")
-      .eq("id", session.user.id)
-      .maybeSingle()
+    // Perfil pelo servidor da Helora (rápido); se ele falhar, tenta direto no banco.
+    const viaApi = api.get("/profile").then((r) => ({ data: { account_id: r.data.accountId, role: r.data.role, is_super_admin: r.data.isSuperAdmin, name: r.data.name, avatar_url: r.data.avatarUrl, accounts: { name: r.data.accountName } }, error: null }));
+    const viaDb = () => supabase.from("profiles").select("account_id, role, is_super_admin, name, avatar_url, accounts!profiles_account_id_fkey(name)").eq("id", session.user.id).maybeSingle();
+    viaApi.catch((e) => (e?.response?.status === 404 ? { data: null, error: null } : viaDb()))
       .then(({ data, error }) => {
         if (cancelled) return;
 
