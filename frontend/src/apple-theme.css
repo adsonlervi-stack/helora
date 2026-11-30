@@ -3978,3 +3978,12 @@ html[data-theme="dark"] .away-list, html[data-theme="dark"] .away-row textarea {
 .doc-card-dl { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 18px; color: #0071e3; background: rgba(0,113,227,.1); }
 html[data-theme="dark"] .doc-card { background: rgba(255,255,255,.07); }
 html[data-theme="dark"] .doc-card:hover { background: rgba(255,255,255,.11); }
+
+/* Novo usuário: campos alinhados e do mesmo tamanho */
+.new-member-grid { grid-template-columns: 1.2fr 1.4fr 1fr 160px auto !important; gap: 10px !important; align-items: stretch !important; margin-top: 14px !important; }
+.new-member-grid input, .new-member-grid select { height: 42px !important; min-height: 42px; box-sizing: border-box; width: 100%; padding: 0 14px !important; border-radius: 11px !important; border: 1px solid rgba(0,0,0,.12) !important; background: var(--surface, #fff) !important; font: inherit; font-size: 14px !important; color: var(--text, #1d1d1f); margin: 0 !important; }
+.new-member-grid input::placeholder { color: var(--text-muted, #8e8e93); }
+.new-member-grid input:focus, .new-member-grid select:focus { outline: none; border-color: #0071e3 !important; box-shadow: 0 0 0 3px rgba(0,113,227,.15); }
+.new-member-grid .connect-btn { height: 42px; margin: 0 !important; padding: 0 20px; white-space: nowrap; border-radius: 11px; }
+@media (max-width: 900px) { .new-member-grid { grid-template-columns: 1fr 1fr !important; } .new-member-grid .connect-btn { grid-column: 1 / -1; } }
+html[data-theme="dark"] .new-member-grid input, html[data-theme="dark"] .new-member-grid select { border-color: rgba(255,255,255,.14) !important; }

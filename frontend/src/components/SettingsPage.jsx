@@ -644,7 +644,7 @@ function NewMemberForm({ onCreated }) {
       <div className="card-subtitle">
         Com senha, a pessoa já entra direto. Sem senha, recebe um convite por e-mail para criar a dela.
       </div>
-      <form className="admin-create-grid" onSubmit={submit}>
+      <form className="admin-create-grid new-member-grid" onSubmit={submit}>
         <input className="response" placeholder="Nome *" value={form.name} onChange={set("name")} />
         <input className="response" type="email" placeholder="E-mail de login *" value={form.email} onChange={set("email")} />
         <input className="response" type="password" placeholder="Senha (mín. 6)" value={form.password} onChange={set("password")} autoComplete="new-password" />
