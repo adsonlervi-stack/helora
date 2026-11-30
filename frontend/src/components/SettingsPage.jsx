@@ -14,6 +14,7 @@ import {
   Clock3,
   Smartphone,
   Pencil,
+  Plus,
   KeyRound,
   Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon } from "lucide-react";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
@@ -611,6 +612,7 @@ function PermissionPicker({ value, onChange, opts, role }) {
 }
 
 function NewMemberForm({ onCreated }) {
+  const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", password: "", role: "agent" });
   const [perms, setPerms] = useState({ channelIds: [], departmentIds: [], groupIds: [] });
   const opts = usePermissionOptions();
@@ -619,7 +621,7 @@ function NewMemberForm({ onCreated }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     setBusy(true);
     setMsg(null);
     try {
@@ -638,6 +640,7 @@ function NewMemberForm({ onCreated }) {
           : `${form.name} criado. Já pode entrar com ${form.email} e a senha definida.`
       });
       setForm({ name: "", email: "", password: "", role: "agent" });
+      setOpen(false);
       onCreated();
     } catch (err) {
       setMsg({ type: "error", text: err.response?.data?.error || err.message });
@@ -646,26 +649,33 @@ function NewMemberForm({ onCreated }) {
   };
 
   return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <div className="card-title">Novo usuário</div>
-      <div className="card-subtitle">
-        Com senha, a pessoa já entra direto. Sem senha, recebe um convite por e-mail para criar a dela.
+    <>
+      <div className="team-top">
+        {msg?.type === "success" && !open && <div className="admin-feedback success" style={{ margin: 0 }}>{msg.text}</div>}
+        <Button onClick={() => { setMsg(null); setOpen(true); }}><Plus size={15} /> Novo usuário</Button>
       </div>
-      <form className="admin-create-grid new-member-grid" onSubmit={submit}>
-        <input className="response" placeholder="Nome *" value={form.name} onChange={set("name")} />
-        <input className="response" type="email" placeholder="E-mail de login *" value={form.email} onChange={set("email")} />
-        <input className="response" type="password" placeholder="Senha (mín. 6)" value={form.password} onChange={set("password")} autoComplete="new-password" />
-        <select className="deal-stage-select" value={form.role} onChange={set("role")}>
-          <option value="agent">Atendente</option>
-          <option value="owner">Gestor</option>
-        </select>
-        <button type="submit" className="connect-btn" disabled={busy || !form.name.trim() || !form.email.trim()}>
-          {busy ? "Criando..." : "Criar usuário"}
-        </button>
-      </form>
-      <PermissionPicker value={perms} onChange={setPerms} opts={opts} role={form.role} />
-      {msg && <div className={`admin-feedback ${msg.type}`}>{msg.text}</div>}
-    </div>
+      {open && (
+        <Sheet title="Novo usuário" subtitle="Com senha, a pessoa já entra direto. Sem senha, recebe um convite por e-mail." onClose={() => setOpen(false)} width={600}
+          footer={<>
+            <Button variant="secondary" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button disabled={busy || !form.name.trim() || !form.email.trim()} onClick={async (e) => { await submit(e); }}>{busy ? "Criando…" : "Criar usuário"}</Button>
+          </>}>
+          {msg?.type === "error" && <div className="admin-feedback error" style={{ marginBottom: 12 }}>{msg.text}</div>}
+          <Group title="Dados">
+            <Row label="Nome"><input value={form.name} onChange={set("name")} placeholder="Obrigatório" /></Row>
+            <Row label="E-mail de login"><input type="email" value={form.email} onChange={set("email")} placeholder="Obrigatório" /></Row>
+            <Row label="Senha"><input type="password" value={form.password} onChange={set("password")} placeholder="Opcional (mín. 6)" autoComplete="new-password" /></Row>
+            <Row label="Papel">
+              <select value={form.role} onChange={set("role")}>
+                <option value="agent">Atendente (vê só os setores dele)</option>
+                <option value="owner">Gestor (vê tudo e administra a empresa)</option>
+              </select>
+            </Row>
+          </Group>
+          {form.role === "agent" && <div className="me-section"><div className="me-label">O que ele vê</div><div className="me-perms"><PermissionPicker value={perms} onChange={setPerms} opts={opts} role={form.role} /></div></div>}
+        </Sheet>
+      )}
+    </>
   );
 }
 
