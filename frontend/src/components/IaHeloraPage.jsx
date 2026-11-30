@@ -268,13 +268,31 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
   const [deps, setDeps] = useState([]);
   const [vc, setVc] = useState({ humanDelay: true, listenAudio: true, replyAudio: "never", voice: "nova", speed: 1, useBrain: true });
   useEffect(() => { if (a.id) aiPrompts.voice(a.id).then(setVc).catch(() => {}); }, [a.id]);
+  useEffect(() => () => { try { audioRef.current?.pause(); } catch {} }, []);
   const [playing, setPlaying] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const audioRef = useRef(null);
+  // Toca a amostra: o player é criado no clique (o navegador só deixa tocar som depois de um clique)
   const preview = async () => {
+    if (playing && audioRef.current) { audioRef.current.pause(); setPlaying(false); return; }
+    const au = audioRef.current || new Audio();
+    audioRef.current = au;
+    try { au.src = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"; au.play().catch(() => {}); } catch {}
     setPlaying(true);
-    try { const blob = await aiPrompts.previewVoice({ voice: vc.voice, speed: vc.speed, text: `Oi! Aqui é ${f.name || "a assistente"}. Como posso te ajudar hoje?` }); const au = new Audio(URL.createObjectURL(blob)); au.onended = () => setPlaying(false); await au.play(); }
-    catch (e) { notify(errText(e), "error"); setPlaying(false); }
-  };
-  const [busy, setBusy] = useState(false);
+    try {
+      const blob = await aiPrompts.previewVoice({ voice: vc.voice, speed: vc.speed, text: `Oi! Aqui é ${f.name || "a assistente"}. Como posso te ajudar hoje?` });
+      if (!(blob instanceof Blob) || !String(blob.type).startsWith("audio")) throw new Error("A voz não respondeu agora. Tente de novo em instantes.");
+      const url = URL.createObjectURL(blob);
+      setPreviewUrl(url);
+      au.src = url;
+      au.onended = () => setPlaying(false);
+      await au.play();
+    } catch (e) {
+      setPlaying(false);
+      if (e?.name === "NotAllowedError") notify("O navegador bloqueou o som. Use o player abaixo para ouvir.", "error");
+      else notify(errText(e), "error");
+    }
+  };  const [busy, setBusy] = useState(false);
   useEffect(() => { getDepartments().then(setDeps).catch(() => {}); }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
@@ -330,9 +348,10 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
                   <select value={vc.voice} onChange={(e) => setVc({ ...vc, voice: e.target.value })}>
                     {[["nova", "Nova · feminina, jovem"], ["shimmer", "Shimmer · feminina, suave"], ["coral", "Coral · feminina, alegre"], ["sage", "Sage · feminina, calma"], ["alloy", "Alloy · neutra"], ["ash", "Ash · masculina, jovem"], ["echo", "Echo · masculina, suave"], ["onyx", "Onyx · masculina, grave"], ["fable", "Fable · masculina, expressiva"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
-                  <Button variant="secondary" disabled={playing} onClick={preview}>{playing ? "Tocando…" : "Ouvir"}</Button>
+                  <Button variant="secondary" onClick={(e) => { e.preventDefault(); e.stopPropagation(); preview(); }}>{playing ? "Parar" : "Ouvir"}</Button>
                 </div>
               </Row>
+              {previewUrl && !playing && <div style={{ padding: "6px 14px 10px" }}><audio controls src={previewUrl} style={{ width: "100%", height: 36 }} /></div>}
               <Row label="Velocidade">
                 <select value={vc.speed} onChange={(e) => setVc({ ...vc, speed: Number(e.target.value) })}>
                   <option value={0.9}>Mais devagar</option><option value={1}>Normal</option><option value={1.1}>Mais rápida</option>
