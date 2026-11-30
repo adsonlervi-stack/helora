@@ -78,7 +78,6 @@ export default function HomePage({ profile, conversations = [], onNavigate, onOp
         ))}
       </div>
 
-      <GoalsWidget onOpen={() => onNavigate("overview")} />
 
       <div className="home2-cols">
         <section className="home2-box">
@@ -145,6 +144,8 @@ export default function HomePage({ profile, conversations = [], onNavigate, onOp
           </div>
         </section>
       )}
+
+      <GoalsWidget onOpen={() => onNavigate("overview")} />
 
       <footer className="home2-foot">
         <button onClick={() => onNavigate("settings")}><HelpCircle size={14} /> Ajuda</button>
