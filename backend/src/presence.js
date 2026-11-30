@@ -14,13 +14,16 @@ export function ping(accountId, userId, idleMs = 0) {
   seen.set(userId, { accountId, seenAt: now, activeAt: now - Math.max(0, Math.min(Number(idleMs) || 0, 24 * 3600e3)) });
 }
 export function goOffline(userId) { seen.delete(userId); }
-export function isOnline(userId) {
+export function isOnline(userId, idleMs = IDLE_MS) {
   const s = seen.get(userId); if (!s) return false;
   const now = Date.now();
-  return now - s.seenAt < SEEN_MS && now - s.activeAt < IDLE_MS;
+  return now - s.seenAt < SEEN_MS && now - s.activeAt < idleMs;
 }
-export function onlineIds(accountId) {
-  return [...seen.entries()].filter(([id, s]) => s.accountId === accountId && isOnline(id)).map(([id]) => id);
+/** Minutos parado para virar ausente (cada usuário escolhe; padrão 15). */
+const idleOf = (cfg, id) => { const m = Number(cfg?.users?.[id]?.idleMinutes); return (m >= 1 && m <= 480 ? m : 15) * 60 * 1000; };
+export async function onlineIds(accountId) {
+  const cfg = await getAwayConfig(accountId).catch(() => ({ users: {} }));
+  return [...seen.entries()].filter(([id, s]) => s.accountId === accountId && isOnline(id, idleOf(cfg, id))).map(([id]) => id);
 }
 
 // Mensagens de ausência: { users: { [id]: { enabled, text } }, departments: { [id]: { enabled, text } } }
@@ -29,7 +32,7 @@ export async function getAwayConfig(accountId) {
   return { users: c.users || {}, departments: c.departments || {} };
 }
 export async function saveAwayConfig(accountId, cfg) {
-  const clean = (o) => Object.fromEntries(Object.entries(o || {}).slice(0, 500).map(([k, v]) => [k, { enabled: !!v?.enabled, text: String(v?.text || "").slice(0, 1000), hours: v?.hours?.days ? { enabled: !!v.hours.enabled, tz: "America/Sao_Paulo", days: v.hours.days } : null }]));
+  const clean = (o) => Object.fromEntries(Object.entries(o || {}).slice(0, 500).map(([k, v]) => [k, { enabled: !!v?.enabled, idleMinutes: Math.min(480, Math.max(1, parseInt(v?.idleMinutes) || 15)), text: String(v?.text || "").slice(0, 1000), hours: v?.hours?.days ? { enabled: !!v.hours.enabled, tz: "America/Sao_Paulo", days: v.hours.days } : null }]));
   const out = { users: clean(cfg.users), departments: clean(cfg.departments) };
   await saveIntegration(accountId, "away_messages", out);
   return out;
@@ -47,7 +50,7 @@ export async function awayTextFor(accountId, conversation) {
     // Ausente = fora do próprio horário (se definiu um) ou sem mexer no Helora há 15 min
     if (!u?.enabled) return null;
     const inHours = !u.hours?.enabled || isOpenNow(u.hours);
-    if (inHours && isOnline(agent)) return null;
+    if (inHours && isOnline(agent, idleOf(cfg, agent))) return null;
     return u.text || DEFAULT_AWAY;
   }
   const dep = conversation.departmentId;
@@ -56,7 +59,7 @@ export async function awayTextFor(accountId, conversation) {
     if (!d?.enabled) return null;
     const inHours = !d.hours?.enabled || isOpenNow(d.hours);
     const { data } = await supabase.from("profile_departments").select("profile_id").eq("department_id", dep);
-    if (inHours && (data || []).some((r) => isOnline(r.profile_id))) return null;
+    if (inHours && (data || []).some((r) => isOnline(r.profile_id, idleOf(cfg, r.profile_id)))) return null;
     return d.text || DEFAULT_AWAY;
   }
   return null;

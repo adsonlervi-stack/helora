@@ -405,7 +405,7 @@ router.post("/presence", async (req, res) => {
 });
 router.get("/presence", async (req, res) => {
   const { onlineIds } = await import("../presence.js");
-  res.json({ online: onlineIds(req.accountId) });
+  res.json({ online: await onlineIds(req.accountId) });
 });
 router.get("/away-messages", async (req, res) => {
   try { const { getAwayConfig } = await import("../presence.js"); res.json(await getAwayConfig(req.accountId)); }

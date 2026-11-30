@@ -49,7 +49,13 @@ export function AwayForm({ kind, id, onSaved }) {
   };
   return (
     <div className="away-form">
-      <div className="away-line"><div><b>Mensagem de ausência</b><small>{kind === "users" ? "Vai para o cliente quando esta pessoa está fora do horário dela ou 15 min sem mexer no Helora." : "Vai quando a conversa está no setor, sem atendente, e ninguém do setor está disponível."}</small></div><Switch checked={!!v.enabled} onChange={(x) => setV({ ...v, enabled: x })} /></div>
+      {kind === "users" && (
+        <div className="away-line"><div><b>Ficar ausente depois de</b><small>Tempo sem mexer no Helora (mouse ou teclado) para aparecer como ausente.</small></div>
+          <select className="away-select" value={v.idleMinutes || 15} onChange={(e) => setV({ ...v, idleMinutes: Number(e.target.value) })}>
+            {[5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutos` : `${m / 60} hora${m > 60 ? "s" : ""}`}</option>)}
+          </select></div>
+      )}
+      <div className="away-line"><div><b>Mensagem de ausência</b><small>{kind === "users" ? `Vai para o cliente quando esta pessoa está fora do horário dela ou ${v.idleMinutes || 15} min sem mexer no Helora.` : "Vai quando a conversa está no setor, sem atendente, e ninguém do setor está disponível."}</small></div><Switch checked={!!v.enabled} onChange={(x) => setV({ ...v, enabled: x })} /></div>
       {v.enabled && <>
         <textarea rows={3} value={v.text || ""} placeholder={DEF} onChange={(e) => setV({ ...v, text: e.target.value })} />
         <div className="away-sub">Horário de atendimento {kind === "users" ? "dele(a)" : "do setor"}</div>

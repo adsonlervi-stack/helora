@@ -4022,3 +4022,4 @@ html[data-theme="dark"] .new-member-grid input, html[data-theme="dark"] .new-mem
 .me-danger b { display: block; font-size: 14px; }
 .me-danger small { display: block; font-size: 12.5px; color: var(--text-muted, #6e6e73); margin-top: 2px; }
 html[data-theme="dark"] .me-perms .perm-picker, html[data-theme="dark"] .me-input, html[data-theme="dark"] .me-danger { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
+.away-select { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(0,0,0,.12); font: inherit; font-size: 14px; background: var(--surface, #fff); color: var(--text, #1d1d1f); flex: none; }
