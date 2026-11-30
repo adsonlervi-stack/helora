@@ -71,7 +71,8 @@ h1, h2, h3, .card-title, .topbar-title, .cv-title { letter-spacing: -0.02em; }
 .shell-content, .main-area, .chat-body, .chat-column, .conversations-page, .page { background: transparent !important; }
 
 /* Menu lateral */
-.nav-sidebar { border-radius: 0 22px 22px 0; }
+.nav-sidebar { border-radius: 0 !important; box-shadow: none !important; border-right: 1px solid rgba(0,0,0,.06) !important; }
+html[data-theme="dark"] .nav-sidebar { border-right-color: rgba(255,255,255,.08) !important; }
 .nav-sidebar-item { border-radius: 12px; color: var(--text-main); font-weight: 500; }
 .nav-sidebar-item:hover { background: rgba(0, 0, 0, 0.04); }
 .nav-sidebar-item.active { background: rgba(0, 113, 227, 0.12); color: #0071e3; }
