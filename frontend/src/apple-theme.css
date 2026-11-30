@@ -3988,3 +3988,6 @@ html[data-theme="dark"] .doc-card:hover { background: rgba(255,255,255,.11); }
 .new-member-grid .connect-btn { height: 42px; margin: 0 !important; padding: 0 20px; white-space: nowrap; border-radius: 11px; }
 @media (max-width: 900px) { .new-member-grid { grid-template-columns: 1fr 1fr !important; } .new-member-grid .connect-btn { grid-column: 1 / -1; } }
 html[data-theme="dark"] .new-member-grid input, html[data-theme="dark"] .new-member-grid select { border-color: rgba(255,255,255,.14) !important; }
+
+/* Contador de não lidas: bolinha redonda */
+.cv-unread, .unread-badge { border-radius: 999px !important; min-width: 20px; height: 20px; padding: 0 6px !important; display: inline-flex !important; align-items: center; justify-content: center; line-height: 1 !important; box-sizing: border-box; }
