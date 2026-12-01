@@ -129,7 +129,7 @@ export default function CrmActivities({ ctx, onOpenLead }) {
               {e.kind === "cobranca" && e.billing && !e.done && <button className="lp-primary sm" onClick={() => setBill(e)}>Enviar cobrança</button>}
               <label className="lp-fin"><input type="checkbox" checked={!!e.done} onChange={(x) => finish(e, x.target.checked)} /> Finalizar</label>
             </div>
-            <div className="ac-text lp-ag-click" onClick={() => setEdit(e)}>{e.notes || e.title}{e.files?.length ? <div className="lp-ag-files">{e.files.map((x, i) => <a key={i} href={x.url} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}>📎 {x.name}</a>)}</div> : null}</div>
+            <div className="ac-text lp-ag-click" onClick={() => setEdit(e)}>{e.notes || e.title}{e.files?.length ? <div className="lp-ag-files">{e.files.map((x, i) => <a key={i} href={x.url} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}> {x.name}</a>)}</div> : null}</div>
           </div>
         );
       })}

@@ -523,7 +523,7 @@ export default function FlowEditor({ flowId, onBack, canEdit }) {
               )}
               <button className="cv-icon-btn" onClick={() => setSelected(null)} title="Fechar"><X size={14} /></button>
             </div>
-            {warnings[selNode.id] && <div className="fe-insp-warn">⚠️ {warnings[selNode.id]}</div>}
+            {warnings[selNode.id] && <div className="fe-insp-warn">{warnings[selNode.id]}</div>}
             <NodeInspector node={selNode} ctx={ctx} disabled={!canEdit} onChange={(patch) => updateNodeData(selNode.id, patch)} stats={stats[selNode.id]} />
           </div>
         ) : null}

@@ -129,7 +129,7 @@ export default function ConnectionsPage({ isManager }) {
 }
 
 const G_TYPE = { "Google Docs": "application/vnd.google-apps.document", "Google Sheets": "application/vnd.google-apps.spreadsheet", "Google Drive": "" };
-const G_ICON = { "application/vnd.google-apps.document": "📄", "application/vnd.google-apps.spreadsheet": "📊", "application/vnd.google-apps.presentation": "📽️", "application/pdf": "📕" };
+const G_ICON = { "application/vnd.google-apps.document": "DOC", "application/vnd.google-apps.spreadsheet": "XLS", "application/vnd.google-apps.presentation": "PPT", "application/pdf": "PDF" };
 function GoogleSheet({ kind, onClose }) {
   const [st, setSt] = useState(null);
   const [files, setFiles] = useState(null);
@@ -181,7 +181,7 @@ function GoogleSheet({ kind, onClose }) {
             {files && !files.length && <div className="ap-empty">Nenhum arquivo encontrado.</div>}
             {files?.map((f) => (
               <div key={f.id} className="gd-it">
-                <span className="gd-ic">{G_ICON[f.mimeType] || "📄"}</span>
+                <span className="gd-ic">{G_ICON[f.mimeType] || "ARQ"}</span>
                 <span className="gd-n"><strong>{f.name}</strong><small>{f.modifiedTime ? `Editado em ${new Date(f.modifiedTime).toLocaleDateString("pt-BR")}` : ""}{f.owner ? ` · ${f.owner}` : ""}</small></span>
                 {done[f.id] ? <span className="gd-ok"><Check size={14} /> No Cérebro</span> : <Button disabled={!!busy} onClick={() => pick(f)}>{busy === f.id ? "Lendo…" : "Adicionar"}</Button>}
               </div>
@@ -228,14 +228,14 @@ function MailSheet({ current, preset: presetBrand, onClose, onSaved, onRemove, o
           </button>
         ))}
       </div>
-      {brand?.tip && <div className="cx-tip">💡 {brand.tip}</div>}
+      {brand?.tip && <div className="cx-tip">{brand.tip}</div>}
       <Group title="Conta">
         <Row label="E-mail"><input value={f.email} onChange={set("email")} placeholder="contato@suaempresa.com.br" /></Row>
         <Row label="Senha"><input type="password" autoComplete="new-password" value={f.password} onChange={set("password")} placeholder={current ? "•••• (vazio = manter)" : "Senha ou senha de app"} /></Row>
         <Row label="Nome do remetente"><input value={f.fromName} onChange={set("fromName")} placeholder="Ex.: Parcer Seguros" /></Row>
         <Row label="Ler e-mails novos sozinho (a cada hora)"><Switch checked={f.autoSync} onChange={(v) => setF({ ...f, autoSync: v })} /></Row>
       </Group>
-      {preset?.note && !brand?.tip && <div className="cx-tip">💡 {preset.note}</div>}
+      {preset?.note && !brand?.tip && <div className="cx-tip">{preset.note}</div>}
       <button type="button" className="lp-link" onClick={() => setAdv((v) => !v)}>{adv ? "Esconder" : "Mostrar"} servidores (avançado)</button>
       {adv && (
         <Group title="Servidores" hint="Seu provedor de e-mail informa esses dados.">

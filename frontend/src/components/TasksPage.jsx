@@ -67,7 +67,7 @@ export default function TasksPage({ profile, onOpenConversation }) {
         <div className="dash-presets">
           <button className={view === "tasks" ? "active" : ""} onClick={() => setView("tasks")}>Tarefas</button>
           <button className={view === "scheduled" ? "active" : ""} onClick={() => setView("scheduled")}>
-            Mensagens agendadas{pendingAttach.length ? ` · ⚠️ ${pendingAttach.length}` : ""}
+            Mensagens agendadas{pendingAttach.length ? ` · ${pendingAttach.length} sem anexo` : ""}
           </button>
         </div>
         {view === "tasks" && <button className="ap-btn primary" onClick={() => setShowNew(true)}><Plus size={15} /> Nova tarefa</button>}
@@ -128,13 +128,13 @@ export default function TasksPage({ profile, onOpenConversation }) {
                   {t.status === "done" ? <CheckCircle2 size={20} color="#34c759" /> : <Circle size={20} />}
                 </button>
                 <div className="task-main" style={{ cursor: "pointer" }} onClick={() => { pickLayout("board"); setOpenId(t.id); }}>
-                  <strong>{t.kind === "attachment" ? "📎 " : ""}{t.title}</strong>
+                  <strong>{t.kind === "attachment" ? "Anexo: " : ""}{t.title}</strong>
                   {t.description && <span className="cv-muted">{t.description}</span>}
                   <span className="task-meta">
-                    {t.assigneeName ? `👤 ${t.assigneeName}` : "Sem responsável"}
+                    {t.assigneeName ? t.assigneeName : "Sem responsável"}
                     {t.createdByName && t.createdByName !== t.assigneeName ? ` · criada por ${t.createdByName}` : ""}
                     {t.dueAt ? <span className={late ? "task-late" : ""}> · prazo {dt(t.dueAt)}</span> : null}
-                    {t.conversationName ? ` · 💬 ${t.conversationName}` : ""}
+                    {t.conversationName ? ` · ${t.conversationName}` : ""}
                   </span>
                 </div>
                 {t.kind === "attachment" && t.status === "open" && t.scheduledMessageId && (
@@ -151,14 +151,14 @@ export default function TasksPage({ profile, onOpenConversation }) {
         </div>
       ) : (
         <div className="card">
-          <div className="card-subtitle">Tudo o que está programado para sair automaticamente. Agende pelo chat (📎 → Agendar mensagem).</div>
+          <div className="card-subtitle">Tudo o que está programado para sair automaticamente. Agende pelo chat (clipe → Agendar mensagem).</div>
           {scheduled === null && <div className="cv-muted">Carregando…</div>}
           {upcoming.map((m) => (
             <div key={m.id} className="task-row">
               <CalendarClock size={18} color="#0071e3" />
               <div className="task-main">
                 <strong>{m.conversationName || "Conversa"} · {dt(m.sendAt)}</strong>
-                <span className="cv-muted">{m.text}{m.fileName ? ` 📎 ${m.fileName}` : ""}</span>
+                <span className="cv-muted">{m.text}{m.fileName ? ` · ${m.fileName}` : ""}</span>
                 <span className="task-meta">{recurLabel(m)}{m.sign ? " · com assinatura" : ""}{m.needsAttachment ? " · anexo variável" : ""}{m.createdBy ? ` · por ${m.createdBy}` : ""}</span>
               </div>
               <button className="icon-btn" title="Cancelar" onClick={async () => { if (await askConfirm("Cancelar este agendamento?")) { await cancelScheduledMessageApi(m.id); loadScheduled(); } }}><X size={15} /></button>

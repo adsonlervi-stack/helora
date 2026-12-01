@@ -47,7 +47,7 @@ export const HELP_ARTICLES = [
     slug: "como-conectar-o-whatsapp", cat: "primeiros-passos",
     title: "Como conectar o WhatsApp",
     summary: "Ligue o número da empresa ao Helora lendo um QR Code no celular.",
-    intro: "Para as mensagens chegarem no Helora, o número de WhatsApp da empresa precisa estar conectado. Leva menos de um minuto e é igual a usar o WhatsApp Web. 📱",
+    intro: "Para as mensagens chegarem no Helora, o número de WhatsApp da empresa precisa estar conectado. Leva menos de um minuto e é igual a usar o WhatsApp Web.",
     before: [
       "Tenha em mãos o celular com o WhatsApp da empresa, com internet.",
       "Só o **Gestor** da empresa consegue adicionar canais.",
@@ -253,7 +253,7 @@ export const HELP_ARTICLES = [
           "Clique em **Transferir**."
         ] },
         { img: IMG("conversa-transferir"), alt: "Janela Transferir atendimento com Setor, Atendente e Observação" },
-        { tip: "Na lista de atendentes, a bolinha verde 🟢 mostra quem está online agora. Quem está ⚪ ausente pode demorar para ver." }
+        { tip: "Na lista de atendentes, a bolinha verde mostra quem está online agora. Quem está com a bolinha cinza (ausente) pode demorar para ver." }
       ] }
     ],
     related: ["como-assumir-e-encerrar-um-atendimento", "como-criar-setores", "entendendo-a-tela-de-conversas"]
@@ -265,7 +265,7 @@ export const HELP_ARTICLES = [
     intro: "Tudo o que você manda pelo WhatsApp do celular também dá para mandar pelo Helora.",
     sections: [
       { id: "anexar", title: "Foto, vídeo ou documento", blocks: [
-        { steps: ["Na conversa, clique no **clipe** (📎, **Anexar**) à esquerda do campo de mensagem.", "Escolha **Foto, vídeo ou arquivo** e selecione no computador.", "Escreva uma legenda, se quiser, e envie."] },
+        { steps: ["Na conversa, clique no **clipe** (**Anexar**) à esquerda do campo de mensagem.", "Escolha **Foto, vídeo ou arquivo** e selecione no computador.", "Escreva uma legenda, se quiser, e envie."] },
         { img: IMG("conversa-anexar"), alt: "Menu de anexos aberto com as opções Foto, vídeo ou arquivo, Contato, Localização, Figurinha e Agendar mensagem" }
       ] },
       { id: "audio", title: "Áudio", blocks: [

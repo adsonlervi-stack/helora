@@ -242,7 +242,7 @@ function AuditButton({ conversationId }) {
                   <strong>{r.author === "user" ? "Cliente" : r.author === "bot" ? "Robô" : r.author === "system" ? "Sistema" : r.senderName || "Atendente"}</strong>
                   <span>{new Date(r.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "medium" })} · {AUDIT_LABEL[r.action] || r.action}</span>
                 </div>
-                <div className="audit-text">{r.text || (r.mediaType ? `📎 ${r.mediaType}` : "—")}</div>
+                <div className="audit-text">{r.text || (r.mediaType ? `Anexo: ${r.mediaType}` : "—")}</div>
               </div>
             ))}
             {rows && !rows.length && !err && <div className="ap-empty">Sem registros ainda (a auditoria começa a contar a partir da atualização).</div>}

@@ -224,7 +224,7 @@ function Article({ a, onOpenSupport }) {
             {s.blocks.map((b, i) => <Block key={i} b={b} onZoom={setZoom} />)}
           </section>
         ))}
-        {a.closing && <p className="hp-closing">✅ <Rich text={a.closing} /></p>}
+        {a.closing && <p className="hp-closing"><Rich text={a.closing} /></p>}
 
         <div className="hp-vote">
           {!vote ? (
@@ -234,7 +234,7 @@ function Article({ a, onOpenSupport }) {
               <button onClick={() => doVote("nao")}><ThumbsDown size={15} /> Não</button>
             </>
           ) : vote === "sim" ? (
-            <span>Que bom! Obrigado pelo retorno. 💙</span>
+            <span>Que bom! Obrigado pelo retorno.</span>
           ) : (
             <>
               <span>Poxa! Conte para o suporte o que faltou, que a gente te ajuda e melhora o artigo.</span>

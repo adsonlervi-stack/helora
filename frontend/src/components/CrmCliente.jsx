@@ -72,7 +72,7 @@ export default function CrmCliente({ leadId, ctx, onClose }) {
                 <button key={d.id} className={`cl-dc ${d.outcome || "open"}`} onClick={() => { onClose(); openLead(d.id); }} title="Abrir este negócio para registrar atividades">
                   <small>{d.pipeline}</small>
                   <strong>{d.name}</strong>
-                  <span className="cl-dc-row"><span className="cl-stage" style={{ "--c": d.stageColor || "#0071e3" }}>{d.outcome === "won" ? "🏆 Ganho" : d.outcome === "lost" ? "Perdido" : d.stage || "—"}</span><b>{d.value != null ? brl(d.value) : ""}</b></span>
+                  <span className="cl-dc-row"><span className="cl-stage" style={{ "--c": d.stageColor || "#0071e3" }}>{d.outcome === "won" ? "Ganho" : d.outcome === "lost" ? "Perdido" : d.stage || "—"}</span><b>{d.value != null ? brl(d.value) : ""}</b></span>
                   <em>Abrir negócio →</em>
                 </button>
               ))}
@@ -174,12 +174,12 @@ export default function CrmCliente({ leadId, ctx, onClose }) {
 }
 
 function histText(h) {
-  if (h.type === "note") return `📝 ${h.text}`;
+  if (h.type === "note") return h.text;
   if (h.type === "stage") return `Mudou de etapa${h.to ? `: ${h.toName || h.to}` : ""}`;
-  if (h.type === "task") return h.to === "done" ? `✅ Tarefa concluída: ${h.text}` : `Tarefa reaberta: ${h.text}`;
-  if (h.type === "outcome") return h.to === "won" ? "🏆 Marcado como ganho" : h.to === "lost" ? `Marcado como perdido${h.reason ? `: ${h.reason}` : ""}` : "Negócio reaberto";
+  if (h.type === "task") return h.to === "done" ? `Tarefa concluída: ${h.text}` : `Tarefa reaberta: ${h.text}`;
+  if (h.type === "outcome") return h.to === "won" ? "Marcado como ganho" : h.to === "lost" ? `Marcado como perdido${h.reason ? `: ${h.reason}` : ""}` : "Negócio reaberto";
   if (h.type === "created") return "Negócio criado";
-  if (h.type === "message") return `💬 ${h.text || "Mensagem enviada"}`;
+  if (h.type === "message") return h.text || "Mensagem enviada";
   return h.text || h.type;
 }
 

@@ -59,7 +59,7 @@ export default function FloatingChat({ conversations = [], onOpenFull, openId })
               <div className="fchat-msgs" ref={listRef}>
                 {msgs.map((m) => (m.author === "system" ? null : (
                   <div key={m.id} className={`fchat-m ${m.direction === "out" ? "out" : "in"}`}>
-                    {m.mediaType && !m.text ? <em>📎 {m.mediaType === "audio" ? "Áudio" : m.mediaType === "image" ? "Imagem" : "Arquivo"}</em> : clean(m.text)}
+                    {m.mediaType && !m.text ? <em>{m.mediaType === "audio" ? "Áudio" : m.mediaType === "image" ? "Imagem" : "Arquivo"}</em> : clean(m.text)}
                     <span>{time(m.timestamp)}</span>
                   </div>
                 )))}

@@ -80,7 +80,7 @@ export default function SupportChat({ onClose }) {
       )}
       <div className="support-list" ref={listRef}>
         {messages.length === 0 && (
-          <div className="support-empty">Olá! 👋 Conte o que está acontecendo e nossa equipe responde aqui.</div>
+          <div className="support-empty">Olá! Conte o que está acontecendo e nossa equipe responde aqui.</div>
         )}
         {messages.map((m) => (
           <div key={m.id} className={`support-msg ${m.fromAdmin ? "in" : "out"} ${m.isBot ? "bot" : ""}`}>
@@ -135,7 +135,7 @@ function HelpCenter({ onClose, onChat }) {
         {lesson ? (
           <>
             <ol className="help-steps">{lesson.steps.map((s, i) => <li key={i}><span>{i + 1}</span>{s}</li>)}</ol>
-            {lesson.tip && <div className="help-tip">💡 {lesson.tip}</div>}
+            {lesson.tip && <div className="help-tip">{lesson.tip}</div>}
           </>
         ) : cat ? (
           cat.lessons.map((l, i) => <button key={l.t} className="help-row" onClick={() => setLesson(l)}><span className="help-n">{i + 1}</span>{l.t}</button>)

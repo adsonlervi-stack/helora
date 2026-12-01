@@ -501,7 +501,7 @@ export function SupportTab() {
             <div className="support-list" style={{ minHeight: 280 }}>
               {messages.map((m) => (
                 <div key={m.id} className={`support-msg ${m.fromAdmin ? "out" : "in"} ${m.isBot ? "bot" : ""}`}>
-                  {(!m.fromAdmin || m.isBot) && <span className="support-author">{m.isBot ? "🤖 Helora Bot" : m.authorName || "Cliente"}</span>}
+                  {(!m.fromAdmin || m.isBot) && <span className="support-author">{m.isBot ? "Helora Bot" : m.authorName || "Cliente"}</span>}
                   <div style={{ whiteSpace: "pre-wrap" }}>{m.text}</div>
                   <small>{new Date(m.createdAt).toLocaleString("pt-BR")}</small>
                 </div>
@@ -522,7 +522,7 @@ export function SupportTab() {
                 }}
                 placeholder={current?.status === "waiting" ? "Aceite o chamado para responder" : "Responder como Suporte Helora…"}
               />
-              <button className="composer-send" disabled={!text.trim()}>➤</button>
+              <button className="composer-send" disabled={!text.trim()}>Enviar</button>
             </form>
           </>
         )}

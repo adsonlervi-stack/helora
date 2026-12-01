@@ -103,7 +103,7 @@ function Studio({ canva, isManager, status }) {
       const r = await integrations.studioSend({ chatId, web, deep, messages: next.filter((m) => !m.kind).map(({ role, content }) => ({ role, content })) });
       setMsgs([...next, { role: "assistant", content: r.reply, sources: r.sources }]);
       if (r.chatId && r.chatId !== chatId) { setChatId(r.chatId); loadChats(); }
-    } catch (e) { setMsgs([...next, { role: "assistant", content: `⚠️ ${errText(e)}`, kind: "error" }]); }
+    } catch (e) { setMsgs([...next, { role: "assistant", content: errText(e), kind: "error" }]); }
     setBusy(null);
   };
   const lastPrompt = () => text.trim() || [...msgs].reverse().find((m) => m.role === "user")?.content || "";
@@ -113,7 +113,7 @@ function Studio({ canva, isManager, status }) {
     setBusy("image");
     try {
       const r = await integrations.studioImage(p, size === "story" ? "1024x1536" : size === "banner" ? "1536x1024" : "1024x1024");
-      setMsgs((m) => [...m, ...(text.trim() ? [{ role: "user", content: `🖼️ ${text.trim()}`, kind: "image" }] : []), { role: "assistant", content: "Imagem pronta:", image: r.url, prompt: p, kind: "image" }]);
+      setMsgs((m) => [...m, ...(text.trim() ? [{ role: "user", content: `Imagem: ${text.trim()}`, kind: "image" }] : []), { role: "assistant", content: "Imagem pronta:", image: r.url, prompt: p, kind: "image" }]);
       setText("");
     } catch (e) { notify(errText(e), "error"); }
     setBusy(null);
@@ -395,7 +395,7 @@ function TestChat({ id, name }) {
     try {
       const r = await integrations.testAttendant(id, next.filter((m) => !m.note));
       setMsgs([...next, { role: "assistant", content: r.text || "(sem resposta)" }, ...(r.transfer ? [{ role: "assistant", note: true, content: "↪ Aqui a conversa seria transferida para um atendente humano." }] : [])]);
-    } catch (e) { setMsgs([...next, { role: "assistant", note: true, content: `⚠️ ${errText(e)}` }]); }
+    } catch (e) { setMsgs([...next, { role: "assistant", note: true, content: errText(e) }]); }
     setBusy(false);
   };
   return (

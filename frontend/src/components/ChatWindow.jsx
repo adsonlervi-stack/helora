@@ -118,20 +118,20 @@ function PendingMedia({ message, onDownload }) {
     <div className={`pending-media ${message.mediaType}`}>
       {p.thumb && <img src={p.thumb} alt="" className="pending-thumb" />}
       <button type="button" className="pending-btn" onClick={go} disabled={busy}>
-        {busy ? "Baixando…" : <>⬇ Baixar {label}{p.size ? ` · ${fmtSize(p.size)}` : ""}</>}
+        {busy ? "Baixando…" : <>Baixar {label}{p.size ? ` · ${fmtSize(p.size)}` : ""}</>}
       </button>
       {err && <small className="pending-err">{err}</small>}
     </div>
   );
 }
 
-const EVENT_ICON = { closed: "✅", reopened: "🔄", transferred: "🔁", assigned: "🙋" };
+const EVENT_ICON = {};
 function EventPill({ message }) {
   const kind = message.extra?.kind;
   const when = message.timestamp || message.createdAt;
   return (
     <div className={`chat-event ${kind || ""}`}>
-      <span>{EVENT_ICON[kind] || "•"} {message.text}{when ? ` · ${new Date(when).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : ""}</span>
+      <span>{message.text}{when ? ` · ${new Date(when).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : ""}</span>
     </div>
   );
 }
@@ -202,7 +202,7 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
   // o rodapé mostra só a hora; sem assinatura no texto, o nome de quem enviou fica no rodapé.
   const signedInText = message.direction === "out" && /^\*[^*\n]{1,60}:\*\s*\n/.test(String(message.text || ""));
   const authorLabel = message.extra?.fromPhone
-    ? "📱 Envio externo (celular)"
+    ? "Envio externo (celular)"
     : signedInText ? null
     : message.author === "bot" ? "Bot" : message.author === "operator" ? message.senderName || "Atendente" : null;
   const extra = message.extra;
@@ -255,7 +255,7 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
             {message.mediaUrl && message.mediaType === "document" && (
               <DocCard message={message} />
             )}
-            {!message.mediaUrl && message.mediaType && pending && <div className="bubble-media-doc">📎 Enviando anexo…</div>}
+            {!message.mediaUrl && message.mediaType && pending && <div className="bubble-media-doc">Enviando anexo…</div>}
 
             {extra?.type === "contact" && (
               <div className="bubble-contact">
@@ -287,11 +287,11 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
               <div className="bubble-buttons">
                 {extra.footer && <small className="bubble-buttons-foot">{extra.footer}</small>}
                 {extra.buttons.map((b, i) => (
-                  b.kind === "url" ? <a key={i} className="bubble-btn" href={b.url} target="_blank" rel="noreferrer">🔗 {b.text}</a> :
-                  b.kind === "call" ? <a key={i} className="bubble-btn" href={`tel:${b.phone}`}>📞 {b.text}</a> :
-                  b.kind === "copy" ? <button key={i} type="button" className="bubble-btn" onClick={() => navigator.clipboard?.writeText(b.copy || "")}>📋 {b.text}</button> :
+                  b.kind === "url" ? <a key={i} className="bubble-btn" href={b.url} target="_blank" rel="noreferrer">{b.text}</a> :
+                  b.kind === "call" ? <a key={i} className="bubble-btn" href={`tel:${b.phone}`}>{b.text}</a> :
+                  b.kind === "copy" ? <button key={i} type="button" className="bubble-btn" onClick={() => navigator.clipboard?.writeText(b.copy || "")}>{b.text}</button> :
                   <button key={i} type="button" className="bubble-btn" disabled={message.direction !== "in" || !onButton} title={b.desc || "Responder com esta opção"} onClick={() => onButton?.(b, message)}>
-                    {b.kind === "list" ? "☰ " : "↩ "}{b.text}{b.desc ? <small> · {b.desc}</small> : null}
+                    {b.text}{b.desc ? <small> · {b.desc}</small> : null}
                   </button>
                 ))}
               </div>
@@ -386,7 +386,7 @@ function ForwardModal({ message, conversations, onClose, onSend }) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal lg-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header"><h3>Encaminhar mensagem</h3><button className="icon-btn" onClick={onClose}><X size={16} /></button></div>
-        <div className="forward-preview">{message.text ? <WaText text={message.text} /> : message.mediaType ? "📎 Anexo" : message.extra?.type === "contact" ? "👤 Contato" : "📍 Localização"}</div>
+        <div className="forward-preview">{message.text ? <WaText text={message.text} /> : message.mediaType ? "Anexo" : message.extra?.type === "contact" ? "Contato" : "Localização"}</div>
         <input className="response" placeholder="Buscar conversa" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
         <div className="forward-list">
           {list.map((c) => (
@@ -475,7 +475,7 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
               <div key={m.id} className="sched-item">
                 <span><strong>{new Date(m.sendAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</strong>
                   {m.recurrence === "monthly" ? ` · todo dia ${m.recurDay}` : m.recurrence === "interval" ? ` · a cada ${m.recurEveryDays} dias` : ""}
-                  {m.status === "waiting_attachment" ? " · ⚠️ aguardando anexo" : ""} · {m.text}{m.fileName ? ` 📎 ${m.fileName}` : ""}</span>
+                  {m.status === "waiting_attachment" ? " · aguardando anexo" : ""} · {m.text}{m.fileName ? ` · ${m.fileName}` : ""}</span>
                 <button type="button" className="icon-btn" title="Cancelar" onClick={async () => { await cancelScheduledMessageApi(m.id); load(); }}><Trash2 size={14} /></button>
               </div>
             ))}
@@ -567,7 +567,7 @@ function SpecialModal({ kind, onClose, onSend }) {
           <>
             <button type="button" className="pill-btn" onClick={useMine}><LocateFixed size={14} /> Usar minha localização</button>
             <label className="login-field"><span>Ou cole o link do Google Maps / coordenadas</span><input value={f.link} onChange={fromLink} placeholder="https://maps.google.com/... ou -5.18, -37.34" /></label>
-            {f.lat && <p className="cv-muted">📍 {f.lat}, {f.lng}</p>}
+            {f.lat && <p className="cv-muted">{f.lat}, {f.lng}</p>}
             <label className="login-field"><span>Nome do local (opcional)</span><input value={f.name} onChange={set("name")} placeholder="Ex: Nossa loja" /></label>
             <label className="login-field"><span>Endereço (opcional)</span><input value={f.address} onChange={set("address")} /></label>
           </>
@@ -822,7 +822,7 @@ export default function ChatWindow({
 
   const quotedOf = (m) => ({
     id: m.id,
-    text: m.text || (m.mediaType ? "📎 Anexo" : m.extra?.type === "contact" ? "👤 Contato" : m.extra?.type === "location" ? "📍 Localização" : ""),
+    text: m.text || (m.mediaType ? "Anexo" : m.extra?.type === "contact" ? "Contato" : m.extra?.type === "location" ? "Localização" : ""),
     author: m.direction === "out" ? "Você" : conversation.name
   });
 
@@ -937,7 +937,7 @@ export default function ChatWindow({
           <button className="chat-who" onClick={() => setPanelOpen((v) => !v)} title="Abrir / fechar dados do cliente">
           <Avatar name={conversation.name} url={conversation.avatarUrl} size={40} zoomable group={conversation.isGroup} />
           <div>
-            <div className="chat-header-name">{conversation.name}{cloudCh && !cloudCh.windowOpen && <span className="wat-out">⏳ Fora da janela de 24h</span>}</div>
+            <div className="chat-header-name">{conversation.name}{cloudCh && !cloudCh.windowOpen && <span className="wat-out">Fora da janela de 24h</span>}</div>
             <div className="chat-header-platform">
               {clientTyping && <span className="header-typing">{clientTyping === "recording" ? "gravando áudio…" : "digitando…"} · </span>}
               {conversation.isGroup && <><Users size={12} style={{ verticalAlign: -2 }} /> Grupo · </>}
@@ -1135,7 +1135,7 @@ export default function ChatWindow({
             )}
             {cloudCh && !cloudCh.windowOpen ? (
               <button type="button" className="wat-window" onClick={() => setTplOpen(true)}>
-                <span className="wat-window-ic">💬</span>
+                
                 <span><b>Para continuar o atendimento, envie um template.</b><small>O cliente não respondeu nas últimas 24h. Clique para escolher.</small></span>
                 <span className="wat-window-go">›</span>
               </button>

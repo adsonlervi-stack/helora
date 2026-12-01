@@ -220,7 +220,7 @@ export default function NodeInspector({ node, ctx, onChange, disabled, stats }) 
             A IA responde o cliente seguindo o prompt escolhido, até resolver (saída <strong>Resolveu</strong>) ou precisar de uma pessoa (saída <strong>Precisa de humano</strong>). Conversa assumida por humano nunca recebe resposta da IA.
           </p>
           <Section title="Configuração">
-          <Field label="Prompt de IA" hint="Crie e edite os prompts em Fluxos → ✨ Prompts de IA.">
+          <Field label="Prompt de IA" hint="Crie e edite os prompts em Fluxos → Prompts de IA.">
             <select value={d.promptId || ""} onChange={set("promptId")} disabled={disabled}>
               <option value="">Escolha um prompt…</option>
               {(ctx.prompts || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

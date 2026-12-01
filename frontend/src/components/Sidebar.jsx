@@ -244,7 +244,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
                       {pMeta.label}
                     </span>
                   )}
-                  {multiChannel && (c.channelName || c.platform) && <span className={`cv-tag channel p-${c.platform || "whatsapp"}`} title="Canal da conversa">{PLAT_LABEL[c.platform] || c.platform}{c.channelName ? ` · ${c.channelName}` : ""}</span>}
+                  {multiChannel && (c.channelName || c.platform) && <span className={`cv-tag channel p-${c.platform || "whatsapp"}`} title={`${PLAT_LABEL[c.platform] || c.platform} · canal da conversa`}>{c.channelName || PLAT_LABEL[c.platform] || c.platform}</span>}
                   {c.departmentName && <span className="cv-tag neutral">{c.departmentName}</span>}
                   {c.assignedAgentName && <span className="cv-tag blue">{c.assignedAgentName}</span>}
                   {(c.labels || []).slice(0, 2).map((l) => (
@@ -252,8 +252,8 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
                       {l.title}
                     </span>
                   ))}
-                  {queue === "pending" && c.mode === "bot" && <span className="cv-tag" style={{ "--tag": "#af52de" }}>🤖 Bot</span>}
-                  {waiting && <span className="cv-tag warn">⏳ {waitingFor(c.lastMessageAt)}</span>}
+                  {queue === "pending" && c.mode === "bot" && <span className="cv-tag" style={{ "--tag": "#af52de" }}>Bot</span>}
+                  {waiting && <span className="cv-tag warn">{waitingFor(c.lastMessageAt)}</span>}
                 </div>
               </div>
             </button>
@@ -263,7 +263,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
         {filtered.length === 0 && (
           <div className="cv-empty">
             {queue === "active" && (viewAll ? "Ninguém da equipe está em atendimento agora." : "Nenhum atendimento com você agora. Veja em Pendentes.")}
-            {queue === "pending" && "Nada pendente. Ninguém esperando atendimento. 🎉"}
+            {queue === "pending" && "Nada pendente. Ninguém esperando atendimento."}
             {queue === "groups" && "Nenhum grupo ainda. As mensagens de grupos do WhatsApp conectado aparecem aqui."}
             {queue === "closed" && "Nenhum atendimento encerrado ainda."}
           </div>

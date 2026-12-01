@@ -204,7 +204,7 @@ function AfterClose({ name, outcome, onDone }) {
   return (
     <div className="modal-overlay crm-after" onClick={() => onDone({ action: "keep" })}>
       <div className="modal-card crm-after-card" onClick={(e) => e.stopPropagation()}>
-        <div className="crm-after-ico">{outcome === "won" ? "🏆" : "📁"}</div>
+        <div className="crm-after-ico">{outcome === "won" ? "✓" : "—"}</div>
         <h3>{outcome === "won" ? "Negócio fechado!" : "Negócio perdido"}</h3>
         <p>O que fazer com o card de <strong>{name}</strong>?</p>
         {!pick ? (

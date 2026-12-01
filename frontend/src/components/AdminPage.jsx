@@ -459,7 +459,7 @@ function AnnouncementsTab() {
                   <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 3 }}>{a.message}</div>
                   {a.link && (
                     <a href={a.link} target="_blank" rel="noreferrer" style={{ fontSize: 11.5, fontWeight: 700 }}>
-                      🔗 {a.buttonText || "Abrir link"}
+                      {a.buttonText || "Abrir link"}
                     </a>
                   )}
                   <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>

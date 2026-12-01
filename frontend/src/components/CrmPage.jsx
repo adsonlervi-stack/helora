@@ -701,7 +701,7 @@ function FieldsSheet({ pipeline, onClose, onSaved }) {
   const [err, setErr] = useState(null);
   const [openI, setOpenI] = useState(null);
   const [picker, setPicker] = useState(false);
-  const TYPE_ICON = { text: "Aa", textarea: "¶", number: "#", currency: "R$", percent: "%", cep: "📍", date: "📅", select: "☰", document: "ID" };
+  const TYPE_ICON = { text: "Aa", textarea: "¶", number: "#", currency: "R$", percent: "%", cep: "CEP", date: "Dt", select: "≡", document: "ID" };
   const TYPE_HINT = { text: "Nome, apólice, placa…", textarea: "Observações, negociação", number: "Nº de vidas, parcelas", currency: "Prêmio, comissão", date: "Vigência, nascimento", select: "Seguradora, ramo, status", document: "Valida e busca dados do CNPJ" };
   const upd = (i, patch) => setList((l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const move = (i, d) => setList((l) => { const a = [...l]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; });
@@ -1381,7 +1381,7 @@ function AgendaView({ ctx }) {
         <strong style={{ fontSize: 17 }}>{days[0].toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} a {days[6].toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}</strong>
         <div style={{ flex: 1 }} />
         {g.configured && (g.connected
-          ? <Button variant="secondary" title={g.email || ""} onClick={async () => { if (await askConfirm("Desconectar sua conta Google?")) { await googleDisconnectApi(); setG((x) => ({ ...x, connected: false })); } }}>🟢 Google Agenda</Button>
+          ? <Button variant="secondary" title={g.email || ""} onClick={async () => { if (await askConfirm("Desconectar sua conta Google?")) { await googleDisconnectApi(); setG((x) => ({ ...x, connected: false })); } }}>Google Agenda</Button>
           : <Button variant="secondary" onClick={connectGoogle}>Conectar Google Agenda</Button>)}
         <Button onClick={() => setNewEv({ kind: "reuniao", title: "Reunião", startsAt: toLocalInput(new Date(Date.now() + 3600000)), leadId: "", google: g.connected, meet: true, inviteLead: true })}><Plus size={15} /> Agendar</Button>
       </div>
@@ -1396,7 +1396,7 @@ function AgendaView({ ctx }) {
                   <span className="crm-event-time">{new Date(e.startsAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · {KIND[e.kind] || e.kind}</span>
                   <strong>{e.title}</strong>
                   {e.leadName && <span>{e.leadName}</span>}
-                  {e.meetLink && <a href={e.meetLink} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()} className="crm-meet">🎥 Entrar no Meet</a>}
+                  {e.meetLink && <a href={e.meetLink} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()} className="crm-meet">Entrar no Meet</a>}
                   <button className="crm-event-del" onClick={async (ev) => { ev.stopPropagation(); if (await askConfirm("Excluir este agendamento?")) { await crm.deleteEvent(e.id); load(); } }}><Trash2 size={11} /></button>
                 </div>
               ))}

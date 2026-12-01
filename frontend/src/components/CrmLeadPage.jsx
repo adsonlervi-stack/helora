@@ -167,7 +167,7 @@ export default function CrmLeadPage({ ctx, lead: initial, onClose, onChanged }) 
     const patch = { outcome: o, ...(o === "lost" ? { lostReason: reason || null } : {}), ...(target ? { stage: target.id, pipelineId: f.pipelineId } : {}) };
     if (target) setF((c) => ({ ...c, stage: target.id }));
     const s = await persist(patch);
-    if (s) notify(o === "won" ? "Negócio ganho! 🎉" : o === "lost" ? "Marcado como perdido." : "Negócio reaberto.", o === "won" ? "success" : undefined);
+    if (s) notify(o === "won" ? "Negócio ganho!" : o === "lost" ? "Marcado como perdido." : "Negócio reaberto.", o === "won" ? "success" : undefined);
     if (s && o === "won") setPolicyForm(true);
     if (s && o) await afterClose(s, o);
   };
@@ -262,12 +262,12 @@ export default function CrmLeadPage({ ctx, lead: initial, onClose, onChanged }) 
     {h.type === "stage" && <div className="lp-tl-text">Etapa: {stageName(h.fromPipeline, h.from)} <ArrowRight size={12} /> <strong>{stageName(h.toPipeline, h.to)}</strong></div>}
     {h.type === "owner" && <div className="lp-tl-text">Responsável: <strong>{memberName(h.to)}</strong></div>}
     {h.type === "value" && <div className="lp-tl-text">Valor: {brl(h.from)} <ArrowRight size={12} /> <strong>{brl(h.to)}</strong></div>}
-    {h.type === "archived" && <div className="lp-tl-text">📁 Card arquivado</div>}
+    {h.type === "archived" && <div className="lp-tl-text">Card arquivado</div>}
     {h.type === "unarchived" && <div className="lp-tl-text">Card desarquivado</div>}
-    {h.type === "snoozed" && <div className="lp-tl-text">⏰ Reagendado para {new Date(h.to).toLocaleDateString("pt-BR")}</div>}
-    {h.type === "snooze_wake" && <div className="lp-tl-text">⏰ Voltou do reagendamento como cliente novo</div>}
-    {h.type === "outcome" && <div className="lp-tl-text">{h.to === "won" ? "🏆 Marcado como ganho" : h.to === "lost" ? `Marcado como perdido${h.reason ? `: ${h.reason}` : ""}` : "Negócio reaberto"}</div>}
-    {h.type === "task" && <div className="lp-tl-text">{h.to === "done" ? <>✅ Tarefa concluída: <strong>{h.text}</strong></> : <>Tarefa reaberta: <strong>{h.text}</strong></>}</div>}
+    {h.type === "snoozed" && <div className="lp-tl-text">Reagendado para {new Date(h.to).toLocaleDateString("pt-BR")}</div>}
+    {h.type === "snooze_wake" && <div className="lp-tl-text">Voltou do reagendamento como cliente novo</div>}
+    {h.type === "outcome" && <div className="lp-tl-text">{h.to === "won" ? "Marcado como ganho" : h.to === "lost" ? `Marcado como perdido${h.reason ? `: ${h.reason}` : ""}` : "Negócio reaberto"}</div>}
+    {h.type === "task" && <div className="lp-tl-text">{h.to === "done" ? <>Tarefa concluída: <strong>{h.text}</strong></> : <>Tarefa reaberta: <strong>{h.text}</strong></>}</div>}
     {h.type === "created" && <div className="lp-tl-text">Negócio criado{lead.source ? ` · origem: ${lead.source}` : ""}</div>}
     <button type="button" className={`lp-pin ${pinned.includes(h.id) ? "on" : ""}`} title={pinned.includes(h.id) ? "Desafixar do topo" : "Fixar no topo do card"} onClick={() => togglePin(h.id)}><Pin size={13} /> {pinned.includes(h.id) ? "Fixado" : "Fixar"}</button>
     <small>{when(h.at)}{h.by ? ` · ${h.by}` : ""}</small>
@@ -485,7 +485,7 @@ export default function CrmLeadPage({ ctx, lead: initial, onClose, onChanged }) 
                           conversationId: lead.conversationId || undefined,
                           description: [t.description, `Lead do CRM: ${f.name}`, pipe?.name ? `Funil: ${pipe.name}` : "", f.phone ? `WhatsApp: ${f.phone}` : ""].filter(Boolean).join("\n")
                         });
-                        try { changed(await crm.addLeadNote(lead.id, `📌 Tarefa criada: ${t.title}${t.due ? ` (prazo ${new Date(t.due).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })})` : ""}`)); } catch {}
+                        try { changed(await crm.addLeadNote(lead.id, `Tarefa criada: ${t.title}${t.due ? ` (prazo ${new Date(t.due).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })})` : ""}`)); } catch {}
                         notify("Tarefa criada na aba Tarefas.", "success");
                         return true;
                       } catch (e) { notify(errText(e), "error"); return false; }
@@ -868,14 +868,14 @@ function MessageBox({ ctx, pipe, lead, f, custom, value, stageName, ownerName, o
     <div className="lp-msgs">
       {chanPick}
       <div className="lp-msg-list">
-        {list.map((m) => <button key={m.id} className="lp-msg-pill" onClick={() => { setText(fill(m.text)); setFiles(m.files || []); }} title={m.text}>{m.files?.length ? "📎 " : ""}{m.title}</button>)}
+        {list.map((m) => <button key={m.id} className="lp-msg-pill" onClick={() => { setText(fill(m.text)); setFiles(m.files || []); }} title={m.text}>{m.files?.length ? "" : ""}{m.title}</button>)}
         {ctx.isManager && <button className="lp-msg-pill ghost" onClick={() => setManage(true)}>{saved.length ? "Editar respostas" : "+ Criar respostas do funil"}</button>}
       </div>
       <textarea rows={4} spellCheck lang="pt-BR" value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (channelId && f.phone && (text.trim() || files.length) && !busy && !missing.length) send(); } }}
         onPaste={(e) => { const it = [...(e.clipboardData?.items || [])].find((x) => x.kind === "file"); if (it) { e.preventDefault(); const fl = it.getAsFile(); fl && addBoxFile(fl); } }}
         placeholder={f.phone ? "Escolha uma resposta pronta acima ou escreva aqui…" : "Cadastre o telefone do cliente para enviar mensagens."} />
-      {files.length > 0 && <div className="lp-msg-files">{files.map((fl, i) => <span key={i} className="lp-msg-file">📎 {fl.name}<button onClick={() => setFiles((l) => l.filter((_, j) => j !== i))}><X size={11} /></button></span>)}</div>}
+      {files.length > 0 && <div className="lp-msg-files">{files.map((fl, i) => <span key={i} className="lp-msg-file">{fl.name}<button onClick={() => setFiles((l) => l.filter((_, j) => j !== i))}><X size={11} /></button></span>)}</div>}
       <input ref={boxFile} type="file" hidden onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ""; fl && addBoxFile(fl); }} />
       {missing.length > 0 && <div className="lp-warn">Faltam dados no card: {missing.join(", ")}. Preencha o campo ou edite o texto antes de enviar.</div>}
       <div className="lp-row-end">
@@ -894,7 +894,7 @@ function MsgFiles({ files, onChange }) {
   const add = async (file) => { setBusy(true); try { const r = await crm.uploadMessageFile(file); onChange([...files, r].slice(0, 5)); } catch (e) { notify(errText(e), "error"); } setBusy(false); };
   return (
     <div className="lp-msg-files">
-      {files.map((fl, i) => <span key={i} className="lp-msg-file">📎 {fl.name}<button onClick={() => onChange(files.filter((_, j) => j !== i))}><X size={11} /></button></span>)}
+      {files.map((fl, i) => <span key={i} className="lp-msg-file">{fl.name}<button onClick={() => onChange(files.filter((_, j) => j !== i))}><X size={11} /></button></span>)}
       {files.length < 5 && <button className="lp-link sm" disabled={busy} onClick={() => ref.current?.click()}>{busy ? "Enviando…" : "+ anexo"}</button>}
       <input ref={ref} type="file" hidden onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ""; fl && add(fl); }} />
     </div>

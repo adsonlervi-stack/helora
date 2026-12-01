@@ -1,7 +1,7 @@
 /** Central de Dúvidas: aulas curtas, uma trilha por aba do sistema (na ordem de uso). */
 export const HELP = [
   {
-    id: "comeco", title: "Primeiros passos", icon: "🚀",
+    id: "comeco", title: "Primeiros passos", icon: "1",
     lessons: [
       { t: "Conectar o WhatsApp", steps: ["Abra a aba Canais.", "Clique em Conectar WhatsApp.", "No celular: WhatsApp → Aparelhos conectados → Conectar aparelho.", "Aponte a câmera para o QR Code. Em alguns segundos o canal fica verde."], tip: "Mantenha o celular com internet nos primeiros minutos para as conversas sincronizarem." },
       { t: "Trazer o histórico de outro sistema", steps: ["Em Canais, clique em Importar histórico no seu WhatsApp.", "Confirme e leia o QR Code de novo.", "As conversas dos últimos 90 dias aparecem aos poucos em Conversas."] },
@@ -10,7 +10,7 @@ export const HELP = [
     ]
   },
   {
-    id: "conversas", title: "Conversas", icon: "💬",
+    id: "conversas", title: "Conversas", icon: "2",
     lessons: [
       { t: "Atender uma conversa", steps: ["Clique na conversa na lista da esquerda.", "Clique em Aceitar para assumir o atendimento.", "Ao terminar, clique em Finalizar."] },
       { t: "Transferir para outra pessoa ou setor", steps: ["Dentro da conversa, clique em Transferir.", "Escolha o setor ou o atendente.", "Escreva uma observação, se quiser, e confirme."] },
@@ -21,7 +21,7 @@ export const HELP = [
     ]
   },
   {
-    id: "crm", title: "CRM", icon: "📊",
+    id: "crm", title: "CRM", icon: "3",
     lessons: [
       { t: "Criar um negócio", steps: ["Abra o CRM e escolha o funil (tipo de seguro).", "Clique em Novo lead.", "Preencha cliente, telefone e os campos do funil."] },
       { t: "Mover entre etapas", steps: ["Arraste o card para a coluna seguinte.", "Ou abra o card e troque a etapa no topo."] },
@@ -36,13 +36,13 @@ export const HELP = [
     ]
   },
   {
-    id: "tarefas", title: "Tarefas", icon: "✅",
+    id: "tarefas", title: "Tarefas", icon: "4",
     lessons: [
       { t: "Criar e acompanhar tarefas", steps: ["Abra a aba Tarefas.", "Clique em Nova tarefa e defina responsável e prazo.", "Arraste entre as colunas conforme o andamento."] }
     ]
   },
   {
-    id: "ia", title: "Helora IA", icon: "✨",
+    id: "ia", title: "Helora IA", icon: "5",
     lessons: [
       { t: "Ensinar a IA (Cérebro)", steps: ["Abra Helora IA → Cérebro.", "Envie documentos, PDFs e textos sobre a sua empresa.", "A IA passa a responder usando esse conteúdo."] },
       { t: "Ligar a atendente IA", steps: ["Helora IA → Atendente.", "Defina o nome, o jeito de falar e quando passar para um humano.", "Ative no canal desejado."] },
@@ -50,14 +50,14 @@ export const HELP = [
     ]
   },
   {
-    id: "fluxos", title: "Fluxos e campanhas", icon: "🔀",
+    id: "fluxos", title: "Fluxos e campanhas", icon: "6",
     lessons: [
       { t: "Criar um fluxo de atendimento", steps: ["Abra Fluxos → Novo fluxo.", "Monte o menu de boas-vindas com as opções.", "Ligue cada opção a um setor ou resposta."] },
       { t: "Enviar campanhas", steps: ["Abra Campanhas → Nova campanha.", "Escolha os contatos ou etiquetas.", "Escreva a mensagem e agende o envio."], tip: "Envie para quem já conversa com você, para evitar bloqueio do número." }
     ]
   },
   {
-    id: "relatorios", title: "Relatórios", icon: "📈",
+    id: "relatorios", title: "Relatórios", icon: "7",
     lessons: [
       { t: "Ver os números da equipe", steps: ["Abra Relatórios.", "Escolha o período no topo.", "Veja atendimentos, tempo de resposta e resultados do CRM."] },
       { t: "Carteira de clientes", steps: ["Relatórios → Carteira.", "Veja os clientes ganhos, vencimentos e renovações."] }

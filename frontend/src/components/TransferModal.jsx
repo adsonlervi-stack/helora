@@ -49,7 +49,7 @@ export default function TransferModal({ conversation, departments, team, onClose
           <span>Atendente (opcional)</span>
           <select className="deal-stage-select" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
             <option value="">Deixar em Pendentes para o setor assumir</option>
-            {agents.map((m) => <option key={m.id} value={m.id}>{online.includes(m.id) ? "🟢 " : "⚪ "}{m.name || "Sem nome"}{online.includes(m.id) ? "" : " (ausente)"}</option>)}
+            {agents.map((m) => <option key={m.id} value={m.id}>{m.name || "Sem nome"}{online.includes(m.id) ? "" : " (ausente)"}</option>)}
           </select>
         </label>
         <label className="login-field">

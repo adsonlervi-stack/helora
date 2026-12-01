@@ -229,7 +229,7 @@ export function PoliciesReport() {
         <div className="sp-card">
           <h4>Parcelas em atraso</h4>
           {s.late.slice(0, 50).map((i) => <div key={i.id} className="prp-row"><span>{i.p.leadName}<small>{i.p.product} · {i.total ? `parcela ${i.n}/${i.total}` : "mensalidade"}</small></span><b className="late">{br(i.due)} · {brl(i.amount)}</b></div>)}
-          {!s.late.length && <small className="lp-muted">Nenhuma parcela atrasada. 👏</small>}
+          {!s.late.length && <small className="lp-muted">Nenhuma parcela atrasada.</small>}
         </div>
       </div>
     </div>

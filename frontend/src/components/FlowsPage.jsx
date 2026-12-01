@@ -24,7 +24,7 @@ export default function FlowsPage({ canEdit }) {
   const switcher = (
     <div className="crm-tabs" style={{ marginBottom: 16 }}>
       <button className={view === "flows" ? "active" : ""} onClick={() => setView("flows")}>Fluxos</button>
-      <button className={view === "prompts" ? "active" : ""} onClick={() => setView("prompts")}>✨ Prompts de IA</button>
+      <button className={view === "prompts" ? "active" : ""} onClick={() => setView("prompts")}>Prompts de IA</button>
     </div>
   );
   if (view === "prompts") return <div className="page">{switcher}<PromptsPage canEdit={canEdit} /></div>;

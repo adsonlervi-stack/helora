@@ -66,7 +66,7 @@ function SceneChat() {
           <div><strong>Maria Souza</strong><small>digitando…</small></div>
           <span className="lc-tag">Comercial</span>
         </div>
-        <div className="lc-msg in la-msg" style={{ "--d": ".9s" }}>Oi! Queria uma cotação do seguro do meu carro 🚗</div>
+        <div className="lc-msg in la-msg" style={{ "--d": ".9s" }}>Oi! Queria uma cotação do seguro do meu carro</div>
         <div className="lc-typing la-msg" style={{ "--d": "1.6s" }}><i /><i /><i /></div>
         <div className="lc-msg out bot la-msg" style={{ "--d": "2.6s" }}><b>Bot Helora</b>Olá, Maria! Já te passo para um especialista. 😊</div>
         <div className="lc-msg out la-msg" style={{ "--d": "3.8s" }}><b>Ana:</b> Oi Maria, me envia a placa que eu faço agora mesmo!</div>
@@ -85,9 +85,9 @@ function SceneAI() {
         <NeuralBrain />
         <div className="la-ring r1"><span>WhatsApp</span><span>Instagram</span></div>
         <div className="la-ring r2"><span>Messenger</span><span>E-mail</span></div>
-        <div className="la-card c1 la-msg" style={{ "--d": "1.2s" }}>⚡ Respondeu em 2s</div>
-        <div className="la-card c2 la-msg" style={{ "--d": "2s" }}>🔥 Lead quente no funil</div>
-        <div className="la-card c3 la-msg" style={{ "--d": "2.8s" }}>📄 Cotação enviada</div>
+        <div className="la-card c1 la-msg" style={{ "--d": "1.2s" }}>Respondeu em 2s</div>
+        <div className="la-card c2 la-msg" style={{ "--d": "2s" }}>Lead quente no funil</div>
+        <div className="la-card c3 la-msg" style={{ "--d": "2.8s" }}>Cotação enviada</div>
       </div>
     </div>
   );
@@ -121,7 +121,7 @@ function SceneCRM() {
           </div>
         ))}
         <div className="la-k la-mover"><b>Maria Souza</b><small>Seguro residencial · R$ 2.400</small><span className="la-won">✓ Ganho</span></div>
-        <div className="la-task la-msg" style={{ "--d": "2.2s" }}>📅 Ligar para Maria hoje 14h</div>
+        <div className="la-task la-msg" style={{ "--d": "2.2s" }}>Ligar para Maria hoje 14h</div>
       </div>
     </div>
   );

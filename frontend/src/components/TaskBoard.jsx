@@ -272,7 +272,7 @@ function TaskCard({ t, onOpen, onDragStart, onDragEnd, dragging, onToggleDone })
           title={t.stage === "done" ? "Reabrir" : "Concluir"}
           onClick={(e) => { e.stopPropagation(); onToggleDone(); }}
         >{t.stage === "done" && <Check size={11} strokeWidth={3} />}</button>
-        <span>{t.kind === "attachment" ? "📎 " : ""}{t.title}</span>
+        <span>{t.kind === "attachment" ? "Anexo: " : ""}{t.title}</span>
       </div>
       {t.conversationName && <div className="tb-card-conv"><MessageCircle size={12} /> {t.conversationName}</div>}
       <div className="tb-card-foot">
