@@ -2,6 +2,7 @@ import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   downloadMediaMessage,
   BufferJSON,
   Browsers
@@ -78,6 +79,20 @@ async function groupSubject(sock, jid) {
 import { handleIncoming } from "../bot/engine.js";
 import { uploadMedia } from "../storage.js";
 import { restoreSession, scheduleBackup, deleteSessionBackup, hasBackup, claimSession, ownsSession, flushBackup } from "./sessionBackup.js";
+
+
+// Versão do WhatsApp Web: o WhatsApp recusa (código 405, "cliente antigo") versões velhas.
+// Lê a versão atual direto do web.whatsapp.com; se falhar, usa a publicada pelo Baileys. Guarda por 1h.
+let waVer = null;
+export async function waVersion(force = false) {
+  if (!force && waVer && Date.now() - waVer.at < 3600e3) return waVer.version;
+  let r = await fetchLatestWaWebVersion({}).catch(() => null);
+  if (!r?.isLatest) r = await fetchLatestBaileysVersion().catch(() => null);
+  const version = r?.version || waVer?.version;
+  if (version && String(version) !== String(waVer?.version)) console.log(`[WhatsApp] versão do WhatsApp Web: ${version.join(".")}${r?.isLatest ? "" : " (padrão)"}`);
+  waVer = { version, at: r?.isLatest ? Date.now() : Date.now() - 3300e3 };
+  return version;
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // No Railway, aponte SESSIONS_DIR pro volume persistente (ex: /data/sessions).
@@ -540,7 +555,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   const saveCreds = async () => { await saveCredsDisk(); backup(); };
   const keysSet = state.keys.set.bind(state.keys);
   state.keys.set = async (data) => { await keysSet(data); backup(); };
-  const { version } = await fetchLatestBaileysVersion();
+  const version = await waVersion();
   const hist = await getHistoryImport(accountId, channelId).catch(() => null);
   const wantsFull = hist?.status === "pending" && !state.creds.registered;
 
@@ -710,6 +725,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       }
 
       // 3) Queda de rede/reinício: reconecta sozinho, com espera crescente.
+      if (statusCode === 405) waVersion(true).catch(() => {}); // versão recusada: busca a atual antes de reconectar
       const nextRetries = conn.retries + 1;
       // Quedas comuns (conexão encerrada 428, fora do ar 503, sem resposta 408): tenta de novo na hora
       const quick = [428, 503, 408, 500, undefined].includes(statusCode) && conn.retries < 3;
