@@ -714,7 +714,17 @@ export async function getChannelStatus(channelId) {
 
 // ---------- Conversas ----------
 
-export async function findOrCreateConversation({ accountId, platform, externalId, name, channelId, altExternalIds = [], phone = null }) {
+// Mensagens chegando juntas do mesmo contato: uma só cria a conversa, as outras esperam e reaproveitam.
+const convCreating = new Map();
+export function findOrCreateConversation(args) {
+  const key = `${args.accountId}|${args.platform}|${args.externalId}`;
+  const prev = convCreating.get(key) || Promise.resolve();
+  const run = prev.catch(() => {}).then(() => findOrCreateConversationOnce(args));
+  convCreating.set(key, run);
+  run.finally(() => { if (convCreating.get(key) === run) convCreating.delete(key); }).catch(() => {});
+  return run;
+}
+async function findOrCreateConversationOnce({ accountId, platform, externalId, name, channelId, altExternalIds = [], phone = null }) {
   const ids = [externalId, ...altExternalIds].filter(Boolean);
   const { data: found, error: findError } = await supabase
     .from("conversations")
@@ -763,6 +773,12 @@ export async function findOrCreateConversation({ accountId, platform, externalId
     .select(CONVERSATION_SELECT)
     .single();
 
+  if (error?.code === "23505") {
+    // Outro processo criou no mesmo instante: usa a que já existe.
+    const { data: again } = await supabase.from("conversations").select(CONVERSATION_SELECT)
+      .eq("account_id", accountId).eq("platform", platform).eq("external_id", externalId).maybeSingle();
+    if (again) return mapConversation(again);
+  }
   if (error) throw error;
   return mapConversation(data);
 }

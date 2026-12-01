@@ -4,6 +4,20 @@ import { metaRouter, metaCallbackRouter } from "./meta/oauth.js";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import Layer from "express/lib/router/layer.js";
+// Express 4 não captura erro de rota async: um "throw" lá dentro derrubava o servidor inteiro.
+// Aqui todo erro de rota (síncrono ou async) vai para o tratador de erro e vira resposta 500.
+{
+  const orig = Layer.prototype.handle_request;
+  Layer.prototype.handle_request = function (req, res, next) {
+    const fn = this.handle;
+    if (fn.length > 3) return orig.call(this, req, res, next);
+    try {
+      const r = fn(req, res, next);
+      if (r && typeof r.catch === "function") r.catch((e) => next(e || new Error("Erro na rota")));
+    } catch (e) { next(e); }
+  };
+}
 
 // Nunca derrubar o servidor por uma promessa rejeitada sem catch: registra e segue.
 const describeErr = (r) => { try { return r instanceof Error ? (r.stack || r.message) : JSON.stringify(r); } catch { return String(r); } };
@@ -186,6 +200,13 @@ for (const key of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
 startSupportWatcher();
 setTimeout(refreshInstagramTokens, 120000); setInterval(refreshInstagramTokens, 24 * 60 * 60 * 1000);
 import("./routes/crm.js").then(({ runPolicyJobs }) => { setTimeout(runPolicyJobs, 90 * 1000); setInterval(runPolicyJobs, 6 * 60 * 60 * 1000); }).catch(() => {});
+// Último tratador: qualquer erro de rota responde 500 com mensagem, sem derrubar o servidor.
+app.use((err, req, res, _next) => {
+  console.error(`[Rota] ${req.method} ${req.originalUrl}:`, err?.stack || err?.message || JSON.stringify(err));
+  if (res.headersSent) return;
+  res.status(err?.status || 500).json({ error: err?.message || "Erro interno." });
+});
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`[Backend] Rodando em http://localhost:${PORT}`);
 });

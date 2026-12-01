@@ -577,7 +577,12 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   // Reconexão automática de um número que já estava ligado: não pisca "conectando" na tela
   if (!everOpened) await publishStatus(channelId);
 
-  sock.ev.on("creds.update", saveCreds);
+  // Nenhum evento do WhatsApp pode derrubar o servidor: erro vira log.
+  const on = (event, fn) => sock.ev.on(event, (...a) => {
+    const fail = (e) => console.error(`[WhatsApp] erro no evento ${event} (${channelId}):`, e?.message || JSON.stringify(e));
+    try { const r = fn(...a); if (r && typeof r.catch === "function") r.catch(fail); } catch (e) { fail(e); }
+  });
+  on("creds.update", saveCreds);
 
   // ---------- Contatos: o WhatsApp manda a agenda ao vincular / sincronizar ----------
   const toContact = (c) => {
@@ -595,9 +600,9 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       console.error(`[WhatsApp] Falha ao salvar contatos (${channelId}):`, err.message);
     }
   };
-  sock.ev.on("contacts.upsert", saveContacts);
-  sock.ev.on("contacts.update", (list) => saveContacts(list.filter((c) => c.name || c.notify)));
-  sock.ev.on("messaging-history.set", async ({ contacts, messages, syncType, isLatest, progress }) => {
+  on("contacts.upsert", saveContacts);
+  on("contacts.update", (list) => saveContacts(list.filter((c) => c.name || c.notify)));
+  on("messaging-history.set", async ({ contacts, messages, syncType, isLatest, progress }) => {
     saveContacts(contacts);
     try {
       const cfg = await getHistoryImport(accountId, channelId);
@@ -616,7 +621,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   });
 
   // Ligações recebidas: aceita (padrão) ou recusa e, se configurado, manda uma mensagem automática
-  sock.ev.on("call", async (calls) => {
+  on("call", async (calls) => {
     for (const c of calls || []) {
       if (c.status !== "offer" || c.isGroup) continue;
       try {
@@ -628,7 +633,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     }
   });
 
-  sock.ev.on("connection.update", async (update) => {
+  on("connection.update", async (update) => {
     const { connection, lastDisconnect, qr } = update;
     // Ignora eventos de uma conexão antiga que já foi substituída/desligada.
     if (conn.stopped || connections.get(channelId) !== conn) return;
@@ -738,7 +743,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   });
 
   // Presença: cliente digitando / gravando áudio
-  sock.ev.on("presence.update", ({ id, presences }) => {
+  on("presence.update", ({ id, presences }) => {
     conn.presence = conn.presence || new Map();
     for (const [, p] of Object.entries(presences || {})) {
       if (p?.lastKnownPresence) conn.presence.set(id, { state: p.lastKnownPresence, at: Date.now() });
@@ -746,13 +751,13 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   });
 
   // Tiques: enviado / entregue / lido
-  sock.ev.on("messages.update", async (updates) => {
+  on("messages.update", async (updates) => {
     for (const u of updates || []) {
       const st = WA_STATUS[u.update?.status];
       if (st && u.key?.fromMe) updateMessageStatusByWaId(u.key.id, st).catch(() => {});
     }
   });
-  sock.ev.on("message-receipt.update", async (updates) => {
+  on("message-receipt.update", async (updates) => {
     for (const u of updates || []) {
       const r = u.receipt || {};
       const st = r.readTimestamp || r.playedTimestamp ? "read" : r.receiptTimestamp ? "delivered" : null;
@@ -760,7 +765,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     }
   });
 
-  sock.ev.on("messages.upsert", async ({ messages, type }) => {
+  on("messages.upsert", async ({ messages, type }) => {
     // Mensagem enviada pelo CELULAR da empresa (fora do Helora): salva na conversa
     // e tira o bot do caminho, senão o cliente responde e o robô dispara o menu.
     for (const msg of messages || []) {
@@ -991,7 +996,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   });
 
   // Reações que o cliente deu numa mensagem nossa (ou dele mesmo).
-  sock.ev.on("messages.reaction", async (reactions) => {
+  on("messages.reaction", async (reactions) => {
     for (const r of reactions) {
       try {
         const message = await getMessageByWhatsAppId(accountId, r.key.id);
