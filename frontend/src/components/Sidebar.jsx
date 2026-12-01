@@ -112,6 +112,8 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
   const [moreQ, setMoreQ] = useState(false);
   const activeFilters = (labelFilter ? 1 : 0) + (deptFilter ? 1 : 0);
 
+  // Mais de um canal (número) na empresa: mostra em cada conversa por qual canal ela veio
+  const multiChannel = new Set(conversations.map((c) => c.channelName).filter(Boolean)).size > 1;
   return (
     <aside className={`conv-panel lg-panel ${className}`}>
       <div className="cv-head">
@@ -240,6 +242,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
                       {pMeta.label}
                     </span>
                   )}
+                  {multiChannel && c.channelName && <span className="cv-tag channel" title="Canal (número) da conversa">📱 {c.channelName}</span>}
                   {c.departmentName && <span className="cv-tag neutral">{c.departmentName}</span>}
                   {c.assignedAgentName && <span className="cv-tag blue">{c.assignedAgentName}</span>}
                   {(c.labels || []).slice(0, 2).map((l) => (
