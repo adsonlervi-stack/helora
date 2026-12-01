@@ -148,7 +148,7 @@ export default function HomePage({ profile, conversations = [], onNavigate, onOp
       <GoalsWidget onOpen={() => onNavigate("overview")} />
 
       <footer className="home2-foot">
-        <button onClick={() => onNavigate("settings")}><HelpCircle size={14} /> Ajuda</button>
+        <button onClick={() => onNavigate("help")}><HelpCircle size={14} /> Ajuda</button>
         <span />
         <button onClick={() => onNavigate("ia")}><BookOpen size={14} /> Helora IA</button>
       </footer>

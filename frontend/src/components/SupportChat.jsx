@@ -13,7 +13,7 @@ export default function SupportChat({ onClose }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
-  const [mode, setMode] = useState("help");
+  const [mode, setMode] = useState("chat");
   const listRef = useRef(null);
 
   const load = () =>
@@ -66,7 +66,7 @@ export default function SupportChat({ onClose }) {
                 : "Respondemos por aqui mesmo"}
           </small>
         </div>
-        <button className="cv-icon-btn" onClick={() => setMode("help")} aria-label="Dúvidas" title="Dúvidas"><BookOpen size={16} /></button>
+        <button className="cv-icon-btn" onClick={() => { window.history.pushState(null, "", "/ajuda"); window.dispatchEvent(new PopStateEvent("popstate")); onClose(); }} aria-label="Central de ajuda" title="Central de ajuda"><BookOpen size={16} /></button>
         <button className="cv-icon-btn" onClick={onClose} aria-label="Fechar"><X size={16} /></button>
       </div>
       {thread?.status === "waiting" && (

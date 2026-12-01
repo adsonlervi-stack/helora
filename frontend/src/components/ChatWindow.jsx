@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
-import QuickReplies from "./QuickReplies.jsx";
+import QuickReplies, { fillVars } from "./QuickReplies.jsx";
 import { SendTemplateSheet } from "./WaTemplates.jsx";
 import { waTemplates } from "../api.js";
 import Avatar from "./Avatar.jsx";
@@ -869,7 +869,7 @@ export default function ChatWindow({
   };
 
   const applyCannedResponse = (canned) => {
-    setText(canned.content);
+    setText(fillVars(canned.content, conversation.name));
     inputRef.current?.focus();
   };
 

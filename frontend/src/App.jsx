@@ -20,6 +20,7 @@ import FlowsPage from "./components/FlowsPage.jsx";
 import ResetPasswordPage from "./components/ResetPasswordPage.jsx";
 import CampaignsPage from "./components/CampaignsPage.jsx";
 import SupportChat from "./components/SupportChat.jsx";
+import HelpPage from "./components/HelpPage.jsx";
 import FloatingChat from "./components/FloatingChat.jsx";
 import NotifyToasts from "./components/NotifyToasts.jsx";
 import { notifyEvent } from "./notifications.js";
@@ -338,6 +339,7 @@ export default function App() {
   // Abas: a Gestora define as da empresa; o Gestor define as dos atendentes
   const tabAllowed = (key) => {
     if (profile.isSuperAdmin) return true;
+    if (key === "help") return true;
     if (tabs.enabledTabs && !["home", "conversations", "settings", "finance", "ia", "connections"].includes(key) && !tabs.enabledTabs.includes(key)) return false;
     if (!isManager) return key === "conversations" || (tabs.agentTabs || []).includes(key);
     return true;
@@ -354,7 +356,7 @@ export default function App() {
     ? (section.startsWith("g_") ? section : "g_dashboard")
     : section.startsWith("g_") || section === "admin" ? "home" : section;
   if (!isHeloraPanel && activeSection === "deals" && crmOn) activeSection = "crm";
-  if (mobileApp && !MOBILE_NAV_KEYS.includes(activeSection)) activeSection = "conversations";
+  if (mobileApp && !MOBILE_NAV_KEYS.includes(activeSection) && activeSection !== "help") activeSection = "conversations";
   if (!isHeloraPanel && !tabAllowed(activeSection)) activeSection = "conversations";
   if (billingBlocked && !isHeloraPanel) activeSection = "finance";
   // Endereço da página: /conversas, /crm, /painel… (troca o ?aba= antigo pelo caminho)
@@ -384,7 +386,7 @@ export default function App() {
         unreadTotal={unreadTotal}
         profile={profile}
         onAvatarUpdated={handleAvatarUpdated}
-        onHelp={() => (isHeloraPanel ? setSection("g_support") : setShowSupport((v) => !v))}
+        onHelp={() => (isHeloraPanel ? setSection("g_support") : setSection("help"))}
         onOpenProfile={() => setShowProfile(true)}
       />
 
@@ -397,7 +399,7 @@ export default function App() {
             <button onClick={leaveAccount}>Sair da empresa</button>
           </div>
         )}
-        {!["home", "channels", "campaigns", "agents", "connections", "ia", "conversations", "settings", "contacts"].includes(activeSection) && <TopBar section={activeSection} hideNotifications={isHeloraPanel} />}
+        {!["home", "channels", "campaigns", "agents", "connections", "ia", "conversations", "settings", "contacts", "help"].includes(activeSection) && <TopBar section={activeSection} hideNotifications={isHeloraPanel} />}
 
         <div className="shell-content">
           <PageLoader section={activeSection} />
@@ -427,6 +429,7 @@ export default function App() {
             <SettingsPage profile={profile} onGoToChannels={() => setSection("channels")} canManage={profile.role === "owner" || profile.isSuperAdmin} apiEnabled={!!profile.isSuperAdmin || !!tabs.enabledTabs?.includes("api")} />
           )}
           {activeSection === "channels" && <ChannelsPage />}
+          {activeSection === "help" && <HelpPage onOpenSupport={() => setShowSupport(true)} />}
           {activeSection === "reports" && <ReportsPage />}
           {activeSection === "tasks" && <TasksPage profile={profile} onOpenConversation={openConversation} />}
           {activeSection === "crm" && <CrmPage profile={profile} onOpenConversation={openConversation} />}
@@ -452,7 +455,7 @@ export default function App() {
       <BottomTabBar
         items={mobileItems}
         onOpenProfile={() => setShowProfile(true)}
-        onHelp={isHeloraPanel ? undefined : () => setShowSupport(true)}
+        onHelp={isHeloraPanel ? undefined : () => setSection("help")}
         section={activeSection}
         onChange={navTo}
         unreadTotal={unreadTotal}

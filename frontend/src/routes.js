@@ -2,7 +2,7 @@
 export const SLUGS = {
   home: "inicio", conversations: "conversas", overview: "painel", crm: "crm", deals: "negocios", contacts: "contatos",
   campaigns: "campanhas", tasks: "tarefas", ia: "ia", reports: "relatorios", channels: "canais", connections: "conexoes",
-  finance: "financeiro", settings: "configuracoes", agents: "agentes"
+  finance: "financeiro", settings: "configuracoes", agents: "agentes", help: "ajuda"
 };
 const BY_SLUG = Object.fromEntries(Object.entries(SLUGS).map(([k, v]) => [v, k]));
 const parts = () => window.location.pathname.split("/").filter(Boolean);
