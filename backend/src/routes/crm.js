@@ -1705,7 +1705,7 @@ const cleanGoal = (b, old = {}) => ({
   id: old.id || randomUUID(),
   name: String(b.name ?? old.name ?? "Meta").slice(0, 80),
   period: ["month", "quarter", "year", "custom"].includes(b.period) ? b.period : old.period || "month",
-  start: b.start ?? old.start ?? null, end: b.end ?? old.end ?? null,
+  start: /^\d{4}-\d{2}-\d{2}$/.test(b.start || "") ? b.start : old.start ?? null, end: /^\d{4}-\d{2}-\d{2}$/.test(b.end || "") ? b.end : old.end ?? null,
   ownerIds: arr(b.ownerIds, b.ownerId, old.ownerIds, old.ownerId),
   pipelineIds: arr(b.pipelineIds, b.pipelineId, old.pipelineIds, old.pipelineId),
   tagIds: arr(b.tagIds, b.tagId, old.tagIds, old.tagId),
@@ -1721,6 +1721,8 @@ router.get("/goals", async (req, res) => {
 });
 router.post("/goals", async (req, res) => {
   if (!isManager(req)) return res.status(403).json({ error: "Só o gestor cria metas." });
+  const b0 = req.body || {};
+  if (b0.period === "custom" && (!b0.start || !b0.end || b0.end < b0.start)) return res.status(400).json({ error: "Informe a data de início e a de fim (o fim não pode ser antes do início)." });
   try { const goals = await readGoals(req.accountId); const g = cleanGoal(req.body || {}); goals.push(g); await writeGoals(req.accountId, goals); res.json(g); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -1819,10 +1821,12 @@ router.get("/goals/progress", async (req, res) => {
         const pipeValue = opens.reduce((a, l) => { let v = Number(l.value) || 0; if (pids(g).length) { const pv = (l.crm_lead_products || []).filter((p) => pids(g).includes(p.product_id)).reduce((x, p) => x + (Number(p.price) || 0) * (Number(p.qty) || 1), 0); if (pv) v = pv; } return a + v; }, 0);
         const by = {};
         for (const l of rows) { const k = l.owner_id || "none"; by[k] ||= { ownerId: l.owner_id, name: l.owner?.name || "Sem responsável", value: 0, count: 0 }; by[k].value += Number(l.value) || 0; by[k].count++; }
-        const total = e - s, elapsed = Math.min(total, Math.max(1, now - s)), f = total / elapsed;
-        return { ...g, entries: ents, start: s.toISOString(), end: e.toISOString(), value, count, wonCount: rows.length,
+        // Meta futura: ainda não começou (sem projeção). Encerrada: projeção = resultado final.
+        const total = e - s, status = now < s ? "future" : now > e ? "ended" : "active";
+        const elapsed = status === "future" ? 0 : Math.min(total, Math.max(1, now - s)), f = elapsed ? total / elapsed : 1;
+        return { ...g, entries: ents, start: s.toISOString(), end: e.toISOString(), value, count, wonCount: rows.length, status,
           projectedValue: Math.round(value * f), projectedCount: Math.round(count * f), timePct: Math.round(elapsed / total * 100),
-          daysLeft: Math.max(0, Math.ceil((e - now) / 86400000)),
+          daysLeft: Math.max(0, Math.ceil((e - now) / 86400000)), daysToStart: Math.max(0, Math.ceil((s - now) / 86400000)),
           pipeValue, pipeCount: opens.length,
           ranking: mine ? [] : Object.values(by).sort((a, b) => b.value - a.value),
           deals: rows.filter((l) => !mine || l.owner_id === req.userId).sort((a, b) => new Date(b.outcome_at) - new Date(a.outcome_at)).slice(0, 300)

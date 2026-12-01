@@ -161,7 +161,8 @@ import {
   markWhatsAppRead,
   requestHistoryImport,
   getHistoryImport,
-  requestOlderMessages
+  requestOlderMessages,
+  recoverRecentMessages
 } from "../whatsapp/baileysClient.js";
 import { toJpeg, toWebp } from "../imageTools.js";
 import { uploadCrmFile, removeCrmFile } from "../storage.js";
@@ -692,6 +693,14 @@ router.post("/channels/:id/whatsapp/history", requireOwner, async (req, res) => 
     const status = req.body?.reconnect ? await resetWhatsAppChannel(req.params.id, req.accountId) : null;
     res.json({ ...cfg, status });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Recuperar mensagens que ficaram de fora numa queda (pede ao celular, sem desconectar).
+router.post("/channels/:id/whatsapp/recover", requireOwner, async (req, res) => {
+  if (!(await loadWhatsAppChannel(req, res))) return;
+  const hours = Math.min(168, Math.max(1, Number(req.body?.hours) || 48));
+  recoverRecentMessages(req.params.id, req.accountId, hours).catch((e) => console.warn("[Recuperar]", e.message));
+  res.json({ ok: true, hours });
 });
 
 // Conecta digitando um código no celular, sem escanear QR.

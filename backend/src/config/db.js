@@ -909,7 +909,8 @@ export async function addMessage({
   quotedText,
   quotedAuthor,
   forwarded,
-  extra
+  extra,
+  timestamp
 }) {
   const row = {
     account_id: accountId,
@@ -929,6 +930,8 @@ export async function addMessage({
   if (quotedAuthor) row.quoted_author = quotedAuthor;
   if (forwarded) row.forwarded = true;
   if (extra) row.extra = extra;
+  // Mensagem que chegou atrasada (WhatsApp entregou depois de uma queda): fica na hora real em que foi enviada
+  if (timestamp) row.timestamp = timestamp;
   let { data: msgRow, error } = await supabase.from("messages").insert(row).select().single();
   if (error && /column .* does not exist|schema cache/i.test(error.message)) {
     for (const k of ["status", "quoted_id", "quoted_text", "quoted_author", "forwarded", "extra"]) delete row[k];
@@ -945,6 +948,11 @@ export async function addMessage({
     (extra?.type === "contact" ? "👤 Contato" : extra?.type === "location" ? "📍 Localização" : "") ||
     "";
   const patch = { last_message_at: msgRow.timestamp, last_message_preview: preview };
+  if (timestamp) {
+    // atrasada: só vira a "última mensagem" da conversa se for mesmo a mais nova
+    const { data: cur } = await supabase.from("conversations").select("last_message_at").eq("id", conversationId).maybeSingle();
+    if (cur?.last_message_at && new Date(cur.last_message_at) > new Date(msgRow.timestamp)) { delete patch.last_message_at; delete patch.last_message_preview; }
+  }
   if (direction === "in" && author === "user") {
     import("../push.js").then((m) => m.pushIncoming(accountId, conversationId, preview)).catch(() => {});
   }

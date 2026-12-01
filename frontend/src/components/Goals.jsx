@@ -1,6 +1,6 @@
 // Metas de vendas: configuração (Config > Metas) e cartões de progresso (Início).
 // O resultado vem sozinho do CRM (negócios ganhos, valor e quantidade); lançamento manual só complementa.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Target, Plus, Trash2, Pencil, Trophy } from "lucide-react";
 import { crm, getTeam } from "../api.js";
 import { askConfirm } from "../dialogs.js";
@@ -8,6 +8,18 @@ import { Sheet } from "./ui.jsx";
 
 const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const PERIODS = { month: "Mês atual", quarter: "Trimestre atual", year: "Ano atual", custom: "Personalizado" };
+const dBR = (iso) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" });
+const brDay = (iso) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }); // AAAA-MM-DD no horário de Brasília
+const rangeText = (g) => `${dBR(g.start)} a ${dBR(g.end)}`;
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Atalhos de datas no cadastro da meta. */
+const QUICK = [
+  ["Este mês", () => { const n = new Date(); return [new Date(n.getFullYear(), n.getMonth(), 1), new Date(n.getFullYear(), n.getMonth() + 1, 0)]; }],
+  ["Próximo mês", () => { const n = new Date(); return [new Date(n.getFullYear(), n.getMonth() + 1, 1), new Date(n.getFullYear(), n.getMonth() + 2, 0)]; }],
+  ["Este trimestre", () => { const n = new Date(), q = Math.floor(n.getMonth() / 3) * 3; return [new Date(n.getFullYear(), q, 1), new Date(n.getFullYear(), q + 3, 0)]; }],
+  ["Este ano", () => { const y = new Date().getFullYear(); return [new Date(y, 0, 1), new Date(y, 11, 31)]; }]
+];
+const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const pct = (a, b) => (b > 0 ? Math.min(999, Math.round((a / b) * 100)) : 0);
 const errText = (e) => e?.response?.data?.error || e?.message || "Erro";
 
@@ -21,7 +33,7 @@ function Bar({ label, done, target, projected, fmt, timePct }) {
       <div className="goal-track"><i style={{ width: Math.min(100, p) + "%" }} /><b style={{ left: Math.min(100, timePct) + "%" }} title="Onde deveria estar hoje" /></div>
       <div className="goal-bar-foot">
         <span className={p >= 100 ? "goal-ok" : ""}>{p}%{p < 100 ? ` · faltam ${fmt(target - done)}` : " · meta batida!"}</span>
-        {p < 100 && <span className={ok ? "goal-ok" : "goal-warn"}>No ritmo atual: {fmt(projected)}</span>}
+        {p < 100 && timePct > 0 && timePct < 100 && <span className={ok ? "goal-ok" : "goal-warn"}>No ritmo atual: {fmt(projected)}</span>}
       </div>
     </div>
   );
@@ -33,7 +45,7 @@ export function GoalCard({ g, filters }) {
   return (
     <div className="goal-card">
       {filters && <div className={`goal-filters ${filters.none ? "warn" : ""}`}>{filters.text}</div>}
-      <div className="goal-head"><Target size={16} /><strong>{g.name}</strong><span className="goal-days">{g.daysLeft} dia(s) restantes</span></div>
+      <div className="goal-head"><Target size={16} /><strong>{g.name}</strong><span className="goal-days">{g.status === "future" ? `Começa em ${dBR(g.start)}` : g.status === "ended" ? "Encerrada" : `${g.daysLeft} dia(s) restantes`}</span></div>
       <Bar label="Valor vendido" done={g.value} target={g.targetValue} projected={g.projectedValue} fmt={brl} timePct={g.timePct} />
       <Bar label="Vendas" done={g.count} target={g.targetCount} projected={g.projectedCount} fmt={(n) => String(n)} timePct={g.timePct} />
       {(g.pipeCount > 0 || g.pipeValue > 0) && (
@@ -70,13 +82,14 @@ export function GoalCard({ g, filters }) {
 export function GoalsWidget({ onOpen }) {
   const [list, setList] = useState(null);
   useEffect(() => { crm.goalsProgress().then(setList).catch(() => setList([])); }, []);
-  if (!list?.length) return null;
+  const act = (list || []).filter((g) => !g.status || g.status === "active");
+  if (!act.length) return null;
   const open = () => { try { localStorage.setItem("helora:dash-sub", "metas"); } catch {} onOpen?.(); };
   return (
     <>
-      <div className="home2-label home-goals-head"><span>Metas do mês</span><button onClick={open}>Ver todas</button></div>
+      <div className="home2-label home-goals-head"><span>Metas em andamento</span><button onClick={open}>Ver todas</button></div>
       <div className="home-goals">
-        {list.slice(0, 8).map((g) => {
+        {act.slice(0, 8).map((g) => {
           const byValue = g.targetValue > 0;
           const done = byValue ? g.value : g.count, target = byValue ? g.targetValue : g.targetCount;
           const p = target ? Math.round((done / target) * 100) : 0;
@@ -109,7 +122,7 @@ function Pick({ label, empty, items, value = [], onChange, none }) {
   );
 }
 
-const empty = { name: "", period: "month", start: "", end: "", ownerIds: [], pipelineIds: [], tagIds: [], productIds: [], targetValue: "", targetCount: "" };
+const empty = { name: "", period: "custom", start: "", end: "", ownerIds: [], pipelineIds: [], tagIds: [], productIds: [], targetValue: "", targetCount: "" };
 
 /** Config > Metas */
 export function GoalsTab({ canManage = true }) {
@@ -132,14 +145,36 @@ export function GoalsTab({ canManage = true }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const save = async () => {
     if (!form.name.trim()) return setErr("Dê um nome à meta.");
+    if (!form.start || !form.end) return setErr("Informe a data de início e a data de fim da meta.");
+    if (form.end < form.start) return setErr("A data de fim não pode ser antes da data de início.");
     if (!Number(form.targetValue) && !Number(form.targetCount)) return setErr("Informe a meta em valor, em quantidade ou nos dois.");
-    const body = { ...form };
+    const body = { ...form, period: "custom" };
     try { form.id ? await crm.updateGoal(form.id, body) : await crm.createGoal(body); setForm(null); setErr(""); load(); } catch (e) { setErr(errText(e)); }
   };
   const remove = async (g) => { if (await askConfirm(`Excluir a meta "${g.name}"?`)) { await crm.deleteGoal(g.id); load(); } };
   const addEntry = async () => {
     try { await crm.addGoalEntry(entry.goal.id, { value: Number(String(entry.value).replace(",", ".")) || 0, count: Number(entry.count) || 0, note: entry.note, date: entry.date }); setEntry(null); load(); } catch (e) { setErr(errText(e)); }
   };
+  // Filtros do painel de metas: mês (metas que passam pelo mês), situação, vendedor, produto e funil
+  const [fMonth, setFMonth] = useState(() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`; });
+  const [fStatus, setFStatus] = useState("");
+  const [fOwner, setFOwner] = useState("");
+  const [fProd, setFProd] = useState("");
+  const [fPipe, setFPipe] = useState("");
+  const monthOpts = useMemo(() => {
+    const set = new Set();
+    for (const g of progress) { const a = new Date(g.start), b = new Date(g.end); for (let d = new Date(a.getFullYear(), a.getMonth(), 1); d <= b && set.size < 60; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) set.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); }
+    if (fMonth) set.add(fMonth);
+    return [...set].sort().reverse();
+  }, [progress]);
+  const shown = progress.filter((g) => {
+    if (fMonth) { const [y, m] = fMonth.split("-").map(Number); const ms = new Date(y, m - 1, 1), me = new Date(y, m, 0, 23, 59, 59); if (new Date(g.end) < ms || new Date(g.start) > me) return false; }
+    if (fStatus && (g.status || "active") !== fStatus) return false;
+    if (fOwner && !many(g, "ownerId").includes(fOwner)) return false;
+    if (fProd && !many(g, "productId").includes(fProd)) return false;
+    if (fPipe && !many(g, "pipelineId").includes(fPipe)) return false;
+    return true;
+  });
   const nameOf = (id) => team.find((m) => m.id === id)?.name;
   const filtersOf = (g) => {
     const names = (k, list) => many(g, k).map((id) => list.find((x) => x.id === id)?.name).filter(Boolean).join(", ");
@@ -151,7 +186,7 @@ export function GoalsTab({ canManage = true }) {
     <div className="goals-tab">
       {canManage && <p className="goals-intro">O resultado é calculado sozinho a partir dos negócios <strong>ganhos</strong> no CRM (valor e quantidade, pela data em que foram ganhos). Use “Lançar resultado” só para vendas feitas fora do CRM.</p>}
       {err && <div className="admin-feedback error">{err}</div>}
-      {canManage && <button className="goals-btn" onClick={() => { setErr(""); setForm({ ...empty }); }}><Plus size={15} /> Nova meta</button>}
+      {canManage && <button className="goals-btn" onClick={() => { setErr(""); const [a, b] = QUICK[0][1](); setForm({ ...empty, start: ymd(a), end: ymd(b) }); }}><Plus size={15} /> Nova meta</button>}
 
       {form && (
         <Sheet title={form.id ? "Editar meta" : "Nova meta"} onClose={() => setForm(null)} width={620}
@@ -160,9 +195,10 @@ export function GoalsTab({ canManage = true }) {
           {err && <div className="admin-feedback error">{err}</div>}
           <label>Nome<input value={form.name} onChange={set("name")} placeholder="Ex.: Vendas de novembro" /></label>
           <div className="goals-row">
-            <label>Período<select value={form.period} onChange={set("period")}>{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            {form.period === "custom" && <><label>De<input type="date" value={form.start || ""} onChange={set("start")} /></label><label>Até<input type="date" value={form.end || ""} onChange={set("end")} /></label></>}
+            <label>Data de início<input type="date" value={form.start || ""} onChange={set("start")} /></label>
+            <label>Data de fim<input type="date" value={form.end || ""} min={form.start || undefined} onChange={set("end")} /></label>
           </div>
+          <div className="goals-quick">{QUICK.map(([t, f]) => <button type="button" key={t} onClick={() => { const [a, b] = f(); setForm({ ...form, start: ymd(a), end: ymd(b) }); }}>{t}</button>)}</div>
           <div className="goals-row">
             <label>Meta em valor (R$)<input inputMode="decimal" value={form.targetValue} onChange={set("targetValue")} placeholder="100000" /></label>
             <label>Meta em quantidade<input inputMode="numeric" value={form.targetCount} onChange={set("targetCount")} placeholder="20" /></label>
@@ -189,17 +225,28 @@ export function GoalsTab({ canManage = true }) {
         </Sheet>
       )}
 
+      {progress.length > 0 && (
+        <div className="goals-filterbar">
+          <label>Mês<select value={fMonth} onChange={(e) => setFMonth(e.target.value)}><option value="">Todos</option>{monthOpts.map((m) => <option key={m} value={m}>{MONTHS[Number(m.slice(5)) - 1]} de {m.slice(0, 4)}</option>)}</select></label>
+          <label>Situação<select value={fStatus} onChange={(e) => setFStatus(e.target.value)}><option value="">Todas</option><option value="active">Em andamento</option><option value="future">Futuras</option><option value="ended">Encerradas</option></select></label>
+          {canManage && team.length > 0 && <label>Vendedor<select value={fOwner} onChange={(e) => setFOwner(e.target.value)}><option value="">Todos</option>{team.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}</select></label>}
+          {products.length > 0 && <label>Produto<select value={fProd} onChange={(e) => setFProd(e.target.value)}><option value="">Todos</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+          {pipes.length > 1 && <label>Funil<select value={fPipe} onChange={(e) => setFPipe(e.target.value)}><option value="">Todos</option>{pipes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+          {(fMonth || fStatus || fOwner || fProd || fPipe) && <button className="goals-clear" onClick={() => { setFMonth(""); setFStatus(""); setFOwner(""); setFProd(""); setFPipe(""); }}>Limpar filtros</button>}
+        </div>
+      )}
       {progress.length === 0 && <div className="goals-empty">Nenhuma meta ainda.</div>}
+      {progress.length > 0 && shown.length === 0 && <div className="goals-empty">Nenhuma meta com esses filtros.</div>}
       <div className="goal-grid">
-        {progress.map((g) => (
+        {shown.map((g) => (
           <div key={g.id}>
             <GoalCard g={g} filters={filtersOf(g)} />
             <div className="goal-meta">
-              {PERIODS[g.period]}{many(g, "ownerId").length ? ` · ${many(g, "ownerId").map((id) => nameOf(id) || "Vendedor").join(", ")}` : " · Empresa toda"}
+              {rangeText(g)}{many(g, "ownerId").length ? ` · ${many(g, "ownerId").map((id) => nameOf(id) || "Vendedor").join(", ")}` : " · Empresa toda"}
               <span className="home2-sp" />
               {canManage && <>
               <button title="Lançar resultado" onClick={() => setEntry({ goal: g, value: "", count: "1", note: "", date: new Date().toISOString().slice(0, 10) })}><Plus size={14} /></button>
-              <button title="Editar" onClick={() => { setErr(""); setForm({ ...empty, id: g.id, name: g.name, period: g.period, ownerIds: many(g, "ownerId"), pipelineIds: many(g, "pipelineId"), tagIds: many(g, "tagId"), productIds: many(g, "productId"), targetValue: g.targetValue, targetCount: g.targetCount, start: g.period === "custom" ? g.start.slice(0, 10) : "", end: g.period === "custom" ? g.end.slice(0, 10) : "" }); }}><Pencil size={14} /></button>
+              <button title="Editar" onClick={() => { setErr(""); setForm({ ...empty, id: g.id, name: g.name, period: g.period, ownerIds: many(g, "ownerId"), pipelineIds: many(g, "pipelineId"), tagIds: many(g, "tagId"), productIds: many(g, "productId"), targetValue: g.targetValue, targetCount: g.targetCount, start: brDay(g.start), end: brDay(g.end) }); }}><Pencil size={14} /></button>
               <button title="Excluir" onClick={() => remove(g)}><Trash2 size={14} /></button>
               </>}
             </div>

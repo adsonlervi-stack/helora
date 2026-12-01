@@ -158,8 +158,10 @@ function liveSock(channelId) {
 async function handleOwnPhoneMessage(accountId, channelId, msg) {
   const jid = msg.key.remoteJid;
   if (!jid || jid === "status@broadcast" || jid.endsWith("@newsletter") || jid.endsWith("@broadcast")) return;
-  const ts = Number(msg.messageTimestamp || 0) * 1000;
-  if (ts && Date.now() - ts > 15 * 60 * 1000) return; // sincronização antiga: ignora
+  const ts = Number(msg.messageTimestamp?.low ?? msg.messageTimestamp ?? 0) * 1000;
+  // Até 7 dias: o WhatsApp entrega depois o que foi enviado pelo celular enquanto o Helora estava fora do ar
+  if (ts && Date.now() - ts > 7 * 86400000) return;
+  const late = !!ts && Date.now() - ts > 15 * 60 * 1000;
   // Dá tempo do Helora gravar o que ele mesmo enviou (painel, bot, campanhas)
   await new Promise((r) => setTimeout(r, 6000));
   if (await getMessageByWhatsAppId(accountId, msg.key.id).catch(() => null)) return;
@@ -213,10 +215,11 @@ async function handleOwnPhoneMessage(accountId, channelId, msg) {
     whatsappMessageId: msg.key.id,
     senderName: "Envio externo (celular)",
     status: "sent",
-    extra: { fromPhone: true }
+    extra: { fromPhone: true },
+    ...(ts ? { timestamp: new Date(ts).toISOString() } : {})
   });
 
-  if (isGroup) return;
+  if (isGroup || late) return;
   // Empresa está falando com o cliente: bot sai do caminho.
   const patch = {
     mode: "human",
@@ -513,8 +516,11 @@ async function importHistoryMessages(sock, accountId, channelId, messages, { day
       if (!rows.length) continue;
       imported += rows.length; convs++;
       const last = rows[rows.length - 1];
-      const { data: cur } = await supabase.from("conversations").select("last_message_at").eq("id", conversation.id).maybeSingle();
+      const { data: cur } = await supabase.from("conversations").select("last_message_at, unread").eq("id", conversation.id).maybeSingle();
       const patch = {};
+      // Recuperadas de uma queda (últimos 2 dias, conversa já existente): o cliente escreveu e ninguém viu, então contam como não lidas
+      const recentIn = rows.filter((r) => r.direction === "in" && Date.now() - new Date(r.timestamp).getTime() < 2 * 86400000).length;
+      if (before && recentIn) patch.unread = (cur?.unread || 0) + recentIn;
       if (!cur?.last_message_at || new Date(cur.last_message_at) < new Date(last.timestamp)) {
         patch.last_message_at = last.timestamp;
         patch.last_message_preview = String(last.text).slice(0, 120);
@@ -535,6 +541,33 @@ export async function requestOlderMessages(channelId, jid, oldest) {
   if (!oldest?.whatsappMessageId) throw new Error("Esta conversa ainda não tem mensagens do WhatsApp para servir de ponto de partida.");
   const ts = Math.floor(new Date(oldest.timestamp).getTime() / 1000);
   return sock.fetchMessageHistory(50, { remoteJid: jid, id: oldest.whatsappMessageId, fromMe: oldest.direction === "out" }, ts);
+}
+
+/**
+ * Recupera mensagens que ficaram de fora numa queda: para cada conversa do número com movimento
+ * nas últimas `hours` horas, pede ao celular as 50 mensagens anteriores à mais nova que o Helora tem.
+ * Chegam pelo evento de histórico e entram sem duplicar (confere pelo id do WhatsApp).
+ */
+export async function recoverRecentMessages(channelId, accountId, hours = 48) {
+  const sock = liveSock(channelId);
+  const since = new Date(Date.now() - hours * 3600e3).toISOString();
+  const { data: convs } = await supabase.from("conversations").select("id, external_id, is_group")
+    .eq("account_id", accountId).eq("channel_id", channelId).eq("platform", "whatsapp").gte("last_message_at", since)
+    .order("last_message_at", { ascending: false }).limit(150);
+  let asked = 0;
+  for (const c of convs || []) {
+    if (!c.external_id || c.external_id.endsWith("@newsletter") || c.external_id.endsWith("@broadcast")) continue;
+    const { data: newest } = await supabase.from("messages").select("whatsapp_message_id, timestamp, direction")
+      .eq("conversation_id", c.id).not("whatsapp_message_id", "is", null).order("timestamp", { ascending: false }).limit(1).maybeSingle();
+    if (!newest) continue;
+    try {
+      await sock.fetchMessageHistory(50, { remoteJid: c.external_id, id: newest.whatsapp_message_id, fromMe: newest.direction === "out" }, Math.floor(new Date(newest.timestamp).getTime() / 1000));
+      asked++;
+    } catch (e) { console.warn(`[Recuperar] ${c.external_id}:`, e.message); }
+    await new Promise((r) => setTimeout(r, 1200)); // devagar, para não sobrecarregar o celular
+  }
+  console.log(`[Recuperar] ${channelId}: pedido feito em ${asked} conversa(s) das últimas ${hours} h`);
+  return { conversations: asked };
 }
 
 export async function startWhatsAppForChannel(channelId, accountId, { pairingPhone = null, retries = 0, everOpened = false } = {}) {
@@ -798,10 +831,18 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         );
       }
     }
-    if (type !== "notify") return;
+    // "append" = mensagens que o WhatsApp guardou enquanto o Helora estava desconectado e entregou ao voltar.
+    // Antes eram ignoradas e sumiam (queda de 30/11). Agora entram com a hora real, sem disparar o robô.
+    const offline = type !== "notify";
 
     for (const msg of messages) {
       if (!msg.message) continue;
+      const tsMs = Number(msg.messageTimestamp?.low ?? msg.messageTimestamp ?? 0) * 1000 || Date.now();
+      if (offline) {
+        if (msg.key.fromMe || Date.now() - tsMs > 7 * 86400000) continue;
+        if (await getMessageByWhatsAppId(accountId, msg.key.id).catch(() => null)) continue;
+      }
+      const late = Date.now() - tsMs > 15 * 60 * 1000;
 
       // Mensagem apagada ("apagar para todos") — pelo cliente ou pelo celular da empresa
       const proto = msg.message.protocolMessage;
@@ -951,7 +992,8 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         senderName: groupSender ? groupSender.name || (groupSender.phone ? `+${groupSender.phone}` : null) : null,
         extra: groupSender ? { ...(extra || {}), sender: groupSender } : extra,
         ...(quoted || {}),
-        ...(quoted && !quoted.quotedAuthor ? { quotedAuthor: name } : {})
+        ...(quoted && !quoted.quotedAuthor ? { quotedAuthor: name } : {}),
+        ...(late ? { timestamp: new Date(tsMs).toISOString() } : {})
       });
 
       // Foto do contato ou do grupo: busca a real quando não tem (ou só tem o bonequinho), no máximo a cada 12 h.
@@ -985,6 +1027,8 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
 
       // O bot só reage a mensagens de texto (com ou sem legenda) — mídia
       // pura sem legenda não aciona o menu, só fica salva na conversa.
+      // Mensagem atrasada (chegou depois de uma queda) não aciona o robô: fica para a equipe ver.
+      if (late && !isGroup) { if (conversation.status === "resolved") updateConversation(accountId, conversation.id, { status: "open", isNew: true }).catch(() => {}); continue; }
       if (text) {
         // O fluxo novo manda as mensagens uma a uma (com esperas) por aqui.
         const sendBot = async (t) => {

@@ -316,6 +316,10 @@ export default function ChannelsPage() {
   ];
   const typeLabel = (c) => (c.platform === "whatsapp" ? (c.provider === "cloud" ? "Cloud API" : "WhatsApp QR") : PLATFORM_LABELS[c.platform]);
   const when = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+  const recover = async (c) => {
+    if (!await askConfirm(`Recuperar as mensagens das últimas 48 h de "${c.name}"?\n\nO Helora pede ao celular as mensagens que não chegaram (por exemplo, durante uma queda). O número continua conectado e nada é enviado ao cliente. Pode levar alguns minutos: as mensagens aparecem nas conversas aos poucos.`, { okText: "Recuperar" })) return;
+    try { await api.post(`/channels/${c.id}/whatsapp/recover`, { hours: 48 }); alert("Pedido enviado. As mensagens que faltavam vão aparecer nas conversas em alguns minutos."); } catch (e) { alert(e?.response?.data?.error || e.message); }
+  };
   const disconnect = async (c) => {
     if (!await askConfirm(`Desconectar o WhatsApp do canal "${c.name}"? Para voltar será preciso ler o QR Code de novo.`, { okText: "Desconectar", danger: true })) return;
     await logoutWhatsAppApi(c.id).catch(() => {}); load();
@@ -381,6 +385,7 @@ export default function ChannelsPage() {
                   : <button className="ch2-btn ok" onClick={() => setQrChannel(c)}><QrCode size={14} /> Conectar</button>)}
                 {wa && c.provider !== "cloud" && <button className="ch2-icon" title="Reiniciar conexão" onClick={() => restart(c)}><RotateCw size={15} /></button>}
                 {wa && c.provider !== "cloud" && <HistoryButton channel={c} onImport={() => importHistory(c)} />}
+                {wa && c.provider !== "cloud" && on && <button className="ch2-btn ghost" title="Busca no celular as mensagens das últimas 48 h que não chegaram no Helora (ex.: depois de uma queda)" onClick={() => recover(c)}><RotateCw size={14} /> Recuperar mensagens</button>}
                 {wa && c.provider === "cloud" && <button className="ch2-btn ghost" onClick={() => setTplChannel(c)}>Templates</button>}
                 {wa && c.provider !== "cloud" && <button className="ch2-btn ghost" onClick={() => setCallsChannel(c)}><Phone size={14} /> Ligações</button>}
                 <button className="ch2-btn ghost" onClick={() => setPermChannel(c)}>Permissões</button>
