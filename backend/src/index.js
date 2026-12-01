@@ -99,6 +99,12 @@ app.use(
     origin: (origin, cb) => cb(null, !origin || FRONTEND_ORIGINS.includes(origin))
   })
 );
+// Registra chamadas lentas (mais de 1,5 s) para achar o que deixa o sistema devagar.
+app.use((req, res, next) => {
+  const t = Date.now();
+  res.on("finish", () => { const ms = Date.now() - t; if (ms > 1500 && !/\/(arquivos|media|webhook)/.test(req.path)) console.warn(`[Lento] ${req.method} ${req.path.replace(/[0-9a-f-]{36}/g, ":id")} ${ms}ms`); });
+  next();
+});
 app.use(express.json());
 
 // Rotas

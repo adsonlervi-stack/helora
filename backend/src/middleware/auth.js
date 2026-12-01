@@ -9,6 +9,22 @@ import { supabase, getProfileDepartmentIds } from "../config/db.js";
  * então ignora RLS de propósito — é o próprio backend confirmando quem
  * é o usuário, não um acesso direto do navegador.
  */
+// Cache curto da sessão: cada tela faz várias chamadas ao mesmo tempo e cada uma refazia
+// 3–4 consultas (validar login, perfil, empresa, setores) antes de responder — ~0,5 s a mais por chamada.
+// Guarda por 60 s (nunca além do vencimento do login). Mudança de papel/setor vale em até 1 minuto.
+const AUTH_TTL = 60e3;
+const authCache = new Map();
+const accCache = new Map();
+const cachedAccount = async (id) => {
+  const hit = accCache.get(id);
+  if (hit && hit.exp > Date.now()) return hit.v;
+  const { data } = await supabase.from("accounts").select("id, status, blocked_reason").eq("id", id).maybeSingle();
+  accCache.set(id, { v: data || null, exp: Date.now() + AUTH_TTL });
+  return data || null;
+};
+setInterval(() => { const n = Date.now(); for (const [k, v] of authCache) if (v.exp <= n) authCache.delete(k); for (const [k, v] of accCache) if (v.exp <= n) accCache.delete(k); }, 5 * 60e3).unref?.();
+const jwtExp = (t) => { try { return JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()).exp * 1000 || 0; } catch { return 0; } };
+
 export async function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
@@ -16,6 +32,9 @@ export async function requireAuth(req, res, next) {
   if (!token) {
     return res.status(401).json({ error: "Token de autenticação ausente." });
   }
+
+  const hit = authCache.get(token);
+  if (hit && hit.exp > Date.now()) return finishAuth(req, res, next, hit.user, hit.profile, hit.depts);
 
   // Falha de rede/instabilidade do Supabase NÃO é sessão expirada: tenta de
   // novo e, se continuar, responde 503 (o app tenta outra vez sem deslogar).
@@ -48,7 +67,15 @@ export async function requireAuth(req, res, next) {
   if (profileError || !profile) {
     return res.status(403).json({ error: "Usuário sem conta associada." });
   }
+  const depts = profile.role === "agent" ? await getProfileDepartmentIds(userData.user.id) : [];
+  const exp = Math.min(Date.now() + AUTH_TTL, jwtExp(token) || Date.now() + AUTH_TTL);
+  if (authCache.size > 5000) authCache.clear();
+  authCache.set(token, { user: userData.user, profile, depts, exp });
+  return finishAuth(req, res, next, userData.user, profile, depts);
+}
 
+async function finishAuth(req, res, next, user, profile, depts) {
+  const userData = { user };
   req.userId = userData.user.id;
   req.accountId = profile.account_id;
   req.role = profile.role;
@@ -62,7 +89,7 @@ export async function requireAuth(req, res, next) {
   // dentro daquela conta com poderes de gestor.
   const actAs = req.headers["x-account-id"];
   if (profile.is_super_admin && actAs && actAs !== profile.account_id) {
-    const { data: target } = await supabase.from("accounts").select("id").eq("id", actAs).maybeSingle();
+    const target = await cachedAccount(actAs);
     if (!target) return res.status(404).json({ error: "Empresa não encontrada." });
     req.accountId = target.id;
     req.role = "owner";
@@ -71,7 +98,7 @@ export async function requireAuth(req, res, next) {
 
   // Empresa suspensa: ninguém dela entra (o super admin continua entrando).
   if (!profile.is_super_admin) {
-    const { data: acc } = await supabase.from("accounts").select("status, blocked_reason").eq("id", profile.account_id).maybeSingle();
+    const acc = await cachedAccount(profile.account_id);
     if (acc?.status === "suspended") {
       // Bloqueio por falta de pagamento: deixa abrir só o Financeiro (para pagar o PIX) e o perfil.
       const path = req.path || "";
@@ -85,7 +112,7 @@ export async function requireAuth(req, res, next) {
   }
   // "Visão de túnel": um atendente (role 'agent') só enxerga os tickets do
   // próprio setor ou atribuídos a ele. Gestor (role 'owner') vê tudo.
-  req.departmentIds = req.role === "agent" ? await getProfileDepartmentIds(userData.user.id) : [];
+  req.departmentIds = req.role === "agent" ? depts : [];
 
   next();
 }

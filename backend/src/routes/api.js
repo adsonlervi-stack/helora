@@ -1134,8 +1134,11 @@ router.get("/conversations/:id/messages", async (req, res) => {
     const older = await listMessages(req.accountId, req.params.id, { limit, before });
     return res.json({ messages: older, hasMore: older.hasMore });
   }
-  await markConversationSeen(req.accountId, req.params.id);
-  const messages = await listMessages(req.accountId, req.params.id, limit ? { limit } : {});
+  // marcar como vista e buscar as mensagens ao mesmo tempo (antes era um depois do outro)
+  const [, messages] = await Promise.all([
+    markConversationSeen(req.accountId, req.params.id).catch(() => {}),
+    listMessages(req.accountId, req.params.id, limit ? { limit } : {})
+  ]);
   if (conversation.unread > 0 && conversation.platform === "whatsapp") {
     const ids = messages.filter((m) => m.direction === "in" && m.whatsappMessageId).slice(-Math.min(conversation.unread + 2, 50)).map((m) => m.whatsappMessageId);
     markWhatsAppRead(conversation.channelId, conversation.externalId, ids).catch(() => {});
