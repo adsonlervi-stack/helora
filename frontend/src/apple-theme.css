@@ -4156,3 +4156,8 @@ html[data-theme="dark"] .ih-wa.assistant { background: #2a2f36; color: #f2f2f7; 
 .goals-filterbar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #6e6e73; min-width: 140px; }
 .goals-filterbar select { height: 36px; border-radius: 10px; border: 1px solid #e5e5ea; padding: 0 10px; font-size: 14px; color: #1d1d1f; background: #fff; }
 .goals-clear { border: 0; background: none; color: #0071e3; font-size: 13px; font-weight: 600; cursor: pointer; height: 36px; }
+
+/* Mensagem respondida (citação) dentro do balão verde: texto escuro e legível */
+.bubble.out .bubble-quote { background: rgba(0,0,0,.05); color: #1d1d1f; border-left-color: #25a45a; }
+.bubble.out .bubble-quote strong { color: #1a7f45; }
+.bubble.out .bubble-quote span { color: #3a3a3c; opacity: 1; }

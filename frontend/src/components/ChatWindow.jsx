@@ -198,8 +198,12 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
   // Documento: o nome do arquivo já aparece no cartão, não repete como texto
   if (message.mediaType === "document" && message.mediaUrl && /^(📄\s*)?[^\n]{1,200}\.[a-z0-9]{2,5}$/i.test((bodyText || "").trim()) && !/\s{2,}/.test(bodyText)) bodyText = "";
   const isSticker = message.mediaType === "sticker";
+  // A assinatura aparece uma vez só: se o texto já começa com "*Nome:*" (o que o cliente vê, em verde),
+  // o rodapé mostra só a hora; sem assinatura no texto, o nome de quem enviou fica no rodapé.
+  const signedInText = message.direction === "out" && /^\*[^*\n]{1,60}:\*\s*\n/.test(String(message.text || ""));
   const authorLabel = message.extra?.fromPhone
     ? "📱 Envio externo (celular)"
+    : signedInText ? null
     : message.author === "bot" ? "Bot" : message.author === "operator" ? message.senderName || "Atendente" : null;
   const extra = message.extra;
   const pending = String(message.id).startsWith("tmp-");
