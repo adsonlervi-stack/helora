@@ -19,10 +19,10 @@ import Layer from "express/lib/router/layer.js";
   };
 }
 
-// Nunca derrubar o servidor por uma promessa rejeitada sem catch: registra e segue.
-const describeErr = (r) => { try { return r instanceof Error ? (r.stack || r.message) : JSON.stringify(r); } catch { return String(r); } };
-process.on("unhandledRejection", (r) => console.error("[Erro não tratado]", describeErr(r)));
-process.on("uncaughtException", (e) => console.error("[Exceção não tratada]", describeErr(e)));
+import { startServerWatch, startWhatsAppWatch } from "./alerts.js";
+// Nunca derrubar o servidor por erro sem tratamento: registra, avisa o suporte por e-mail e segue.
+// Também detecta se o processo anterior caiu e manda o aviso "caiu e voltou".
+startServerWatch();
 
 import apiRoutes from "./routes/api.js";
 import adminRoutes from "./routes/admin.js";
@@ -217,6 +217,7 @@ app.listen(PORT, "0.0.0.0", () => {
 startAllChannels().catch((err) => {
   console.error("[WhatsApp] Erro ao iniciar dispositivos:", err);
 });
+startWhatsAppWatch();
 
 // Cobrança automática das mensalidades (PIX/Asaas + e-mails + bloqueio)
 // Tarefas gerais (cobrança, limpeza) rodam em um servidor só. Nos servidores extras use RUN_JOBS=0.

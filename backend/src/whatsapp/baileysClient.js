@@ -43,6 +43,7 @@ import {
 import { cloudSendText, cloudSendMediaLink, cloudSendLocation, cloudSendContact, cloudReact } from "../meta/cloudClient.js";
 import { toWebp } from "../imageTools.js";
 import { logChannelDrop } from "../governance.js";
+import { waUp, waDown, waForget } from "../alerts.js";
 
 // Status do WhatsApp (proto WebMessageInfo.Status) -> tiques do painel
 const WA_STATUS = { 1: "pending", 2: "sent", 3: "delivered", 4: "read", 5: "read" };
@@ -361,6 +362,7 @@ async function publishStatus(channelId) {
  * - wipe: apaga a sessão salva em disco (o próximo connect gera QR novo)
  */
 export async function stopWhatsAppForChannel(channelId, { logout = false, wipe = false } = {}) {
+  waForget(channelId);
   const conn = connections.get(channelId);
   if (conn) {
     conn.stopped = true;
@@ -683,6 +685,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       scheduleBackup(channelId, sessionFolder(channelId), 500);
       conn.phone = (sock.user?.id || "").split(":")[0].split("@")[0] || null;
       await publishStatus(channelId);
+      waUp(channelId, conn.phone ? `+${conn.phone}` : channelId);
       console.log(`[WhatsApp] Dispositivo ${channelId} conectado (${conn.phone}).`);
     }
 
@@ -693,6 +696,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       // 0) Outro processo do servidor (deploy novo) assumiu este número: sai de cena sem
       //    reconectar, sem apagar nada e sem registrar queda. Evita o "pingue-pongue" que derrubava a sessão.
       if (shuttingDown || !(await ownsSession(channelId).catch(() => true))) {
+        waForget(channelId);
         console.log(`[WhatsApp] Dispositivo ${channelId}: outro processo assumiu (código ${statusCode ?? "?"}). Este se retira.`);
         conn.stopped = true;
         clearTimeout(conn.reconnectTimer);
@@ -704,6 +708,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       //    próximo "Conectar" gere um QR novo sem ninguém mexer no servidor.
       if (statusCode === DisconnectReason.loggedOut) {
         console.log(`[WhatsApp] Dispositivo ${channelId}: logout pelo celular. Sessão limpa.`);
+        waForget(channelId);
         logChannelDrop({ accountId, channelId, code: statusCode, critical: true });
         await stopWhatsAppForChannel(channelId, { wipe: true });
         return;
@@ -718,6 +723,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       console.log(`[WhatsApp] Dispositivo ${channelId}: conexão fechada (código ${statusCode ?? "?"}, ${paired ? "pareado" : "sem pareamento"}).`);
       if (!paired && statusCode !== DisconnectReason.restartRequired) {
         console.log(`[WhatsApp] Dispositivo ${channelId}: QR/código expirou sem leitura.`);
+        waForget(channelId);
         conn.stopped = true;
         connections.delete(channelId);
         await setChannelStatus(channelId, { status: "disconnected", qr: null }).catch(() => {});
@@ -725,6 +731,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       }
 
       // 3) Queda de rede/reinício: reconecta sozinho, com espera crescente.
+      waDown(channelId, statusCode, conn.phone ? `+${conn.phone}` : null);
       if (statusCode === 405) waVersion(true).catch(() => {}); // versão recusada: busca a atual antes de reconectar
       const nextRetries = conn.retries + 1;
       // Quedas comuns (conexão encerrada 428, fora do ar 503, sem resposta 408): tenta de novo na hora
