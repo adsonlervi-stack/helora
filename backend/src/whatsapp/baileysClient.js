@@ -543,6 +543,22 @@ export async function requestOlderMessages(channelId, jid, oldest) {
   return sock.fetchMessageHistory(50, { remoteJid: jid, id: oldest.whatsappMessageId, fromMe: oldest.direction === "out" }, ts);
 }
 
+async function blockDuplicateNumber(channelId, conn) {
+  if (!conn.phone) return;
+  const others = [...connections.entries()].filter(([id, c]) => id !== channelId && !c.stopped && c.phone === conn.phone && c.status === "connected");
+  if (!others.length) return;
+  const ids = [channelId, ...others.map(([id]) => id)];
+  const { data: rows } = await supabase.from("channels").select("id, name, account_id, created_at").in("id", ids);
+  const byId = new Map((rows || []).map((r) => [r.id, r]));
+  const keep = ids.slice().sort((a, b) => String(byId.get(a)?.created_at || "").localeCompare(String(byId.get(b)?.created_at || "")))[0];
+  for (const id of ids) {
+    if (id === keep) continue;
+    console.warn(`[WhatsApp] Número +${conn.phone} já está no canal "${byId.get(keep)?.name || keep}". Canal "${byId.get(id)?.name || id}" (${id}) foi parado para não duplicar mensagens.`);
+    await stopWhatsAppForChannel(id, { logout: false, wipe: false });
+    await setChannelStatus(id, { status: "duplicate", qr: JSON.stringify({ phone: conn.phone, keepId: keep, keepName: byId.get(keep)?.name || null }) }).catch(() => {});
+  }
+}
+
 /**
  * Recupera mensagens que ficaram de fora numa queda: para cada conversa do número com movimento
  * nas últimas `hours` horas, pede ao celular as 50 mensagens anteriores à mais nova que o Helora tem.
@@ -720,6 +736,9 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       await publishStatus(channelId);
       waUp(channelId, conn.phone ? `+${conn.phone}` : channelId);
       console.log(`[WhatsApp] Dispositivo ${channelId} conectado (${conn.phone}).`);
+      // O mesmo número não pode ficar em dois canais: cada mensagem chegava duas vezes (duplicava,
+      // o robô respondia em dobro e a criação de conversa batia uma na outra). Fica o canal mais antigo.
+      blockDuplicateNumber(channelId, conn).catch((e) => console.warn("[WhatsApp] checagem de número repetido:", e.message));
     }
 
     if (connection === "close") {

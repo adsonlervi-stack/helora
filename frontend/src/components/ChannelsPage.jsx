@@ -371,7 +371,7 @@ export default function ChannelsPage() {
                 <button className="ch2-edit" title="Editar setor e fluxo" onClick={() => setEditChannel(c)}><Pencil size={15} /></button>
               </div>
               <div className="ch2-status">
-                {wa ? (on ? <><Wifi size={15} className="ok" /> Conexão estabelecida</> : c.status === "connecting" ? <><QrCode size={15} className="wait" /> Aguardando leitura do QR Code</> : <><WifiOff size={15} className="bad" /> Desconectado</>)
+                {wa ? (on ? <><Wifi size={15} className="ok" /> Conexão estabelecida</> : c.status === "connecting" ? <><QrCode size={15} className="wait" /> Aguardando leitura do QR Code</> : c.status === "duplicate" ? <span title="O mesmo número não pode ficar em dois canais: as mensagens chegavam em dobro. Este canal foi parado; o outro canal com este número continua funcionando. Se quiser usar este, remova o outro e clique em Conectar."><WifiOff size={15} className="bad" /> Número já conectado em outro canal</span> : <><WifiOff size={15} className="bad" /> Desconectado</>)
                   : on ? <><Wifi size={15} className="ok" /> Ativo</> : <><WifiOff size={15} className="bad" /> Falta configurar</>}
                 {c.updatedAt && <span className="ch2-when"><Clock size={12} /> {when(c.updatedAt)}</span>}
               </div>
