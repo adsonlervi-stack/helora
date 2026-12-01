@@ -102,6 +102,9 @@ app.use(
 // Registra chamadas lentas (mais de 1,5 s) para achar o que deixa o sistema devagar.
 app.use((req, res, next) => {
   const t = Date.now();
+  // tempo gasto no servidor, visível no navegador (aba Rede > Timing) para separar rede de servidor
+  const wh = res.writeHead;
+  res.writeHead = function (...a) { try { if (!res.headersSent) res.setHeader("Server-Timing", `app;dur=${Date.now() - t}`); res.setHeader("Timing-Allow-Origin", "*"); } catch {} return wh.apply(this, a); };
   res.on("finish", () => { const ms = Date.now() - t; if (ms > 1500 && !/\/(arquivos|media|webhook)/.test(req.path)) console.warn(`[Lento] ${req.method} ${req.path.replace(/[0-9a-f-]{36}/g, ":id")} ${ms}ms`); });
   next();
 });
