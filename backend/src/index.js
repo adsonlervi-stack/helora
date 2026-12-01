@@ -5,6 +5,11 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 
+// Nunca derrubar o servidor por uma promessa rejeitada sem catch: registra e segue.
+const describeErr = (r) => { try { return r instanceof Error ? (r.stack || r.message) : JSON.stringify(r); } catch { return String(r); } };
+process.on("unhandledRejection", (r) => console.error("[Erro não tratado]", describeErr(r)));
+process.on("uncaughtException", (e) => console.error("[Exceção não tratada]", describeErr(e)));
+
 import apiRoutes from "./routes/api.js";
 import adminRoutes from "./routes/admin.js";
 import crmRoutes from "./routes/crm.js";
