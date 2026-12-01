@@ -2,7 +2,7 @@ import { newTabHandlers } from "../newTab.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Search, SquarePen, SlidersHorizontal, X, MessageCircle, Hourglass, Users, CheckCircle2, BellOff } from "lucide-react";
 import { useMuted } from "../muted.js";
-import { getLabels, getDepartments } from "../api.js";
+import { getLabels, getDepartments, prefetchMessages } from "../api.js";
 import { priorityMeta } from "./PrioritySelector.jsx";
 import Avatar from "./Avatar.jsx";
 
@@ -215,6 +215,8 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
               key={c.id}
               className={`cv-item ${selectedId === c.id ? "active" : ""} ${c.unread > 0 ? "unread" : ""} ${waiting ? "waiting" : ""}`}
               {...newTabHandlers({ c: c.id }, () => onSelect(c.id))}
+              onMouseEnter={() => prefetchMessages(c.id)}
+              onTouchStart={() => prefetchMessages(c.id)}
             >
               <div className="cv-avatar">
                 <Avatar name={c.name} url={c.avatarUrl} size={46} group={c.isGroup} />

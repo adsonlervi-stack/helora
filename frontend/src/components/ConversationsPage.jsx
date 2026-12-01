@@ -5,6 +5,7 @@ import ChatWindow from "./ChatWindow.jsx";
 import NewConversationModal from "./NewConversationModal.jsx";
 import {
   getConversationMessages,
+  cachedMessages,
   sendMessage,
   setConversationMode,
   setConversationStatus,
@@ -120,6 +121,10 @@ export default function ConversationsPage({
   }, [selectedId, loadMessages]);
 
   const handleSelect = (id) => {
+    // Mostra na hora o que já está guardado (ou limpa, para não ficar a conversa anterior na tela)
+    const c = cachedMessages(id);
+    setMessages(c?.messages || []);
+    setHasMore(!!c?.hasMore);
     setSelectedId(id);
     loadMessages(id);
   };

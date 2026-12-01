@@ -125,8 +125,24 @@ export function leaveAccount() {
 
 // ---- Conversas ----
 export const getConversations = () => api.get("/conversations").then((r) => r.data);
+// Cache das últimas mensagens de cada conversa: ao clicar, a conversa aparece na hora com o que
+// já temos e é atualizada logo em seguida. Passar o mouse na lista já busca (sem marcar como lida).
+const msgCache = new Map();
+const msgInflight = new Map();
+export const cachedMessages = (id) => msgCache.get(id) || null;
 export const getConversationMessages = (id, params = { limit: 60 }) =>
-  api.get(`/conversations/${id}/messages`, { params }).then((r) => r.data);
+  api.get(`/conversations/${id}/messages`, { params }).then((r) => {
+    if (!params.before) { msgCache.set(id, { ...r.data, at: Date.now() }); if (msgCache.size > 80) msgCache.delete(msgCache.keys().next().value); }
+    return r.data;
+  });
+export const prefetchMessages = (id) => {
+  const c = msgCache.get(id);
+  if ((c && Date.now() - c.at < 20000) || msgInflight.has(id)) return;
+  const p = api.get(`/conversations/${id}/messages`, { params: { limit: 60, peek: 1 } })
+    .then((r) => { if (!msgCache.get(id) || msgCache.get(id).at < Date.now() - 1000) msgCache.set(id, { ...r.data, at: Date.now() }); })
+    .catch(() => {}).finally(() => msgInflight.delete(id));
+  msgInflight.set(id, p);
+};
 export const sendMessage = (id, text, sign = true, quotedId = null) =>
   api.post(`/conversations/${id}/send`, { text, sign, quotedId }).then((r) => r.data);
 export const sendSpecialApi = (id, payload) => api.post(`/conversations/${id}/send-special`, payload).then((r) => r.data);
