@@ -189,7 +189,17 @@ export function GoalsTab({ canManage = true }) {
       {canManage && <p className="goals-intro">O resultado é calculado sozinho a partir dos negócios <strong>ganhos</strong> no CRM (valor e quantidade, pela data em que foram ganhos). Use “Lançar resultado” só para vendas feitas fora do CRM.</p>}
       {err && <div className="admin-feedback error">{err}</div>}
       <div className="goals-top">
-        <div><h2>Metas de venda</h2><p>Acompanhe quanto a equipe já vendeu, quanto está em negociação e o ritmo até o fim do prazo.</p></div>
+        {progress.length > 0 && (
+        <div className="goals-filterbar">
+          <label>Mês<select value={fMonth} onChange={(e) => setFMonth(e.target.value)}><option value="">Todos os meses</option>{monthOpts.map((m) => <option key={m} value={m}>{MONTHS[Number(m.slice(5)) - 1]} de {m.slice(0, 4)}</option>)}</select></label>
+          <label>Situação<select value={fStatus} onChange={(e) => setFStatus(e.target.value)}><option value="">Todas as situações</option><option value="active">Em andamento</option><option value="future">Futuras</option><option value="ended">Encerradas</option></select></label>
+          {canManage && team.length > 0 && <label>Vendedor<select value={fOwner} onChange={(e) => setFOwner(e.target.value)}><option value="">Todos os vendedores</option>{team.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}</select></label>}
+          {products.length > 0 && <label>Produto<select value={fProd} onChange={(e) => setFProd(e.target.value)}><option value="">Todos os produtos</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+          {pipes.length > 1 && <label>Funil<select value={fPipe} onChange={(e) => setFPipe(e.target.value)}><option value="">Todos os funis</option>{pipes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+          {(fMonth || fStatus || fOwner || fProd || fPipe) && <button className="goals-clear" onClick={() => { setFMonth(""); setFStatus(""); setFOwner(""); setFProd(""); setFPipe(""); }}>Limpar filtros</button>}
+        </div>
+      )}
+
         {canManage && progress.length > 0 && <button className="goals-btn" onClick={() => newGoal()}><Plus size={15} /> Nova meta</button>}
       </div>
 
@@ -230,16 +240,6 @@ export function GoalsTab({ canManage = true }) {
         </Sheet>
       )}
 
-      {progress.length > 0 && (
-        <div className="goals-filterbar">
-          <label>Mês<select value={fMonth} onChange={(e) => setFMonth(e.target.value)}><option value="">Todos</option>{monthOpts.map((m) => <option key={m} value={m}>{MONTHS[Number(m.slice(5)) - 1]} de {m.slice(0, 4)}</option>)}</select></label>
-          <label>Situação<select value={fStatus} onChange={(e) => setFStatus(e.target.value)}><option value="">Todas</option><option value="active">Em andamento</option><option value="future">Futuras</option><option value="ended">Encerradas</option></select></label>
-          {canManage && team.length > 0 && <label>Vendedor<select value={fOwner} onChange={(e) => setFOwner(e.target.value)}><option value="">Todos</option>{team.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}</select></label>}
-          {products.length > 0 && <label>Produto<select value={fProd} onChange={(e) => setFProd(e.target.value)}><option value="">Todos</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          {pipes.length > 1 && <label>Funil<select value={fPipe} onChange={(e) => setFPipe(e.target.value)}><option value="">Todos</option>{pipes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          {(fMonth || fStatus || fOwner || fProd || fPipe) && <button className="goals-clear" onClick={() => { setFMonth(""); setFStatus(""); setFOwner(""); setFProd(""); setFPipe(""); }}>Limpar filtros</button>}
-        </div>
-      )}
       {progress.length === 0 && (
         <div className="goals-empty-card">
           <div className="goals-empty-ico"><Target size={26} /></div>

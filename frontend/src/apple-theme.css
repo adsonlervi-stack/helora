@@ -4260,3 +4260,8 @@ html[data-theme="dark"] .ih-wa.assistant { background: #2a2f36; color: #f2f2f7; 
 .gp-detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid #f0f0f3; }
 .gp-detail .goal-card { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 @media (max-width: 800px) { .gp-kpis { grid-template-columns: repeat(2, 1fr); } .gp-nums { display: none; } }
+.goals-top { align-items: center !important; margin: 0 0 16px !important; }
+.goals-top .goals-filterbar { margin: 0 !important; flex: 1; }
+.goals-top .goals-filterbar label { flex-direction: row !important; align-items: center; gap: 0 !important; }
+.goals-top .goals-filterbar label > select { margin: 0; }
+.goals-top .goals-filterbar label { font-size: 0 !important; }
