@@ -158,6 +158,7 @@ export function GoalsTab({ canManage = true }) {
   // Filtros do painel de metas: mês (metas que passam pelo mês), situação, vendedor, produto e funil
   const [fMonth, setFMonth] = useState(() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`; });
   const [fStatus, setFStatus] = useState("");
+  const [openId, setOpenId] = useState(null);
   const [fOwner, setFOwner] = useState("");
   const [fProd, setFProd] = useState("");
   const [fPipe, setFPipe] = useState("");
@@ -253,9 +254,37 @@ export function GoalsTab({ canManage = true }) {
         </div>
       )}
       {progress.length > 0 && shown.length === 0 && <div className="goals-empty">Nenhuma meta com esses filtros.</div>}
-      <div className="goal-grid">
-        {shown.map((g) => (
-          <div key={g.id}>
+      {shown.length > 0 && (() => {
+        const tv = shown.reduce((n, g) => n + (Number(g.targetValue) || 0), 0), v = shown.reduce((n, g) => n + (Number(g.value) || 0), 0);
+        const pv = shown.reduce((n, g) => n + (Number(g.pipeValue) || 0), 0);
+        const tc = shown.reduce((n, g) => n + (Number(g.targetCount) || 0), 0), c = shown.reduce((n, g) => n + (Number(g.count) || 0), 0);
+        const pct = tv ? Math.round(v / tv * 100) : tc ? Math.round(c / tc * 100) : 0;
+        return (
+          <div className="gp-kpis">
+            <div><span>Vendido</span><b>{tv ? brl(v) : `${c} vendas`}</b></div>
+            <div><span>Meta</span><b>{tv ? brl(tv) : `${tc} vendas`}</b></div>
+            <div><span>Em negociação</span><b>{brl(pv)}</b></div>
+            <div className={pct >= 100 ? "ok" : ""}><span>Atingido</span><b>{pct}%</b></div>
+          </div>
+        );
+      })()}
+      <div className="gp-list">
+        {shown.map((g) => {
+          const byVal = Number(g.targetValue) > 0;
+          const target = byVal ? Number(g.targetValue) : Number(g.targetCount) || 0, done = byVal ? Number(g.value) || 0 : Number(g.count) || 0;
+          const pipe = byVal ? Number(g.pipeValue) || 0 : Number(g.pipeCount) || 0;
+          const p = target ? Math.min(100, done / target * 100) : 0, pp = target ? Math.min(100 - p, pipe / target * 100) : 0;
+          const isOpen = openId === g.id;
+          return (
+          <div key={g.id} className={`gp-row ${g.status || "active"} ${isOpen ? "open" : ""}`}>
+            <button className="gp-sum" onClick={() => setOpenId(isOpen ? null : g.id)}>
+              <span className="gp-name"><b>{g.name}</b><small>{g.status === "future" ? `Começa em ${dBR(g.start)}` : g.status === "ended" ? `Encerrada · ${rangeText(g)}` : `${rangeText(g)} · ${g.daysLeft} dia(s) restantes`}{many(g, "ownerId").length ? ` · ${many(g, "ownerId").map((id) => nameOf(id) || "Vendedor").join(", ")}` : ""}</small></span>
+              <span className="gp-nums">{byVal ? `${brl(done)} de ${brl(target)}` : `${done} de ${target} vendas`}</span>
+              <span className={`gp-pct ${p >= 100 ? "ok" : ""}`}>{Math.round(target ? done / target * 100 : 0)}%</span>
+            </button>
+            <div className="gp-bar"><i style={{ width: `${p}%` }} /><em style={{ width: `${pp}%` }} /></div>
+            <div className="gp-legend"><span><i /> Vendido</span><span><em /> Em negociação {byVal ? brl(pipe) : `${pipe}`}</span>{g.status === "active" && target > 0 && <span className="gp-proj">No ritmo atual: {byVal ? brl(g.projectedValue) : `${g.projectedCount} vendas`}</span>}</div>
+            {isOpen && <div className="gp-detail">
             <GoalCard g={g} filters={filtersOf(g)} />
             <div className="goal-meta">
               {rangeText(g)}{many(g, "ownerId").length ? ` · ${many(g, "ownerId").map((id) => nameOf(id) || "Vendedor").join(", ")}` : " · Empresa toda"}
@@ -267,8 +296,10 @@ export function GoalsTab({ canManage = true }) {
               </>}
             </div>
             {g.entries?.length > 0 && <div className="goal-entries">{g.entries.map((e) => <div key={e.id}>{new Date(e.date + "T12:00:00").toLocaleDateString("pt-BR")} · {brl(e.value)} · {e.count} {e.note && `· ${e.note}`}<button onClick={async () => { await crm.deleteGoalEntry(g.id, e.id); load(); }}><Trash2 size={12} /></button></div>)}</div>}
+          </div>}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
