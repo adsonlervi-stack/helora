@@ -182,11 +182,15 @@ export function GoalsTab({ canManage = true }) {
     return parts.length ? { text: "Conta só: " + parts.join(" · ") } : { none: true, text: "Sem filtro: conta todas as vendas ganhas" + (many(g, "ownerId").length ? " do(s) vendedor(es)" : " da empresa") + ". Edite para escolher o produto." };
   };
 
+  const newGoal = () => { setErr(""); const [a, b] = QUICK[0][1](); setForm({ ...empty, start: ymd(a), end: ymd(b) }); };
   return (
     <div className="goals-tab">
       {canManage && <p className="goals-intro">O resultado é calculado sozinho a partir dos negócios <strong>ganhos</strong> no CRM (valor e quantidade, pela data em que foram ganhos). Use “Lançar resultado” só para vendas feitas fora do CRM.</p>}
       {err && <div className="admin-feedback error">{err}</div>}
-      {canManage && <button className="goals-btn" onClick={() => { setErr(""); const [a, b] = QUICK[0][1](); setForm({ ...empty, start: ymd(a), end: ymd(b) }); }}><Plus size={15} /> Nova meta</button>}
+      <div className="goals-top">
+        <div><h2>Metas de venda</h2><p>Acompanhe quanto a equipe já vendeu, quanto está em negociação e o ritmo até o fim do prazo.</p></div>
+        {canManage && progress.length > 0 && <button className="goals-btn" onClick={() => newGoal()}><Plus size={15} /> Nova meta</button>}
+      </div>
 
       {form && (
         <Sheet title={form.id ? "Editar meta" : "Nova meta"} onClose={() => setForm(null)} width={620}
@@ -235,7 +239,19 @@ export function GoalsTab({ canManage = true }) {
           {(fMonth || fStatus || fOwner || fProd || fPipe) && <button className="goals-clear" onClick={() => { setFMonth(""); setFStatus(""); setFOwner(""); setFProd(""); setFPipe(""); }}>Limpar filtros</button>}
         </div>
       )}
-      {progress.length === 0 && <div className="goals-empty">Nenhuma meta ainda.</div>}
+      {progress.length === 0 && (
+        <div className="goals-empty-card">
+          <div className="goals-empty-ico"><Target size={26} /></div>
+          <h3>Nenhuma meta criada</h3>
+          <p>Defina um valor ou uma quantidade de vendas para um período. O Helora soma sozinho os negócios ganhos no CRM e mostra o progresso de cada vendedor.</p>
+          <ul>
+            <li><b>Por período:</b> data de início e de fim (mês, trimestre, ano)</li>
+            <li><b>Por filtro:</b> vendedor, funil, produto ou etiqueta</li>
+            <li><b>Em tempo real:</b> vendido, em negociação e projeção</li>
+          </ul>
+          {canManage ? <button className="goals-btn" onClick={() => newGoal()}><Plus size={15} /> Criar primeira meta</button> : <small>Peça ao gestor para criar as metas da equipe.</small>}
+        </div>
+      )}
       {progress.length > 0 && shown.length === 0 && <div className="goals-empty">Nenhuma meta com esses filtros.</div>}
       <div className="goal-grid">
         {shown.map((g) => (
