@@ -22,6 +22,7 @@ import CampaignsPage from "./components/CampaignsPage.jsx";
 import SupportChat from "./components/SupportChat.jsx";
 import HelpPage from "./components/HelpPage.jsx";
 import AgendaPage from "./components/AgendaPage.jsx";
+import { MascotLoading, MascotWelcome, MascotCelebrate } from "./components/MascotMoments.jsx";
 import FloatingChat from "./components/FloatingChat.jsx";
 import NotifyToasts from "./components/NotifyToasts.jsx";
 import { notifyEvent } from "./notifications.js";
@@ -331,7 +332,7 @@ export default function App() {
         </div>
       );
     }
-    return <div className="auth-loading">Carregando sua conta...</div>;
+    return <MascotLoading />;
   }
 
   // Super admin fora de uma empresa = Painel Helora (só gestão).
@@ -431,6 +432,8 @@ export default function App() {
             <SettingsPage profile={profile} onGoToChannels={() => setSection("channels")} canManage={profile.role === "owner" || profile.isSuperAdmin} apiEnabled={!!profile.isSuperAdmin || !!tabs.enabledTabs?.includes("api")} />
           )}
           {activeSection === "channels" && <ChannelsPage />}
+          {!isHeloraPanel && <MascotWelcome userId={session?.user?.id} name={profile?.name} />}
+          <MascotCelebrate />
           {activeSection === "agenda" && <AgendaPage profile={profile} onOpenConversation={openConversation} />}
           {activeSection === "help" && <HelpPage onOpenSupport={() => setShowSupport(true)} />}
           {activeSection === "reports" && <ReportsPage />}

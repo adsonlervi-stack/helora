@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SelectField, ProductOptions, makeAddOption, DocumentField, applyCnpjData, runAfterClose, isDocField, PhoneInput, isCepField, fillFromCep } from "./CrmFieldBits.jsx";
 import { createPortal } from "react-dom";
 import SlotPicker from "./SlotPicker.jsx";
+import { celebrate } from "./MascotMoments.jsx";
 import { loadQuickReplies } from "./QuickReplies.jsx";
 import {
   X, ListTodo, MessageCircle, CalendarDays, Paperclip, Phone, FileText, CheckSquare, StickyNote, Trash2, MoreHorizontal, Plus, Check,
@@ -167,6 +168,7 @@ export default function CrmLeadPage({ ctx, lead: initial, onClose, onChanged }) 
     const patch = { outcome: o, ...(o === "lost" ? { lostReason: reason || null } : {}), ...(target ? { stage: target.id, pipelineId: f.pipelineId } : {}) };
     if (target) setF((c) => ({ ...c, stage: target.id }));
     const s = await persist(patch);
+    if (s && o === "won") celebrate("Negócio ganho!", lead?.name ? `${lead.name} fechou com a gente.` : "Mais uma venda para a meta.");
     if (s) notify(o === "won" ? "Negócio ganho!" : o === "lost" ? "Marcado como perdido." : "Negócio reaberto.", o === "won" ? "success" : undefined);
     if (s && o === "won") setPolicyForm(true);
     if (s && o) await afterClose(s, o);

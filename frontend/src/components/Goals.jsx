@@ -1,6 +1,8 @@
 // Metas de vendas: configuração (Config > Metas) e cartões de progresso (Início).
 // O resultado vem sozinho do CRM (negócios ganhos, valor e quantidade); lançamento manual só complementa.
 import React, { useEffect, useMemo, useState } from "react";
+import HeloraMascot from "./HeloraMascot.jsx";
+import { celebrate } from "./MascotMoments.jsx";
 import { Target, Plus, Trash2, Pencil, Trophy } from "lucide-react";
 import { crm, getTeam } from "../api.js";
 import { askConfirm } from "../dialogs.js";
@@ -134,7 +136,16 @@ export function GoalsTab({ canManage = true }) {
   const [form, setForm] = useState(null);
   const [entry, setEntry] = useState(null);
   const [err, setErr] = useState("");
-  const load = () => crm.goalsProgress().then(setProgress).catch((e) => setErr(errText(e)));
+  const load = () => crm.goalsProgress().then((l) => {
+    setProgress(l);
+    // Meta batida: o mascote comemora uma vez por meta
+    for (const g of l || []) {
+      const t = Number(g.targetValue) > 0 ? Number(g.value) >= Number(g.targetValue) : Number(g.targetCount) > 0 && Number(g.count) >= Number(g.targetCount);
+      const k = `helora:goal-hit:${g.id}`;
+      let seen = null; try { seen = localStorage.getItem(k); } catch {}
+      if (t && !seen) { try { localStorage.setItem(k, "1"); } catch {} celebrate("Meta batida!", g.name); break; }
+    }
+  }).catch((e) => setErr(errText(e)));
   useEffect(() => {
     load();
     getTeam().then((t) => setTeam(Array.isArray(t) ? t : t?.members || [])).catch(() => {});
@@ -242,7 +253,7 @@ export function GoalsTab({ canManage = true }) {
 
       {progress.length === 0 && (
         <div className="goals-empty-card">
-          <div className="goals-empty-ico"><Target size={26} /></div>
+          <div className="goals-empty-ico mascot"><HeloraMascot size={64} /></div>
           <h3>Nenhuma meta criada</h3>
           <p>Defina um valor ou uma quantidade de vendas para um período. O Helora soma sozinho os negócios ganhos no CRM e mostra o progresso de cada vendedor.</p>
           <ul>

@@ -1,3 +1,4 @@
+import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useState } from "react";
 import { PlusCircle, UserPlus, MessageCirclePlus, Upload, Briefcase, MessageCircle, RefreshCw, Plus, Megaphone, HelpCircle, BookOpen, AlertTriangle } from "lucide-react";
 import Avatar from "./Avatar.jsx";
@@ -43,6 +44,10 @@ export default function HomePage({ profile, conversations = [], onNavigate, onOp
   const pipeOf = (l) => pipes.find((p) => p.id === l.pipelineId);
   const stageOf = (l) => pipeOf(l)?.stages?.find((s) => s.id === l.stage)?.name || "";
   const convs = [...conversations].sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0)).slice(0, 6);
+  // Frase do dia do mascote, com o que importa agora
+  const waitingN = conversations.filter((c) => !c.isGroup && c.status !== "resolved" && !c.assignedAgentId).length;
+  const unreadN = conversations.filter((c) => !c.isGroup && c.status !== "resolved" && c.unread > 0).length;
+  const dayLine = waitingN ? `${waitingN} cliente(s) esperando alguém assumir o atendimento.` : unreadN ? `${unreadN} conversa(s) com mensagem nova para responder.` : "Tudo em dia por aqui. Bom trabalho!";
   const urgent = conversations.filter((c) => c.status !== "resolved" && (c.priority === "urgent" || c.priority === "high")).length;
 
   const actions = [
@@ -55,10 +60,10 @@ export default function HomePage({ profile, conversations = [], onNavigate, onOp
   return (
     <div className="page home2">
       <div className="home2-hero">
-        <Avatar name={profile?.name} url={profile?.avatarUrl} size={52} />
+        <HeloraMascot size={58} dark />
         <div>
           <h2>{greeting()}, {firstName}</h2>
-          <p>Aqui está o seu dia. Bom trabalho.</p>
+          <p>{dayLine}</p>
         </div>
       </div>
 

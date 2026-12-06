@@ -34,6 +34,7 @@ export const NAV_ITEMS = [
   { key: "contacts", label: "Contatos", icon: Contact },
   { key: "campaigns", label: "Campanhas", icon: Megaphone },
   { key: "crm", label: "CRM", icon: Target },
+  { key: "agenda", label: "Agenda", icon: CalendarDays },
   { key: "tasks", label: "Tarefas", icon: ListChecks },
   { key: "ia", label: "Helora IA", icon: Sparkles },
   { key: "reports", label: "Relatórios", icon: BarChart3 },
@@ -90,4 +91,4 @@ export const SECTION_TITLES = {
 
 // No celular o Helora funciona como app: Conversas, CRM (ou Pipeline, para quem não tem CRM) e Tarefas.
 // A ordem aqui é a ordem da barra; os 3 primeiros ficam à mostra e o resto vai para "Mais".
-export const MOBILE_NAV_KEYS = ["conversations", "crm", "deals", "tasks", "ia"];
+export const MOBILE_NAV_KEYS = ["conversations", "crm", "agenda", "deals", "tasks", "ia"];

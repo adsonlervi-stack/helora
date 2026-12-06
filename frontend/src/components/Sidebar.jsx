@@ -52,6 +52,7 @@ function inQueue(c, q, userId, viewAll) {
   return false;
 }
 
+import HeloraMascot from "./HeloraMascot.jsx";
 const PLAT_LABEL = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Facebook", facebook: "Facebook", email: "E-mail", webchat: "Site" };
 
 export default function Sidebar({ conversations, selectedId, onSelect, onNewConversation, currentUserId, canSeeAll = false, className = "" }) {
@@ -262,6 +263,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
 
         {filtered.length === 0 && (
           <div className="cv-empty">
+            {(queue === "pending" || queue === "active") && <div className="cv-empty-mascot"><HeloraMascot size={44} /></div>}
             {queue === "active" && (viewAll ? "Ninguém da equipe está em atendimento agora." : "Nenhum atendimento com você agora. Veja em Pendentes.")}
             {queue === "pending" && "Nada pendente. Ninguém esperando atendimento."}
             {queue === "groups" && "Nenhum grupo ainda. As mensagens de grupos do WhatsApp conectado aparecem aqui."}
