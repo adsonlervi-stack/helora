@@ -1,5 +1,6 @@
 import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { HelpCircle, LogOut, Camera, UserRound, Moon, Sun } from "lucide-react";
 import { supabase } from "../supabaseClient.js";
 import { uploadAvatar } from "../api.js";
@@ -45,7 +46,7 @@ export default function IconRail({ items, section, onChange, unreadTotal, profil
 
   useEffect(() => {
     function handleClickOutside(e) {
-      if (footerRef.current && !footerRef.current.contains(e.target)) setFooterMenuOpen(false);
+      if (footerRef.current && !footerRef.current.contains(e.target) && !e.target.closest?.(".rail-usermenu")) setFooterMenuOpen(false);
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -124,8 +125,9 @@ export default function IconRail({ items, section, onChange, unreadTotal, profil
           <div className="role">{roleLabel(profile)}</div>
         </div>
 
-        {footerMenuOpen && (
-          <div className="nav-sidebar-footer-menu" onClick={(e) => e.stopPropagation()}>
+        {footerMenuOpen && createPortal(
+          // Menu do usuário fora do menu lateral: não fica cortado nem transparente por cima dos ícones
+          <div className="nav-sidebar-footer-menu rail-usermenu" onClick={(e) => e.stopPropagation()}>
             <div className="nav-sidebar-footer-menu-name">{profile?.name || "Usuário"}</div>
             <div className="nav-sidebar-footer-menu-account">{profile?.accountName}</div>
             <button className="nav-sidebar-footer-menu-photo" onClick={handlePickPhoto} disabled={uploading}>
@@ -140,7 +142,7 @@ export default function IconRail({ items, section, onChange, unreadTotal, profil
               <LogOut size={14} style={{ marginRight: 6 }} />
               Sair
             </button>
-          </div>
+          </div>, document.body
         )}
       </div>
     </nav>
