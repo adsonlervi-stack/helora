@@ -21,6 +21,7 @@ import ResetPasswordPage from "./components/ResetPasswordPage.jsx";
 import CampaignsPage from "./components/CampaignsPage.jsx";
 import SupportChat from "./components/SupportChat.jsx";
 import HelpPage from "./components/HelpPage.jsx";
+import AgendaPage from "./components/AgendaPage.jsx";
 import FloatingChat from "./components/FloatingChat.jsx";
 import NotifyToasts from "./components/NotifyToasts.jsx";
 import { notifyEvent } from "./notifications.js";
@@ -340,6 +341,7 @@ export default function App() {
   const tabAllowed = (key) => {
     if (profile.isSuperAdmin) return true;
     if (key === "help") return true;
+    if (key === "agenda") return tabAllowed("crm");
     if (tabs.enabledTabs && !["home", "conversations", "settings", "finance", "ia", "connections"].includes(key) && !tabs.enabledTabs.includes(key)) return false;
     if (!isManager) return key === "conversations" || (tabs.agentTabs || []).includes(key);
     return true;
@@ -399,7 +401,7 @@ export default function App() {
             <button onClick={leaveAccount}>Sair da empresa</button>
           </div>
         )}
-        {!["home", "channels", "campaigns", "agents", "connections", "ia", "conversations", "settings", "contacts", "help"].includes(activeSection) && <TopBar section={activeSection} hideNotifications={isHeloraPanel} />}
+        {!["home", "channels", "campaigns", "agents", "connections", "ia", "conversations", "settings", "contacts", "help", "agenda"].includes(activeSection) && <TopBar section={activeSection} hideNotifications={isHeloraPanel} />}
 
         <div className="shell-content">
           <PageLoader section={activeSection} />
@@ -429,6 +431,7 @@ export default function App() {
             <SettingsPage profile={profile} onGoToChannels={() => setSection("channels")} canManage={profile.role === "owner" || profile.isSuperAdmin} apiEnabled={!!profile.isSuperAdmin || !!tabs.enabledTabs?.includes("api")} />
           )}
           {activeSection === "channels" && <ChannelsPage />}
+          {activeSection === "agenda" && <AgendaPage profile={profile} onOpenConversation={openConversation} />}
           {activeSection === "help" && <HelpPage onOpenSupport={() => setShowSupport(true)} />}
           {activeSection === "reports" && <ReportsPage />}
           {activeSection === "tasks" && <TasksPage profile={profile} onOpenConversation={openConversation} />}

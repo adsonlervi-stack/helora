@@ -21,7 +21,8 @@ import {
   ListChecks,
   Target,
   Sparkles,
-  Plug
+  Plug,
+  CalendarDays
 } from "lucide-react";
 
 export const NAV_ITEMS = [

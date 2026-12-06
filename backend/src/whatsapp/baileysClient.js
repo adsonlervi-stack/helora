@@ -1048,6 +1048,14 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       // pura sem legenda não aciona o menu, só fica salva na conversa.
       // Mensagem atrasada (chegou depois de uma queda) não aciona o robô: fica para a equipe ver.
       if (late && !isGroup) { if (conversation.status === "resolved") updateConversation(accountId, conversation.id, { status: "open", isNew: true }).catch(() => {}); continue; }
+      // Resposta à confirmação de consulta da agenda ("1" confirma, "2" remarca): responde e não aciona o robô
+      if (text && !isGroup) {
+        const appt = /^\s*\S{1,40}\s*$/.test(text) || text.length <= 40 ? await import("../meetingNotify.js").then((m) => m.handleAppointmentReply(accountId, conversation, text)).catch(() => false) : false;
+        if (appt) {
+          if (appt.status === "remarcar") updateConversation(accountId, conversation.id, { status: "open", mode: "human" }).catch(() => {});
+          continue;
+        }
+      }
       if (text) {
         // O fluxo novo manda as mensagens uma a uma (com esperas) por aqui.
         const sendBot = async (t) => {

@@ -1,6 +1,6 @@
 // Endereços bonitos de cada página: /conversas, /crm, /painel… (o antigo ?aba= continua funcionando)
 export const SLUGS = {
-  home: "inicio", conversations: "conversas", overview: "painel", crm: "crm", deals: "negocios", contacts: "contatos",
+  home: "inicio", conversations: "conversas", overview: "painel", crm: "crm", agenda: "agenda", deals: "negocios", contacts: "contatos",
   campaigns: "campanhas", tasks: "tarefas", ia: "ia", reports: "relatorios", channels: "canais", connections: "conexoes",
   finance: "financeiro", settings: "configuracoes", agents: "agentes", help: "ajuda"
 };

@@ -79,7 +79,7 @@ export async function notifyMeeting(accountId, eventId, channels = {}, byName = 
 export async function runMeetingReminders() {
   try {
     const now = Date.now();
-    const { data } = await supabase.from("crm_events").select("id, account_id, lead_id, title, starts_at, meet_link, notify, done")
+    const { data } = await supabase.from("crm_events").select("id, account_id, lead_id, title, kind, starts_at, meet_link, notify, done")
       .eq("done", false).gte("starts_at", new Date(now).toISOString()).lte("starts_at", new Date(now + 26 * 3600000).toISOString()).limit(500);
     for (const ev of data || []) {
       const n = ev.notify || {};
@@ -92,6 +92,17 @@ export async function runMeetingReminders() {
         if (!lead?.phone) continue;
         const conv = await leadConversation(ev.account_id, lead);
         const first = String(lead.name || "").split(" ")[0] || "";
+        if (n.status === "cancelada" || n.status === "faltou") continue;
+        if (ev.kind === "consulta") {
+          // Consulta da clínica: um dia antes pede confirmação (1 confirma, 2 remarca); 1 hora antes só lembra
+          const { data: acc } = await supabase.from("accounts").select("name").eq("id", ev.account_id).maybeSingle();
+          const t = key === "r24h"
+            ? `Olá${first ? `, ${first}` : ""}! Lembrete da sua *${ev.title}*${acc?.name ? ` na ${acc.name}` : ""}: ${fmtDay(ev.starts_at)}, às ${fmtTime(ev.starts_at)}.\n\nResponda *1* para confirmar ou *2* se precisar remarcar.`
+            : `Olá${first ? `, ${first}` : ""}! Sua *${ev.title}* é hoje às ${fmtTime(ev.starts_at)}. Até já!`;
+          await sendTextToConversation(ev.account_id, conv, t, { senderName: null });
+          await supabase.from("crm_events").update({ notify: { ...n, [key]: new Date().toISOString(), ...(key === "r24h" ? { awaitConv: conv.id } : {}) } }).eq("id", ev.id);
+          continue;
+        }
         const text = key === "r1h"
           ? `Oi${first ? `, ${first}` : ""}! ⏰ Lembrete: sua *${ev.title}* começa às ${fmtTime(ev.starts_at)}.${ev.meet_link ? `\n🔗 ${ev.meet_link}` : ""}`
           : `Oi${first ? `, ${first}` : ""}! 📅 Passando para lembrar da sua *${ev.title}* amanhã (${fmtDay(ev.starts_at)}) às ${fmtTime(ev.starts_at)}.${ev.meet_link ? `\n🔗 ${ev.meet_link}` : ""}\n\nConfirma presença?`;
@@ -104,4 +115,28 @@ export async function runMeetingReminders() {
 export function startMeetingReminders() {
   setTimeout(runMeetingReminders, 2 * 60 * 1000);
   setInterval(runMeetingReminders, 10 * 60 * 1000);
+}
+
+
+/**
+ * Resposta do paciente ao pedido de confirmação ("1" confirma, "2" remarca).
+ * Devolve true quando a mensagem era a resposta (o robô não responde por cima).
+ */
+export async function handleAppointmentReply(accountId, conversation, text) {
+  const t = String(text || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (!t || t.length > 40) return false;
+  const yes = /^(1|sim|confirmo|confirmado|confirmada|ok|confirmar|vou sim|estarei)\b/.test(t);
+  const no = /^(2|nao|remarcar|desmarcar|cancelar|nao vou|nao posso)\b/.test(t);
+  if (!yes && !no) return false;
+  const { data: evs } = await supabase.from("crm_events").select("id, title, starts_at, notify").eq("account_id", accountId)
+    .eq("notify->>awaitConv", conversation.id).gte("starts_at", new Date(Date.now() - 3 * 3600e3).toISOString()).order("starts_at").limit(1);
+  const ev = evs?.[0];
+  if (!ev) return false;
+  const n = { ...(ev.notify || {}), awaitConv: null, status: yes ? "confirmada" : "remarcar", answeredAt: new Date().toISOString() };
+  await supabase.from("crm_events").update({ notify: n }).eq("id", ev.id);
+  const reply = yes
+    ? `Presença confirmada! Te esperamos ${fmtDay(ev.starts_at)}, às ${fmtTime(ev.starts_at)}.`
+    : "Tudo bem! Nossa equipe vai falar com você por aqui para escolher um novo horário.";
+  await sendTextToConversation(accountId, conversation, reply, { senderName: null }).catch(() => {});
+  return { status: n.status };
 }

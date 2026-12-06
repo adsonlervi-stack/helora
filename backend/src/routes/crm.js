@@ -1398,7 +1398,8 @@ router.get("/events", async (req, res) => {
       owners: [e.owner_id, ...((e.notify?.owners || []).filter((x) => x !== e.owner_id))].filter(Boolean), files: e.notify?.files || [], billing: e.notify?.billing || null,
       id: e.id, title: e.title, kind: e.kind, startsAt: e.starts_at, endsAt: e.ends_at, done: e.done, notes: e.notes,
       leadId: e.lead_id, leadName: e.crm_leads?.name || null, leadCompany: e.crm_leads?.company || null, pipelineId: e.crm_leads?.pipeline_id || null, createdAt: e.created_at, leadPhone: e.crm_leads?.phone || null, ownerId: e.owner_id, ownerName: e.owner?.name || null,
-      meetLink: e.meet_link || null, googleEventId: e.google_event_id || null
+      meetLink: e.meet_link || null, googleEventId: e.google_event_id || null,
+      status: e.notify?.status || (e.done ? "compareceu" : "agendada"), reminders: !!e.notify?.reminders, confirmSentAt: e.notify?.r24h || null
     }))].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)));
   } catch (err) { fail(res, err); }
 });
@@ -1455,6 +1456,47 @@ router.post("/events", async (req, res) => {
     res.status(201).json({ ...data, meet_link: google?.meetLink || null, googleError, notifyResult });
   } catch (err) { fail(res, err); }
 });
+// ---------------------------------------------------------------- Agenda da clínica (consultas)
+export const APPT_STATUS = ["agendada", "confirmada", "remarcar", "compareceu", "faltou", "cancelada"];
+/** Nova consulta: acha (ou cria) o paciente no CRM pelo telefone e marca no horário do profissional. */
+router.post("/appointments", async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (!b.startsAt) return res.status(400).json({ error: "Escolha o dia e o horário." });
+    const ownerId = b.ownerId || req.userId;
+    let leadId = b.leadId || null;
+    if (!leadId) {
+      const phone = br55(b.phone);
+      if (phone.length < 12) return res.status(400).json({ error: "Informe o WhatsApp do paciente com DDD." });
+      const { data: found } = await supabase.from("crm_leads").select("id, phone").eq("account_id", req.accountId).is("deleted_at", null).ilike("phone", `%${phone.slice(-8)}`).limit(5);
+      leadId = (found || []).find((l) => onlyDigits(l.phone).endsWith(phone.slice(-8)))?.id || null;
+      if (!leadId) {
+        const { data: pipe } = await supabase.from("crm_pipelines").select("id, stages").eq("account_id", req.accountId).order("created_at").limit(1).maybeSingle();
+        const { data: lead, error } = await supabase.from("crm_leads").insert({ account_id: req.accountId, name: String(b.name || "").trim() || phone, phone, pipeline_id: pipe?.id || null, stage: pipe?.stages?.[0]?.id || null, owner_id: ownerId, source: "agenda", stage_changed_at: new Date().toISOString() }).select("id").single();
+        if (error) throw error;
+        leadId = lead.id;
+      }
+    }
+    // Conflito: o profissional já tem consulta nesse horário
+    const s = new Date(b.startsAt).getTime(), e = b.endsAt ? new Date(b.endsAt).getTime() : s + 30 * 60000;
+    const { data: same } = await supabase.from("crm_events").select("id, starts_at, ends_at, notify").eq("account_id", req.accountId).eq("owner_id", ownerId)
+      .gte("starts_at", new Date(s - 8 * 3600e3).toISOString()).lt("starts_at", new Date(e).toISOString());
+    if ((same || []).some((x) => x.notify?.status !== "cancelada" && new Date(x.ends_at || new Date(x.starts_at).getTime() + 30 * 60000).getTime() > s)) return res.status(409).json({ error: "Esse profissional já tem um compromisso nesse horário." });
+    const { data, error } = await supabase.from("crm_events").insert({
+      account_id: req.accountId, lead_id: leadId, title: String(b.title || "Consulta").slice(0, 120), kind: "consulta",
+      starts_at: new Date(s).toISOString(), ends_at: new Date(e).toISOString(), notes: b.notes || null, owner_id: ownerId, done: false,
+      notify: { status: "agendada", reminders: b.reminders !== false }
+    }).select().single();
+    if (error) throw error;
+    let notifyResult = null;
+    if (b.notifyNow) {
+      const { notifyMeeting } = await import("../meetingNotify.js");
+      notifyResult = await notifyMeeting(req.accountId, data.id, { whatsapp: true, reminders: b.reminders !== false }, req.userName).catch((err) => ({ whatsapp: `erro: ${err.message}` }));
+    }
+    res.status(201).json({ id: data.id, leadId, notifyResult });
+  } catch (err) { fail(res, err); }
+});
+
 router.post("/events/:id/notify", async (req, res) => {
   try {
     const { notifyMeeting } = await import("../meetingNotify.js");
@@ -1478,6 +1520,13 @@ router.patch("/events/:id", async (req, res) => {
     }
     const patch = {};
     for (const [k, col] of [["title", "title"], ["kind", "kind"], ["startsAt", "starts_at"], ["endsAt", "ends_at"], ["notes", "notes"], ["done", "done"]]) if (b[k] !== undefined) patch[col] = b[k];
+    // Situação da consulta (agenda da clínica): fica no campo notify, sem mudar o banco
+    if (b.status !== undefined && APPT_STATUS.includes(b.status)) {
+      const { data: cur } = await supabase.from("crm_events").select("notify").eq("account_id", req.accountId).eq("id", req.params.id).maybeSingle();
+      patch.notify = { ...(cur?.notify || {}), status: b.status };
+      patch.done = b.status === "compareceu";
+      if (b.status === "cancelada" || b.status === "faltou") patch.notify.awaitConv = null;
+    }
     if (Array.isArray(b.owners) || Array.isArray(b.files)) {
       const { data: cur } = await supabase.from("crm_events").select("notify").eq("account_id", req.accountId).eq("id", req.params.id).maybeSingle();
       const n = { ...(cur?.notify || {}) };

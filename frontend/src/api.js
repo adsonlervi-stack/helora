@@ -442,6 +442,7 @@ export const crm = {
   agendas: () => api.get("/crm/agendas").then((r) => r.data),
   saveAgenda: (id, d) => api.put(`/crm/agendas/${id}`, d).then((r) => r.data),
   agendaSlots: (id, params) => api.get(`/crm/agendas/${id}/slots`, { params }).then((r) => r.data),
+  createAppointment: (d) => api.post("/crm/appointments", d).then((r) => r.data),
   carteira: (params) => api.get("/crm/carteira", { params }).then((r) => r.data),
   report: (params) => api.get("/crm/report", { params, timeout: 0 }).then((r) => r.data),
   companies: () => api.get("/crm/companies", { timeout: 0 }).then((r) => r.data),
