@@ -19,6 +19,7 @@ import {
   Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon } from "lucide-react";
 import { SpecialHoursTab } from "./Away.jsx";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
+import KeywordRoutesTab from "./KeywordRoutesTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
 import { AwayButton, OnlineDot, presenceApi } from "./Away.jsx";
 import { Sheet, Group, Row, Button } from "./ui.jsx";
@@ -107,6 +108,7 @@ const CARDS = [
     desc: "Programe um envio para data/hora futura",
     icon: CalendarClock
   },
+  { key: "keywords", label: "Palavras-chave", desc: "Cliente digita um nome ou palavra e cai no atendente ou setor certo", icon: KeyRound, ownerOnly: true },
   { key: "special", label: "Horário especial", desc: "Fechar canais num período fora do normal", icon: CalendarClock },
   {
     key: "devices",
@@ -118,7 +120,7 @@ const CARDS = [
   { key: "api", label: "API e integrações", desc: "Chave, webhooks e documentação da API", icon: Plug, ownerOnly: true }
 ];
 
-const CFG_SLUGS = { aiagents: "atendentes-ia", attendance: "atendimento", notify: "notificacoes", auto: "respostas-automaticas", canned: "respostas-rapidas", perms: "abas-do-atendente", goals: "metas", access: "log-de-acessos", labels: "etiquetas", departments: "setores", team: "equipe", scheduled: "mensagens-agendadas", special: "horario-especial", devices: "dispositivos", api: "api" };
+const CFG_SLUGS = { aiagents: "atendentes-ia", attendance: "atendimento", notify: "notificacoes", auto: "respostas-automaticas", canned: "respostas-rapidas", perms: "abas-do-atendente", goals: "metas", access: "log-de-acessos", labels: "etiquetas", departments: "setores", team: "equipe", scheduled: "mensagens-agendadas", special: "horario-especial", keywords: "palavras-chave", devices: "dispositivos", api: "api" };
 const CFG_BY_SLUG = Object.fromEntries(Object.entries(CFG_SLUGS).map(([k, v]) => [v, k]));
 
 export default function SettingsPage({ onGoToChannels, canManage = false, apiEnabled = false, profile = null }) {
@@ -183,6 +185,7 @@ export default function SettingsPage({ onGoToChannels, canManage = false, apiEna
       {tab === "team" && <TeamTab canManage={canManage} profile={profile} />}
       {tab === "scheduled" && <ScheduledMessagesTab />}
       {tab === "special" && <SpecialHoursTab />}
+      {tab === "keywords" && canManage && <KeywordRoutesTab />}
       {tab === "api" && canManage && apiEnabled && <ApiTab />}
     </div>
   );

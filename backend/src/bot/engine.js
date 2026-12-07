@@ -132,6 +132,29 @@ export async function handleIncoming(accountId, conversation, rawText, send) {
     Object.assign(conversation, reset, { isNew: true });
   }
 
+  // Palavra-chave de direcionamento ("Maria", "financeiro"...): enquanto está no bot,
+  // manda a conversa direto para o atendente ou setor configurado.
+  let keywordText = null;
+  if (conversation.mode === "bot") {
+    try {
+      const { matchKeywordRoute } = await import("../keywordRoutes.js");
+      // Se o fluxo acabou de perguntar algo (ex.: "qual seu nome?"), a resposta não conta como palavra-chave.
+      let answering = false;
+      if (conversation.botNodeId) {
+        const fl = await getActiveFlow(accountId, conversation.channelId).catch(() => null);
+        answering = (fl?.graph?.nodes || []).some((n) => n.id === conversation.botNodeId && n.type === "question");
+      }
+      const kw = answering ? null : await matchKeywordRoute(accountId, rawText);
+      if (kw) {
+        const patch = { mode: "human", isNew: false, botNodeId: null, flowVars: { ...(conversation.flowVars || {}), __ended: true, __endedAt: new Date().toISOString() } };
+        if (kw.targetType === "user") patch.assignedAgentId = kw.targetId; else patch.departmentId = kw.targetId;
+        await updateConversation(accountId, conversation.id, patch);
+        Object.assign(conversation, patch);
+        keywordText = kw.text || null;
+      }
+    } catch (err) { console.error("[Palavra-chave] erro:", err.message); }
+  }
+
   // Contato com atendente/setor padrão: não passa pelo bot, vai direto.
   if (conversation.mode === "bot" && !conversation.assignedAgentId) {
     const route = await getContactRouting(accountId, conversation).catch(() => null);
@@ -170,6 +193,8 @@ export async function handleIncoming(accountId, conversation, rawText, send) {
   } catch (err) {
     console.error("[Horário] erro:", err.message);
   }
+
+  if (keywordText) return keywordText;
 
   if (conversation.mode === "human") {
     // Atendente (ou setor) ausente: avisa o cliente, com as mesmas regras contra repetição.

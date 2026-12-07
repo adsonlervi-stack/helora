@@ -408,6 +408,14 @@ router.get("/presence", async (req, res) => {
   const { onlineIds } = await import("../presence.js");
   res.json({ online: await onlineIds(req.accountId) });
 });
+router.get("/keyword-routes", async (req, res) => {
+  try { const { getKeywordRoutes } = await import("../keywordRoutes.js"); res.json(await getKeywordRoutes(req.accountId)); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.put("/keyword-routes", requireOwner, async (req, res) => {
+  try { const { saveKeywordRoutes } = await import("../keywordRoutes.js"); res.json(await saveKeywordRoutes(req.accountId, req.body?.rules)); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
 router.get("/away-messages", async (req, res) => {
   try { const { getAwayConfig } = await import("../presence.js"); res.json(await getAwayConfig(req.accountId)); }
   catch (e) { res.status(500).json({ error: e.message }); }

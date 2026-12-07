@@ -63,3 +63,18 @@ export async function cloudDownloadMedia(ch, mediaId) {
   const { data } = await axios.get(meta.url, { headers: { Authorization: `Bearer ${ch.accessToken}` }, responseType: "arraybuffer" });
   return { buffer: Buffer.from(data), mimetype: meta.mime_type };
 }
+
+/** Menu com botões (até 3) ou lista (até 10) da API oficial. Acima disso, volta null (manda texto). */
+export async function cloudSendChoices(ch, jid, { intro, choices }) {
+  const cut = (t, n) => { const a = Array.from(String(t || "").trim()); return a.length > n ? a.slice(0, n - 1).join("") + "…" : a.join(""); };
+  const body = { text: cut(intro || "Escolha uma opção:", 1024) };
+  if (choices.length <= 3) {
+    return post(ch, { to: toNumber(jid), type: "interactive", interactive: { type: "button", body,
+      action: { buttons: choices.map((c) => ({ type: "reply", reply: { id: c.id, title: cut(c.label, 20) } })) } } });
+  }
+  if (choices.length <= 10) {
+    return post(ch, { to: toNumber(jid), type: "interactive", interactive: { type: "list", body,
+      action: { button: "Ver opções", sections: [{ title: "Opções", rows: choices.map((c) => ({ id: c.id, title: cut(c.label, 24) })) }] } } });
+  }
+  return null;
+}

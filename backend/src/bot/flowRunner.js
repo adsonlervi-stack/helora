@@ -256,6 +256,8 @@ function validate(validation, text) {
 function matchOption(node, rawText) {
   const options = node.data?.options || [];
   const text = normalize(rawText);
+  const payload = /^opt:(\d+)$/.exec(String(rawText || "").trim());
+  if (payload) return options[Number(payload[1]) - 1];
   const num = parseInt(text, 10);
   if (Number.isInteger(num) && num >= 1 && num <= options.length && String(num) === text) return options[num - 1];
   return options.find((o) => {
@@ -284,12 +286,17 @@ export async function runGraph(ctx) {
   const patch = {};
   const track = (nodeId, kind, port) => !dryRun && recordFlowEvent(accountId, flow.id, nodeId, kind, port);
 
-  const send = async (msg) => {
+  const send = async (msg, extra) => {
     const out = interpolate(msg, vars).trim();
     if (!out) return;
     log.push(out);
-    if (!dryRun && ctx.send) await ctx.send(out);
+    if (!dryRun && ctx.send) await ctx.send(out, extra);
   };
+  // Menu de opções: texto numerado (WhatsApp por QR) + botões onde o canal suporta (Instagram, Messenger, API oficial).
+  const sendOptions = (node) => send(optionsText(node, vars), {
+    choices: (node.data?.options || []).map((o, i) => ({ id: `opt:${i + 1}`, label: interpolate(o.label || "", vars) })),
+    intro: interpolate(node.data?.text || "", vars)
+  });
 
   let currentId = null;
 
@@ -341,7 +348,7 @@ export async function runGraph(ctx) {
         } else {
           vars.__retries = retries;
           await send(waitingNode.data?.invalidText || "Opção inválida. Responda com o número da opção:");
-          await send(optionsText(waitingNode, vars));
+          await sendOptions(waitingNode);
           return { handled: true, state: { botNodeId: waitingNode.id, flowVars: vars }, log };
         }
       } else {
@@ -375,7 +382,7 @@ export async function runGraph(ctx) {
       await send(d.text);
       return { handled: true, state: { botNodeId: node.id, flowVars: vars }, log };
     } else if (node.type === "options") {
-      await send(optionsText(node, vars));
+      await sendOptions(node);
       return { handled: true, state: { botNodeId: node.id, flowVars: vars }, log };
     } else if (node.type === "hours") {
       const port = isOpenNow(d) ? "open" : "closed";

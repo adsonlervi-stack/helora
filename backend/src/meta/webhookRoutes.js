@@ -8,7 +8,7 @@ import {
   updateMessageStatusByWaId,
   getMessageByWhatsAppId
 } from "../config/db.js";
-import { cloudSendText, cloudMarkRead, cloudDownloadMedia } from "./cloudClient.js";
+import { cloudSendText, cloudSendChoices, cloudMarkRead, cloudDownloadMedia } from "./cloudClient.js";
 import { uploadMedia } from "../storage.js";
 import { handleIncoming } from "../bot/engine.js";
 import { sendMetaMessage } from "./metaClient.js";
@@ -115,7 +115,17 @@ router.post("/webhook/meta", async (req, res) => {
         mediaUrl, mediaType
       });
 
-      const reply = text ? await handleIncoming(accountId, conversation, text) : null;
+      // Clique num botão (resposta rápida): o bot recebe o código da opção; o painel mostra o título.
+      const qrPayload = event.message?.quick_reply?.payload;
+      const botText = qrPayload && /^opt:\d+$/.test(qrPayload) ? qrPayload : text;
+      const metaSend = async (t, extra) => {
+        const useButtons = extra?.choices?.length && extra.choices.length <= 13;
+        const out = useButtons ? (extra.intro || t) : t;
+        try { await sendMetaMessage(accessToken, senderId, out, pageId, useButtons ? extra.choices : null); }
+        catch (err) { console.error(`[Meta] Falha ao enviar resposta (${platform}, conta ${accountId}):`, err.response?.data || err.message); return; }
+        await addMessage({ accountId, conversationId: conversation.id, direction: "out", author: "bot", text: useButtons ? `${out}\n\n${extra.choices.map((c) => `[ ${c.label} ]`).join("\n")}` : out });
+      };
+      const reply = text ? await handleIncoming(accountId, conversation, botText, metaSend) : null;
 
       if (conversation.isNew) {
         await updateConversation(accountId, conversation.id, { isNew: false });
@@ -165,6 +175,7 @@ async function handleCloudChange(value) {
     const phone = m.from;
     const jid = `${phone}@s.whatsapp.net`;
     let text = m.text?.body || m.button?.text || m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || "";
+    const choiceId = m.interactive?.button_reply?.id || m.interactive?.list_reply?.id || "";
     let mediaType = null;
     let mediaUrl = null;
     let extra = null;
@@ -197,12 +208,14 @@ async function handleCloudChange(value) {
     cloudMarkRead(channel, m.id);
 
     if (text) {
-      const send = async (t) => {
-        const id = await cloudSendText(channel, jid, t);
+      const send = async (t, extra) => {
+        let id = null;
+        if (extra?.choices?.length) id = await cloudSendChoices(channel, jid, extra).catch((e) => { console.warn("[WhatsApp Cloud] botões:", e.response?.data?.error?.message || e.message); return null; });
+        if (!id) id = await cloudSendText(channel, jid, t);
         await addMessage({ accountId, conversationId: conversation.id, direction: "out", author: "bot", text: t, whatsappMessageId: id, status: "sent" });
       };
       try {
-        const reply = await handleIncoming(accountId, conversation, text, send);
+        const reply = await handleIncoming(accountId, conversation, /^opt:\d+$/.test(choiceId) ? choiceId : text, send);
         if (reply) await send(reply);
       } catch (err) {
         console.error("[WhatsApp Cloud] bot:", err.message);
