@@ -1,7 +1,7 @@
 import { askConfirm } from "../dialogs.js";
-import { AwayButton, SpecialHoursButton } from "./Away.jsx";
+import { AwayButton } from "./Away.jsx";
 import React, { useEffect, useState } from "react";
-import { Plus, Trash2, Smartphone, QrCode, Pencil, Workflow, ChevronDown, ChevronRight, Wifi, WifiOff, RotateCw, Power, Users, Clock, Instagram, Facebook, Mail, MessageCircle , History, Phone } from "lucide-react";
+import { Plus, Trash2, Smartphone, QrCode, Pencil, Workflow, ChevronDown, ChevronRight, Wifi, WifiOff, RotateCw, Power, Users, Clock, Instagram, Facebook, Mail, MessageCircle , History, Phone , Shield } from "lucide-react";
 import {
   getChannels,
   createChannelApi,
@@ -339,8 +339,7 @@ export default function ChannelsPage() {
         <span className="ch2-count">{channels.filter(isOn).length}/{channels.length}</span>
         <span className="ch2-sp" />
         <label className="ch2-hide"><input type="checkbox" checked={hideOff} onChange={(e) => { setHideOff(e.target.checked); try { localStorage.setItem("helora_ch_hide", e.target.checked ? "1" : "0"); } catch {} }} /> Ocultar desconectados</label>
-        <SpecialHoursButton channels={channels} />
-        <div className="ch2-add-wrap">
+                <div className="ch2-add-wrap">
           <button className="ch2-add" onClick={() => setMenu((v) => !v)}><Plus size={16} /> Adicionar canal <ChevronDown size={15} /></button>
           {menu && (
             <div className="ch2-menu" onMouseLeave={() => setMenu(false)}>
@@ -386,14 +385,16 @@ export default function ChannelsPage() {
                   ? <button className="ch2-btn danger" onClick={() => disconnect(c)}><Power size={14} /> Desconectar</button>
                   : <button className="ch2-btn ok" onClick={() => setQrChannel(c)}><QrCode size={14} /> Conectar</button>)}
                 {wa && c.provider !== "cloud" && <button className="ch2-icon" title="Reiniciar conexão" onClick={() => restart(c)}><RotateCw size={15} /></button>}
-                {wa && c.provider !== "cloud" && <HistoryButton channel={c} onImport={() => importHistory(c)} />}
+                <span className="ch2-sp" />
+                <button className="ch2-icon del" title="Remover canal" onClick={() => handleDelete(c.id)}><Trash2 size={15} /></button>
+              </div>
+              <div className="ch2-more">
                 <AwayButton kind="channels" id={c.id} name={c.name} label="Horário e ausência" />
+                {wa && c.provider !== "cloud" && <HistoryButton channel={c} onImport={() => importHistory(c)} />}
                 {wa && c.provider !== "cloud" && on && <button className="ch2-btn ghost" title="Busca no celular as mensagens das últimas 48 h que não chegaram no Helora (ex.: depois de uma queda)" onClick={() => recover(c)}><RotateCw size={14} /> Recuperar mensagens</button>}
                 {wa && c.provider === "cloud" && <button className="ch2-btn ghost" onClick={() => setTplChannel(c)}>Templates</button>}
                 {wa && c.provider !== "cloud" && <button className="ch2-btn ghost" onClick={() => setCallsChannel(c)}><Phone size={14} /> Ligações</button>}
-                <button className="ch2-btn ghost" onClick={() => setPermChannel(c)}>Permissões</button>
-                <span className="ch2-sp" />
-                <button className="ch2-icon del" title="Remover canal" onClick={() => handleDelete(c.id)}><Trash2 size={15} /></button>
+                <button className="ch2-btn ghost" onClick={() => setPermChannel(c)}><Shield size={14} /> Permissões</button>
               </div>
             </div>
           );

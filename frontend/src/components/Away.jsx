@@ -102,6 +102,18 @@ const SP_TEXTS = [
   "Olá, tudo bem? Hoje encerramos mais cedo. Sua mensagem ficou registrada e retornamos no próximo horário de atendimento."
 ];
 
+/** Aba de Configurações › Horário especial. */
+export function SpecialHoursTab() {
+  const [channels, setChannels] = useState(null);
+  useEffect(() => { api.get("/channels").then((r) => setChannels(r.data || [])).catch(() => setChannels([])); }, []);
+  return (
+    <div className="card sp-card">
+      <p className="sp-desc">Feche um ou mais canais por um período fora do normal (ex.: hoje a partir das 12h, feriado, confraternização). Nesse período o fluxo não roda: o cliente recebe só a mensagem de ausência, uma das 3 versões.</p>
+      {channels ? <SpecialHours channels={channels} /> : <div className="muted">Carregando…</div>}
+    </div>
+  );
+}
+
 function SpecialHours({ channels }) {
   const [list, setList] = useState(null);
   const [form, setForm] = useState(null);
