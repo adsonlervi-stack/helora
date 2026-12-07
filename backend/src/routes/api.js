@@ -4,6 +4,7 @@ import { supabase as whDb } from "../config/db.js";
 import multer from "multer";
 import {
   listConversations,
+  getConversationForList,
   getConversation,
   markConversationSeen,
   listMessages,
@@ -754,6 +755,20 @@ router.get("/conversations", async (req, res) => {
     c.online = onlineByChannel.get(c.channelId).has(c.externalId);
   }
   res.json(conversations);
+});
+
+// Uma conversa só, no mesmo formato da lista: o painel usa quando chega mensagem nova,
+// em vez de baixar a lista inteira de novo.
+router.get("/conversations/:id/summary", async (req, res) => {
+  try {
+    const scope = { role: req.isSuperAdmin ? "owner" : req.role, departmentIds: req.departmentIds, userId: req.userId };
+    const c = await getConversationForList(req.accountId, req.params.id, scope);
+    if (!c) return res.status(404).json({ error: "Conversa não encontrada." });
+    if (c.platform === "whatsapp" && !c.isGroup && c.channelId) c.online = getOnlineJids(c.channelId).has(c.externalId);
+    res.json(c);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ---------- Contatos ----------
