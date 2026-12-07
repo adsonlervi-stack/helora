@@ -133,6 +133,17 @@ const MEDIA_TYPE_MAP = {
   stickerMessage: "sticker"
 };
 
+// Documento com legenda, mensagem temporária e visualização única chegam "embrulhados":
+// tira o embrulho para o arquivo ser reconhecido (senão o PDF com legenda some).
+function unwrapMessage(msg) {
+  for (let i = 0; i < 5 && msg?.message; i++) {
+    const m = msg.message;
+    const w = m.documentWithCaptionMessage || m.ephemeralMessage || m.viewOnceMessage || m.viewOnceMessageV2 || m.viewOnceMessageV2Extension;
+    if (w?.message && !m.protocolMessage) msg.message = w.message; else break;
+  }
+  return msg;
+}
+
 export function getWhatsAppStatus(channelId) {
   const conn = connections.get(channelId);
   if (!conn) return { status: "disconnected", qr: null, pairingCode: null, phone: null };
@@ -460,6 +471,7 @@ const HIST_TEXT = (inner) => {
 
 /** Grava mensagens antigas vindas da sincronização do WhatsApp. */
 async function importHistoryMessages(sock, accountId, channelId, messages, { days = 90 } = {}) {
+  for (const m of messages || []) unwrapMessage(m);
   const since = Date.now() - days * 86400000;
   const byJid = new Map();
   for (const msg of messages || []) {
@@ -844,6 +856,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     // Mensagem enviada pelo CELULAR da empresa (fora do Helora): salva na conversa
     // e tira o bot do caminho, senão o cliente responde e o robô dispara o menu.
     for (const msg of messages || []) {
+      unwrapMessage(msg);
       if (msg?.key?.fromMe && msg.message && !msg.message.protocolMessage && !msg.message.reactionMessage) {
         handleOwnPhoneMessage(accountId, channelId, msg).catch((err) =>
           console.error("[WhatsApp] Falha ao salvar mensagem enviada pelo celular:", err.message)
