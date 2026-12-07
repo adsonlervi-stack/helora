@@ -173,11 +173,25 @@ const MASCOT = {
   // clique: "boop" que desce
   boop: [[900, 0, 0.14, "sine", 420]]
 };
+let pendingMascot = null;
+function unlockAndPlay() {
+  window.removeEventListener("pointerdown", unlockAndPlay, true);
+  window.removeEventListener("keydown", unlockAndPlay, true);
+  const k = pendingMascot; pendingMascot = null;
+  if (k) audio().resume().then(() => playMascot(k)).catch(() => {});
+}
 export function playMascot(kind = "boop", force = false) {
   if (!force && !mascotSoundsOn()) return;
   const notes = MASCOT[kind]; if (!notes) return;
   try {
     const c = audio();
+    // Navegador bloqueia som antes do primeiro clique: guarda e toca no primeiro clique/tecla.
+    if (c.state === "suspended" && kind === "hello" && !navigator.userActivation?.hasBeenActive) {
+      pendingMascot = kind;
+      window.addEventListener("pointerdown", unlockAndPlay, true);
+      window.addEventListener("keydown", unlockAndPlay, true);
+      return;
+    }
     if (c.state === "suspended") c.resume().catch(() => {});
     const t0 = c.currentTime + 0.01;
     for (const [freq, start, dur, type = "sine", glideTo] of notes) {
