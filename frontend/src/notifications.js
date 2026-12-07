@@ -160,3 +160,36 @@ export function showNotification(title, body, onClick) {
     };
   } catch {}
 }
+
+// ---- Sons do mascote (curtos e baixos; dá para desligar em Notificações) ----
+const MASCOT_KEY = "helora:mascotSounds";
+export const mascotSoundsOn = () => { try { return localStorage.getItem(MASCOT_KEY) !== "off"; } catch { return true; } };
+export const setMascotSounds = (on) => { try { localStorage.setItem(MASCOT_KEY, on ? "on" : "off"); } catch {} };
+const MASCOT = {
+  // "blip" de oi: duas notas subindo, com deslize
+  hello: [[660, 0, 0.12, "sine", 990], [990, 0.11, 0.16, "sine", 1320]],
+  // comemoração: arpejo alegre
+  yay: [[784, 0, 0.12, "triangle"], [988, 0.09, 0.12, "triangle"], [1175, 0.18, 0.12, "triangle"], [1568, 0.27, 0.32, "sine"]],
+  // clique: "boop" que desce
+  boop: [[900, 0, 0.14, "sine", 420]]
+};
+export function playMascot(kind = "boop", force = false) {
+  if (!force && !mascotSoundsOn()) return;
+  const notes = MASCOT[kind]; if (!notes) return;
+  try {
+    const c = audio();
+    if (c.state === "suspended") c.resume().catch(() => {});
+    const t0 = c.currentTime + 0.01;
+    for (const [freq, start, dur, type = "sine", glideTo] of notes) {
+      const osc = c.createOscillator(), gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0 + start);
+      if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0 + start + dur);
+      gain.gain.setValueAtTime(0.0001, t0 + start);
+      gain.gain.exponentialRampToValueAtTime(0.09, t0 + start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
+      osc.connect(gain).connect(c.destination);
+      osc.start(t0 + start); osc.stop(t0 + start + dur + 0.05);
+    }
+  } catch {}
+}

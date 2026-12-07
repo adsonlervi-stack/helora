@@ -62,7 +62,7 @@ import {
   setAgentTabsApi
 } from "../api.js";
 import BusinessHoursEditor from "./BusinessHoursEditor.jsx";
-import { SOUNDS, NOTIFY_EVENTS, getNotifyPrefs, setNotifyPrefs, playSound, enableNotify, notifyEnabled } from "../notifications.js";
+import { SOUNDS, NOTIFY_EVENTS, getNotifyPrefs, setNotifyPrefs, playSound, enableNotify, notifyEnabled, mascotSoundsOn, setMascotSounds, playMascot } from "../notifications.js";
 
 const CARDS = [
   { key: "aiagents", label: "Atendentes IA", desc: "IA que responde sozinha em cada canal", icon: Bot, ownerOnly: true },
@@ -290,6 +290,24 @@ function NotifyTab() {
             </div>
           </div>
         ))}
+        <MascotSoundRow />
+      </div>
+    </div>
+  );
+}
+
+function MascotSoundRow() {
+  const [on, setOn] = useState(mascotSoundsOn());
+  return (
+    <div className="notify-row">
+      <label className="bh-switch">
+        <input type="checkbox" checked={on} onChange={(e) => { setMascotSounds(e.target.checked); setOn(e.target.checked); if (e.target.checked) playMascot("hello", true); }} />
+        <span>Sons do mascote (boas-vindas, comemorações e clique)</span>
+      </label>
+      <div className="notify-sound">
+        <button className="pill-btn" onClick={() => playMascot("hello", true)}>Oi</button>
+        <button className="pill-btn" onClick={() => playMascot("yay", true)}>Comemoração</button>
+        <button className="pill-btn" onClick={() => playMascot("boop", true)}>Clique</button>
       </div>
     </div>
   );

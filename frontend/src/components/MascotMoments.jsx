@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import HeloraMascot from "./HeloraMascot.jsx";
+import { playMascot } from "../notifications.js";
 
 // Momentos do mascote: boas-vindas ao entrar (1x por dia), comemorações e telas vazias.
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
@@ -23,6 +24,7 @@ export function MascotWelcome({ userId, name }) {
   useEffect(() => {
     if (!show) return;
     store.set(key, "1");
+    playMascot("hello");
     const a = setTimeout(() => setOut(true), 2200), b = setTimeout(() => setShow(false), 2700);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [show]);
@@ -45,7 +47,7 @@ export function MascotCelebrate() {
   const [msg, setMsg] = useState(null);
   useEffect(() => {
     let t;
-    const on = (e) => { setMsg({ ...e.detail, k: Date.now() }); clearTimeout(t); t = setTimeout(() => setMsg(null), 3200); };
+    const on = (e) => { playMascot("yay"); setMsg({ ...e.detail, k: Date.now() }); clearTimeout(t); t = setTimeout(() => setMsg(null), 3200); };
     window.addEventListener("helora:celebrate", on);
     return () => { window.removeEventListener("helora:celebrate", on); clearTimeout(t); };
   }, []);

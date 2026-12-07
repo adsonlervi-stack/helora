@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { playMascot } from "../notifications.js";
 
 /** Mascote Helora: bola branca com olhos que piscam e seguem o mouse. */
 export default function HeloraMascot({ size = 32, tile = false, dark = false }) {
@@ -29,7 +30,7 @@ export default function HeloraMascot({ size = 32, tile = false, dark = false }) 
   }, []);
   const sy = blink ? 0.1 : 1;
   return (
-    <svg ref={ref} className="helora-mascot" width={size} height={size} viewBox="0 0 200 200" aria-label="Helora">
+    <svg ref={ref} className="helora-mascot" onClick={tile ? undefined : () => { playMascot("boop"); setBlink(true); setTimeout(() => setBlink(false), 160); }} style={tile ? undefined : { cursor: "pointer" }} width={size} height={size} viewBox="0 0 200 200" aria-label="Helora">
       <defs>
         <linearGradient id="hmT" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stopColor="#1b7cff" /><stop offset=".55" stopColor="#0050c8" /><stop offset="1" stopColor="#0a2a8a" /></linearGradient>
         <radialGradient id="hmB" cx=".35" cy=".28" r=".85"><stop offset="0" stopColor="#fff" /><stop offset=".7" stopColor="#eef3fb" /><stop offset="1" stopColor="#cfdaeb" /></radialGradient>
