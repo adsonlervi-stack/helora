@@ -94,7 +94,75 @@ function pickText(t) {
   return list.length ? list[Math.floor(Math.random() * list.length)] : null;
 }
 
+// ---------------------------------------------------------------- Trava robô x robô
+// Quando o outro lado também é um robô (ex.: "Thanks for your message. The messages sent in this channel
+// are automatic..."), cada resposta nossa gera outra deles e vira uma guerra infinita — e o WhatsApp
+// bloqueia números que fazem isso. Aqui o nosso bot detecta e se cala naquela conversa.
+const BOT_LOOP_PAUSE = 6 * 3600e3; // depois de detectar, o bot fica calado nessa conversa por 6 h
+const loopState = new Map(); // conversationId -> { ins: [{t, text}], lastBotAt, fastStreak }
+const AUTOMATED_PATTERNS = [
+  /messages? (sent )?in this channel are automati/i,
+  /this (is an?|message is) automat(ed|ic)/i,
+  /\bauto(matic|mated)?[- ]?(reply|response|message)\b/i,
+  /\b(do not|don't|please do not) reply\b/i,
+  /\bno[- ]?reply\b/i,
+  /we can'?t process replies/i,
+  /mensage(m|ns) autom[aá]tica/i,
+  /resposta autom[aá]tica/i,
+  /(este|esse) (é um )?(n[uú]mero|canal) (é )?(apenas )?(autom[aá]tico|de envio|n[aã]o recebe)/i,
+  /n[aã]o (responda|respondemos|recebe(mos)?) (a )?(esta|essa|as )?mensage/i,
+  /n[aã]o monitorad[oa]/i
+];
+const normLoop = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 300);
+
+function botLoopReason(conversation, rawText) {
+  const now = Date.now();
+  const st = loopState.get(conversation.id) || { ins: [], lastBotAt: 0, fastStreak: 0 };
+  loopState.set(conversation.id, st);
+  const text = normLoop(rawText);
+  st.ins = st.ins.filter((m) => now - m.t < 10 * 60e3);
+  const repeats = st.ins.filter((m) => m.text && m.text === text).length;
+  st.ins.push({ t: now, text });
+  // Chegou poucos segundos depois de uma resposta nossa, várias vezes seguidas = resposta de máquina
+  if (st.lastBotAt && now - st.lastBotAt < 4000) st.fastStreak += 1; else st.fastStreak = 0;
+
+  if (text && AUTOMATED_PATTERNS.some((re) => re.test(text))) return "mensagem automática do outro lado";
+  if (text.length > 15 && repeats >= 2) return "mesma mensagem repetida";
+  if (st.fastStreak >= 3) return "respostas instantâneas seguidas";
+  if (st.ins.length >= 10 && now - st.ins[st.ins.length - 10].t < 2 * 60e3) return "muitas mensagens em sequência";
+  return null;
+}
+// Limpa memória de conversas paradas
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, st] of loopState) if (now - Math.max(st.lastBotAt, st.ins.at(-1)?.t || 0) > 30 * 60e3) loopState.delete(id);
+}, 10 * 60e3).unref?.();
+
 export async function handleIncoming(accountId, conversation, rawText, send) {
+  const v = conversation.flowVars || {};
+  const pausedUntil = v.__botLoopUntil ? new Date(v.__botLoopUntil).getTime() : 0;
+  if (pausedUntil > Date.now()) return null;
+
+  const reason = botLoopReason(conversation, rawText);
+  if (reason) {
+    const until = new Date(Date.now() + BOT_LOOP_PAUSE).toISOString();
+    const patch = { flowVars: { ...v, __botLoopUntil: until, __botLoopReason: reason } };
+    conversation.flowVars = patch.flowVars;
+    await updateConversation(accountId, conversation.id, patch).catch(() => {});
+    console.log(`[Bot] conversa ${conversation.id}: possível robô do outro lado (${reason}). Bot calado até ${until}.`);
+    return null;
+  }
+
+  const st = loopState.get(conversation.id);
+  const sendTracked = typeof send === "function"
+    ? async (...a) => { if (st) st.lastBotAt = Date.now(); return send(...a); }
+    : send;
+  const reply = await handleIncomingInner(accountId, conversation, rawText, sendTracked);
+  if (reply && st) st.lastBotAt = Date.now();
+  return reply;
+}
+
+async function handleIncomingInner(accountId, conversation, rawText, send) {
   // A pesquisa de satisfação tem prioridade sobre tudo — mesmo que a
   // conversa esteja em modo "Atendente", ainda queremos capturar a nota
   // que o cliente está respondendo.
