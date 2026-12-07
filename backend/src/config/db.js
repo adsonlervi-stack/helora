@@ -1,3 +1,4 @@
+import { authDataChanged } from "./authCacheBus.js";
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -13,6 +14,25 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
 // então essa chave nunca pode ser exposta no frontend. Isolamento entre
 // contas é garantido aqui no código (todo filtro leva account_id).
 export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+// Qualquer gravação em perfis, setores dos atendentes ou empresas limpa o cache de login na hora
+// (papel, setor, suspensão e remoção de acesso valem imediatamente, mesmo com o cache de 5 min).
+const AUTH_TABLES = new Set(["profiles", "profile_departments", "accounts"]);
+const rawFrom = supabase.from.bind(supabase);
+supabase.from = (table) => {
+  const qb = rawFrom(table);
+  if (!AUTH_TABLES.has(table)) return qb;
+  for (const m of ["update", "insert", "upsert", "delete"]) {
+    const fn = qb[m]?.bind(qb);
+    if (!fn) continue;
+    qb[m] = (...a) => {
+      authDataChanged();
+      setTimeout(authDataChanged, 1500); // de novo depois que a gravação terminou
+      return fn(...a);
+    };
+  }
+  return qb;
+};
 
 // ---------- Helpers de mapeamento (snake_case do banco -> camelCase do app) ----------
 
@@ -717,6 +737,7 @@ export async function getChannelStatus(channelId) {
 // Mensagens chegando juntas do mesmo contato: uma só cria a conversa, as outras esperam e reaproveitam.
 const convCreating = new Map();
 export function findOrCreateConversation(args) {
+  invalidateConversations(args.accountId);
   const key = `${args.accountId}|${args.platform}|${args.externalId}`;
   const prev = convCreating.get(key) || Promise.resolve();
   const run = prev.catch(() => {}).then(() => findOrCreateConversationOnce(args));
@@ -801,7 +822,48 @@ async function applySavedNames(accountId, list) {
   return list;
 }
 
+// ---------- Cache da lista de conversas ----------
+// Cada mensagem nova fazia cada aba aberta baixar a lista inteira do banco (era o maior gasto de tráfego
+// do Supabase). Agora a lista fica em memória por alguns segundos e é descartada sempre que o servidor
+// grava algo numa conversa da empresa; pedidos simultâneos usam a mesma busca.
+const CONV_CACHE_TTL = 8000;
+const convListCache = new Map(); // accountId -> { at, promise }
+export function invalidateConversations(accountId) {
+  if (accountId) convListCache.delete(accountId);
+  else convListCache.clear();
+}
+async function loadAllConversations(accountId) {
+  const hit = convListCache.get(accountId);
+  if (hit && Date.now() - hit.at < CONV_CACHE_TTL) return hit.promise;
+  const promise = fetchAllConversations(accountId);
+  const entry = { at: Date.now(), promise };
+  convListCache.set(accountId, entry);
+  promise.catch(() => { if (convListCache.get(accountId) === entry) convListCache.delete(accountId); });
+  return promise;
+}
+setInterval(() => { const n = Date.now(); for (const [k, v] of convListCache) if (n - v.at > 60e3) convListCache.delete(k); }, 60e3).unref?.();
+
 export async function listConversations(accountId, scope) {
+  // Cópias: a rota acrescenta campos (ex.: online) e não pode mexer na lista guardada
+  const all = (await loadAllConversations(accountId)).map((c) => ({ ...c }));
+  if (!scope || scope.role !== "agent") return all;
+  const access = await getAgentAccess(accountId, scope.userId, scope.departmentIds);
+  return all.filter((c) => canAgentSee(c, access));
+}
+
+/** Uma conversa só, já com o nome salvo do contato (usada quando chega mensagem nova). */
+export async function getConversationForList(accountId, id, scope) {
+  const c = await getConversation(accountId, id);
+  if (!c) return null;
+  const [named] = await applySavedNames(accountId, [c]);
+  if (scope && scope.role === "agent") {
+    const access = await getAgentAccess(accountId, scope.userId, scope.departmentIds);
+    if (!canAgentSee(named, access)) return null;
+  }
+  return named;
+}
+
+async function fetchAllConversations(accountId) {
   // O Supabase devolve no máximo 1000 linhas por consulta: busca em páginas
   const data = [];
   for (let from = 0; from < 5000; from += 1000) {
@@ -815,10 +877,7 @@ export async function listConversations(accountId, scope) {
     data.push(...page);
     if (page.length < 1000) break;
   }
-  const all = await applySavedNames(accountId, data.map(mapConversation));
-  if (!scope || scope.role !== "agent") return all;
-  const access = await getAgentAccess(accountId, scope.userId, scope.departmentIds);
-  return all.filter((c) => canAgentSee(c, access));
+  return applySavedNames(accountId, data.map(mapConversation));
 }
 
 /** O que um atendente pode ver: setores, canais liberados e grupos liberados. */
@@ -866,6 +925,7 @@ export async function getConversation(accountId, id) {
 }
 
 export async function updateConversation(accountId, id, patch) {
+  invalidateConversations(accountId);
   const dbPatch = toSnakeCasePatch(patch);
 
   // Preenche/limpa resolved_at automaticamente — é o que alimenta o TMA
@@ -912,6 +972,7 @@ export async function addMessage({
   extra,
   timestamp
 }) {
+  invalidateConversations(accountId);
   const row = {
     account_id: accountId,
     conversation_id: conversationId,
@@ -1113,6 +1174,7 @@ export async function deleteLabel(accountId, id) {
 
 // Substitui todas as etiquetas de uma conversa pela lista enviada.
 export async function setConversationLabels(accountId, conversationId, labelIds) {
+  invalidateConversations(accountId);
   const { error: delError } = await supabase
     .from("conversation_labels")
     .delete()
@@ -1743,6 +1805,7 @@ export async function createContact(accountId, { phone, name, email, notes }) {
 }
 
 export async function updateContact(accountId, id, { phone, name, email, notes }) {
+  invalidateConversations(accountId);
   const patch = { updated_at: new Date().toISOString() };
   if (phone !== undefined) patch.phone = onlyDigits(phone);
   if (name !== undefined) patch.name = name?.trim() || null;
@@ -1815,6 +1878,7 @@ export async function upsertContacts(accountId, channelId, list, source = "whats
 }
 
 export async function setConversationAvatar(conversationId, avatarUrl) {
+  invalidateConversations();
   await supabase.from("conversations").update({ avatar_url: avatarUrl }).eq("id", conversationId);
 }
 
@@ -2089,6 +2153,7 @@ export async function getFlowStats(accountId, flowId, days = 7) {
 }
 
 export async function addLabelToConversation(accountId, conversationId, labelId) {
+  invalidateConversations(accountId);
   const { error } = await supabase
     .from("conversation_labels")
     .upsert({ account_id: accountId, conversation_id: conversationId, label_id: labelId }, { onConflict: "conversation_id,label_id", ignoreDuplicates: true });
@@ -2147,12 +2212,14 @@ export async function listGroups(accountId) {
 }
 
 export async function markConversationAsGroup(conversationId, name) {
+  invalidateConversations();
   const patch = { is_group: true, mode: "human" };
   if (name) patch.name = name;
   await supabase.from("conversations").update(patch).eq("id", conversationId);
 }
 
 export async function markConversationUnread(accountId, id) {
+  invalidateConversations(accountId);
   const { data } = await supabase.from("conversations").select("unread").eq("id", id).eq("account_id", accountId).maybeSingle();
   await supabase.from("conversations").update({ unread: Math.max(1, data?.unread || 0) }).eq("id", id).eq("account_id", accountId);
 }
