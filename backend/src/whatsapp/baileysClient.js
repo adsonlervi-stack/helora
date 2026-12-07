@@ -598,7 +598,7 @@ export async function recoverRecentMessages(channelId, accountId, hours = 48) {
   return { conversations: asked };
 }
 
-export async function startWhatsAppForChannel(channelId, accountId, { pairingPhone = null, retries = 0, everOpened = false } = {}) {
+export async function startWhatsAppForChannel(channelId, accountId, { pairingPhone = null, retries = 0, everOpened = false, noFullHistory = false } = {}) {
   // Nunca deixa duas conexões vivas pro mesmo número (isso derruba a sessão).
   const previous = connections.get(channelId);
   if (previous) {
@@ -620,7 +620,8 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   state.keys.set = async (data) => { await keysSet(data); backup(); };
   const version = await waVersion();
   const hist = await getHistoryImport(accountId, channelId).catch(() => null);
-  const wantsFull = hist?.status === "pending" && !state.creds.registered;
+  // noFullHistory: o WhatsApp recusou o modo "computador" antes do QR; tenta no modo normal
+  const wantsFull = !noFullHistory && hist?.status === "pending" && !state.creds.registered;
 
   const sock = makeWASocket({
     version,
@@ -648,6 +649,9 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     retries,
     pairingPhone,
     everOpened,
+    wantsFull,
+    noFullHistory,
+    qrShown: false,
     stopped: false,
     reconnectTimer: null
   };
@@ -717,6 +721,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     if (conn.stopped || connections.get(channelId) !== conn) return;
 
     if (qr) {
+      conn.qrShown = true;
       if (conn.pairingPhone && !state.creds.registered) {
         // Modo "código pelo número": em vez de mostrar QR, pede o código.
         if (!conn.pairingCode && !conn.pairingRequested) {
@@ -785,6 +790,20 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       // número ficava desconectado. Já pareado = tem creds.me (ou já abriu nesta execução).
       const paired = !!state.creds?.me?.id || conn.everOpened;
       console.log(`[WhatsApp] Dispositivo ${channelId}: conexão fechada (código ${statusCode ?? "?"}, ${paired ? "pareado" : "sem pareamento"}).`);
+      // 2a) Caiu ANTES de mostrar qualquer QR (ex.: 428 logo ao abrir). Isso não é "QR expirou":
+      //     tenta de novo. Se estava no modo "computador" (importar histórico), o WhatsApp pode estar
+      //     recusando esse modo — a nova tentativa vai no modo normal para o QR aparecer.
+      if (!paired && !conn.qrShown && !conn.pairingCode && statusCode !== DisconnectReason.restartRequired && conn.retries < 3) {
+        const noFullHistory = conn.wantsFull || conn.noFullHistory;
+        console.log(`[WhatsApp] Dispositivo ${channelId}: caiu antes do QR (código ${statusCode ?? "?"}). Tentando de novo${noFullHistory ? " sem o modo histórico completo" : ""}.`);
+        conn.stopped = true;
+        conn.reconnectTimer = setTimeout(() => {
+          startWhatsAppForChannel(channelId, accountId, { pairingPhone: conn.pairingPhone, retries: conn.retries + 1, noFullHistory: !!noFullHistory }).catch((err) =>
+            console.error(`[WhatsApp] Falha ao tentar de novo ${channelId}:`, err.message)
+          );
+        }, 1000);
+        return;
+      }
       if (!paired && statusCode !== DisconnectReason.restartRequired) {
         console.log(`[WhatsApp] Dispositivo ${channelId}: QR/código expirou sem leitura.`);
         waForget(channelId);
