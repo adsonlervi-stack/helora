@@ -29,11 +29,16 @@ export async function onlineIds(accountId) {
 // Mensagens de ausência: { users: { [id]: { enabled, text } }, departments: { [id]: { enabled, text } } }
 export async function getAwayConfig(accountId) {
   const c = (await getIntegration(accountId, "away_messages").catch(() => null))?.config || {};
-  return { users: c.users || {}, departments: c.departments || {} };
+  return { users: c.users || {}, departments: c.departments || {}, channels: c.channels || {}, specials: Array.isArray(c.specials) ? c.specials : [] };
 }
 export async function saveAwayConfig(accountId, cfg) {
-  const clean = (o) => Object.fromEntries(Object.entries(o || {}).slice(0, 500).map(([k, v]) => [k, { enabled: !!v?.enabled, idleMinutes: Math.min(480, Math.max(1, parseInt(v?.idleMinutes) || 15)), text: String(v?.text || "").slice(0, 1000), hours: v?.hours?.days ? { enabled: !!v.hours.enabled, tz: "America/Sao_Paulo", days: v.hours.days } : null }]));
-  const out = { users: clean(cfg.users), departments: clean(cfg.departments) };
+  const clean = (o) => Object.fromEntries(Object.entries(o || {}).slice(0, 500).map(([k, v]) => [k, { enabled: !!v?.enabled, idleMinutes: Math.min(480, Math.max(1, parseInt(v?.idleMinutes) || 15)), text: String(v?.text || "").slice(0, 1000), texts: (Array.isArray(v?.texts) ? v.texts : []).slice(0, 3).map((t) => String(t || "").slice(0, 1000)), hours: v?.hours?.days ? { enabled: !!v.hours.enabled, tz: "America/Sao_Paulo", days: v.hours.days } : null }]));
+  const specials = (Array.isArray(cfg.specials) ? cfg.specials : []).slice(0, 100).filter((x) => x?.from && x?.to).map((x) => ({
+    id: String(x.id || Math.random().toString(36).slice(2, 10)), name: String(x.name || "").slice(0, 80), from: x.from, to: x.to,
+    channels: (Array.isArray(x.channels) ? x.channels : []).map(String).slice(0, 50),
+    texts: (Array.isArray(x.texts) ? x.texts : []).slice(0, 3).map((t) => String(t || "").slice(0, 1000))
+  })).filter((x) => new Date(x.to).getTime() > Date.now() - 7 * 86400000); // some sozinho 7 dias depois de acabar
+  const out = { users: clean(cfg.users), departments: clean(cfg.departments), channels: clean(cfg.channels), specials };
   await saveIntegration(accountId, "away_messages", out);
   return out;
 }
@@ -51,7 +56,7 @@ export async function awayTextFor(accountId, conversation) {
     if (!u?.enabled) return null;
     const inHours = !u.hours?.enabled || isOpenNow(u.hours);
     if (inHours && isOnline(agent, idleOf(cfg, agent))) return null;
-    return u.text || DEFAULT_AWAY;
+    return versions(u);
   }
   const dep = conversation.departmentId;
   if (dep) {
@@ -60,7 +65,32 @@ export async function awayTextFor(accountId, conversation) {
     const inHours = !d.hours?.enabled || isOpenNow(d.hours);
     const { data } = await supabase.from("profile_departments").select("profile_id").eq("department_id", dep);
     if (inHours && (data || []).some((r) => isOnline(r.profile_id, idleOf(cfg, r.profile_id)))) return null;
-    return d.text || DEFAULT_AWAY;
+    return versions(d);
   }
   return null;
+}
+
+
+/**
+ * Horário do canal (número): se o canal tem horário próprio ligado e está fora dele, devolve a mensagem.
+ * null = canal sem horário próprio (vale o do fluxo/empresa) · "" = canal dentro do horário.
+ */
+export async function channelHoursText(accountId, channelId) {
+  if (!channelId) return null;
+  const cfg = await getAwayConfig(accountId);
+  const c = cfg.channels[channelId];
+  if (!c?.enabled || !c.hours?.enabled) return null;
+  return isOpenNow(c.hours) ? "" : versions(c);
+}
+
+const versions = (c) => { const l = [c?.text, ...(c?.texts || [])].map((t) => String(t || "").trim()).filter(Boolean); return l.length ? l : [DEFAULT_AWAY]; };
+
+/** Horário especial em vigor agora para este canal (fechamento fora do normal). */
+export async function specialClosureFor(accountId, channelId) {
+  const cfg = await getAwayConfig(accountId);
+  const now = Date.now();
+  const sp = cfg.specials.find((x) => new Date(x.from).getTime() <= now && now < new Date(x.to).getTime() && (!x.channels.length || x.channels.includes(channelId)));
+  if (!sp) return null;
+  const texts = sp.texts.map((t) => t.trim()).filter(Boolean);
+  return { ...sp, texts: texts.length ? texts : ["Olá! Hoje estamos com horário especial e já encerramos o atendimento. Retornamos no próximo horário de funcionamento."] };
 }

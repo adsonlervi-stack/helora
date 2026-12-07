@@ -15,6 +15,15 @@ async function channelAttendant(channelId) {
   attCache.set(channelId, { at: Date.now(), id });
   return id;
 }
+// Limite de mensagens automáticas por número: 30 a cada 10 minutos (protege contra bloqueio do WhatsApp).
+const autoLog = new Map();
+function autoBudget(channelId) {
+  const k = channelId || "-", now = Date.now();
+  const l = (autoLog.get(k) || []).filter((t) => now - t < 10 * 60 * 1000);
+  if (l.length >= 30) { autoLog.set(k, l); return false; }
+  l.push(now); autoLog.set(k, l); return true;
+}
+
 export const clearAttendantCache = () => attCache.clear();
 
 const RESTART_AFTER_MS = 60 * 60 * 1000; // fluxo terminou há mais de 1h → começa de novo
@@ -56,6 +65,35 @@ function normalize(text = "") {
  * @param {string} rawText - texto recebido do usuário
  * @returns {Promise<string|null>}
  */
+// ---------- Mensagens automáticas (fora do horário, ausência, horário especial) ----------
+// O WhatsApp bloqueia números que mandam a mesma mensagem automática muitas vezes. Regras:
+//  · no máximo UMA automática por conversa a cada 12 h (todas contam juntas);
+//  · nada se a última coisa enviada já foi a automática (cliente mandando várias seguidas);
+//  · nada se a equipe falou com o cliente (Helora ou celular) nas últimas 12 h;
+//  · por número, no máximo 30 automáticas a cada 10 minutos;
+//  · até 3 versões da mensagem, sorteadas, para não sair sempre o mesmo texto.
+const AUTO_GAP = 12 * 3600 * 1000;
+async function canAuto(accountId, conversation) {
+  const v = conversation.flowVars || {};
+  const lastAuto = Math.max(...["__autoAt", "__oohAt", "__awayAt"].map((k) => (v[k] ? new Date(v[k]).getTime() : 0)));
+  if (Date.now() - lastAuto < AUTO_GAP) return false;
+  const phoneAt = v.__phoneAt ? new Date(v.__phoneAt).getTime() : 0;
+  if (phoneAt && Date.now() - phoneAt < AUTO_GAP) return false;
+  const { data: lastOut } = await attDb.from("messages").select("author, timestamp").eq("conversation_id", conversation.id).eq("direction", "out").order("timestamp", { ascending: false }).limit(1).maybeSingle();
+  if (lastOut?.author === "operator" && Date.now() - new Date(lastOut.timestamp).getTime() < AUTO_GAP) return false;
+  return autoBudget(conversation.channelId);
+}
+function markAuto(accountId, conversation, kind) {
+  const v = { ...(conversation.flowVars || {}), __autoAt: new Date().toISOString(), __autoKind: kind };
+  conversation.flowVars = v;
+  return updateConversation(accountId, conversation.id, { flowVars: v }).catch(() => {});
+}
+/** Aceita um texto ou uma lista de até 3 versões; devolve uma delas, sorteada. */
+function pickText(t) {
+  const list = (Array.isArray(t) ? t : [t]).map((x) => String(x || "").trim()).filter(Boolean);
+  return list.length ? list[Math.floor(Math.random() * list.length)] : null;
+}
+
 export async function handleIncoming(accountId, conversation, rawText, send) {
   // A pesquisa de satisfação tem prioridade sobre tudo — mesmo que a
   // conversa esteja em modo "Atendente", ainda queremos capturar a nota
@@ -73,6 +111,18 @@ export async function handleIncoming(accountId, conversation, rawText, send) {
     await updateConversation(accountId, conversation.id, { awaitingCsat: false }).catch(() => {});
     conversation.awaitingCsat = false;
   }
+
+  // Horário especial (ex.: fechou hoje às 12h): para os canais marcados, nem passa pelo fluxo —
+  // manda a mensagem de ausência (uma das 3 versões) e para por aqui.
+  try {
+    const { specialClosureFor } = await import("../presence.js");
+    const sp = await specialClosureFor(accountId, conversation.channelId);
+    if (sp) {
+      if (!(await canAuto(accountId, conversation))) return null;
+      await markAuto(accountId, conversation, "special");
+      return pickText(sp.texts);
+    }
+  } catch (err) { console.error("[Horário especial] erro:", err.message); }
 
   // Conversa resolvida que recebeu mensagem nova = novo atendimento:
   // reabre, volta pro bot e reinicia o fluxo.
@@ -95,41 +145,39 @@ export async function handleIncoming(accountId, conversation, rawText, send) {
     }
   }
 
-  // Fora do horário de atendimento (do fluxo do canal ou da empresa): avisa
-  // o cliente uma vez a cada 6h e o bot não segue o fluxo.
+  // Mensagens automáticas (fora do horário e ausência) — regras contra repetição, porque o WhatsApp
+  // bloqueia números que mandam a mesma mensagem automática muitas vezes:
+  //  · no máximo UMA mensagem automática por conversa a cada 12 h (fora do horário e ausência contam juntas);
+  //  · nunca se a última mensagem enviada na conversa já foi automática (cliente mandando várias seguidas);
+  //  · nunca se a equipe falou com o cliente (pelo Helora ou pelo celular) nas últimas 12 h;
+  //  · por número, no máximo 30 automáticas a cada 10 minutos.
+  // Fora do horário: o do canal (número) manda; sem horário no canal, vale o do fluxo ou da empresa.
   try {
-    const flowForHours = await getActiveFlow(accountId, conversation.channelId).catch(() => null);
-    const hours = flowForHours?.graph?.hours?.enabled
-      ? flowForHours.graph.hours
-      : (await getAccountSettings(accountId)).businessHours;
-    const phoneAt = conversation.flowVars?.__phoneAt ? new Date(conversation.flowVars.__phoneAt).getTime() : 0;
-    const talkingByPhone = phoneAt && Date.now() - phoneAt < 12 * 3600 * 1000; // empresa falando pelo celular
-    if (hours?.enabled && !isOpenNow(hours) && !talkingByPhone) {
-      const vars = conversation.flowVars || {};
-      const last = vars.__oohAt ? new Date(vars.__oohAt).getTime() : 0;
-      if (Date.now() - last < 6 * 3600 * 1000) return null;
-      await updateConversation(accountId, conversation.id, { flowVars: { ...vars, __oohAt: new Date().toISOString() } }).catch(() => {});
-      return hours.message || DEFAULT_OOH_MESSAGE;
+    const { channelHoursText } = await import("../presence.js");
+    const chText = await channelHoursText(accountId, conversation.channelId).catch(() => null);
+    let oohText = null;
+    if (chText !== null) oohText = chText || null;
+    else {
+      const flowForHours = await getActiveFlow(accountId, conversation.channelId).catch(() => null);
+      const hours = flowForHours?.graph?.hours?.enabled ? flowForHours.graph.hours : (await getAccountSettings(accountId)).businessHours;
+      if (hours?.enabled && !isOpenNow(hours)) oohText = hours.message || DEFAULT_OOH_MESSAGE;
+    }
+    if (oohText) {
+      if (!(await canAuto(accountId, conversation))) return null;
+      await markAuto(accountId, conversation, "ooh");
+      return pickText(oohText);
     }
   } catch (err) {
     console.error("[Horário] erro:", err.message);
   }
 
   if (conversation.mode === "human") {
-    // Atendente (ou setor) ausente: avisa o cliente, no máximo uma vez a cada 2h por conversa.
+    // Atendente (ou setor) ausente: avisa o cliente, com as mesmas regras contra repetição.
     try {
       const { awayTextFor } = await import("../presence.js");
       const away = await awayTextFor(accountId, conversation);
-      if (away) {
-        const vars = conversation.flowVars || {};
-        const last = vars.__awayAt ? new Date(vars.__awayAt).getTime() : 0;
-        if (Date.now() - last >= 2 * 3600 * 1000) {
-          await updateConversation(accountId, conversation.id, { flowVars: { ...vars, __awayAt: new Date().toISOString() } }).catch(() => {});
-          return away;
-        }
-      }
+      if (away && (await canAuto(accountId, conversation))) { await markAuto(accountId, conversation, "away"); return pickText(away); }
     } catch (err) { console.error("[Ausência] erro:", err.message); }
-    // Um atendente humano assumiu a conversa, o bot fica em silêncio.
     return null;
   }
 

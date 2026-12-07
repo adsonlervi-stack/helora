@@ -418,7 +418,7 @@ router.put("/away-messages", async (req, res) => {
     const isMgr = req.role === "owner" || req.isSuperAdmin;
     const cur = await getAwayConfig(req.accountId), b = req.body || {};
     // Atendente comum só mexe na própria mensagem.
-    const next = isMgr ? { users: { ...cur.users, ...(b.users || {}) }, departments: { ...cur.departments, ...(b.departments || {}) } }
+    const next = isMgr ? { users: { ...cur.users, ...(b.users || {}) }, departments: { ...cur.departments, ...(b.departments || {}) }, channels: { ...cur.channels, ...(b.channels || {}) }, specials: Array.isArray(b.specials) ? b.specials : cur.specials }
       : { ...cur, users: { ...cur.users, ...(b.users?.[req.userId] ? { [req.userId]: b.users[req.userId] } : {}) } };
     res.json(await saveAwayConfig(req.accountId, next));
   } catch (e) { res.status(500).json({ error: e.message }); }
