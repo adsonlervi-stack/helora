@@ -4436,3 +4436,9 @@ html[data-theme="dark"] .ih-wa.assistant { background: #2a2f36; color: #f2f2f7; 
 .set-page, .set-page > *, .set-page .card, .set-page .ap-group, .set-page .ap-group-box { max-width: none !important; width: 100%; box-sizing: border-box; }
 .set-page { padding-right: 24px; }
 .page > .card, .page > section, .page > form { max-width: none !important; }
+
+/* Rodapé do usuário no menu lateral: alinhado e centralizado */
+.nav-sidebar-footer { padding: 8px 10px !important; margin-top: 14px; border-top: 0 !important; border-radius: 12px; align-items: center; gap: 10px; box-sizing: border-box; }
+.nav-sidebar-footer::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; border-top: 1px solid var(--border); }
+.nav-sidebar-footer .avatar-upload-wrap { display: flex; align-items: center; }
+.nav-sidebar-who { display: flex; flex-direction: column; justify-content: center; gap: 1px; line-height: 1.2; }
