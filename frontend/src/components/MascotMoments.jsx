@@ -19,13 +19,13 @@ export function MascotLoading({ text = "Preparando tudo para você…" }) {
 /** Boas-vindas ao entrar: aparece uma vez por dia, por uns 2 segundos. */
 export function MascotWelcome({ userId, name }) {
   const key = `helora:welcome:${userId}:${new Date().toLocaleDateString("sv-SE")}`;
-  const [show, setShow] = useState(() => !!userId && !store.get(key));
+  const [show, setShow] = useState(() => !!userId);
   const [out, setOut] = useState(false);
   useEffect(() => {
     if (!show) return;
     store.set(key, "1");
     playMascot("hello");
-    const a = setTimeout(() => setOut(true), 2200), b = setTimeout(() => setShow(false), 2700);
+    const a = setTimeout(() => setOut(true), 3000), b = setTimeout(() => setShow(false), 3500);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [show]);
   if (!show) return null;
@@ -33,7 +33,7 @@ export function MascotWelcome({ userId, name }) {
   return (
     <div className={`mm-welcome ${out ? "out" : ""}`} onClick={() => setShow(false)}>
       <div className="mm-welcome-card">
-        <div className="mm-wave"><HeloraMascot size={96} /></div>
+        <div className="mm-roll"><HeloraMascot size={96} /></div>
         <h2>{greet()}{first ? `, ${first}` : ""}!</h2>
         <p>Que bom ter você por aqui.</p>
       </div>
