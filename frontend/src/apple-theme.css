@@ -4464,3 +4464,4 @@ html[data-theme="dark"] .ih-wa.assistant { background: #2a2f36; color: #f2f2f7; 
 .kw-rule textarea { width: 100%; box-sizing: border-box; border: 1px solid #dfe3ea; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; }
 .kw-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .kw-msg { flex: 1; font-size: 13px; color: #6e6e73; text-align: right; }
+.home2-hero-avatar { box-shadow: 0 0 0 3px rgba(255,255,255,.35); flex-shrink: 0; }

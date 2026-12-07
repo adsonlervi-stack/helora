@@ -1,4 +1,3 @@
-import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useState } from "react";
 import { PlusCircle, UserPlus, MessageCirclePlus, Upload, Briefcase, MessageCircle, RefreshCw, Plus, Megaphone, HelpCircle, BookOpen, AlertTriangle } from "lucide-react";
 import Avatar from "./Avatar.jsx";
@@ -60,7 +59,7 @@ export default function HomePage({ profile, conversations = [], onNavigate, onOp
   return (
     <div className="page home2">
       <div className="home2-hero">
-        <HeloraMascot size={58} dark />
+        <Avatar name={profile?.name} url={profile?.avatarUrl} size={58} className="home2-hero-avatar" />
         <div>
           <h2>{greeting()}, {firstName}</h2>
           <p>{dayLine}</p>
