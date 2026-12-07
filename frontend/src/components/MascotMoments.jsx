@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import HeloraMascot from "./HeloraMascot.jsx";
-import { playMascot } from "../notifications.js";
+import { playMascot, playIntro } from "../notifications.js";
 
 // Momentos do mascote: boas-vindas ao entrar (1x por dia), comemorações e telas vazias.
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
@@ -16,27 +16,31 @@ export function MascotLoading({ text = "Preparando tudo para você…" }) {
   );
 }
 
-/** Boas-vindas ao entrar: aparece uma vez por dia, por uns 2 segundos. */
+/** Abertura: bolinhas caem quicando, se juntam no mascote com um brilho e o nome aparece letra a letra. Toda vez que abre. */
 export function MascotWelcome({ userId, name }) {
-  const key = `helora:welcome:${userId}:${new Date().toLocaleDateString("sv-SE")}`;
   const [show, setShow] = useState(() => !!userId);
   const [out, setOut] = useState(false);
   useEffect(() => {
     if (!show) return;
-    store.set(key, "1");
-    playMascot("hello");
-    const a = setTimeout(() => setOut(true), 3000), b = setTimeout(() => setShow(false), 3500);
+    playIntro();
+    const a = setTimeout(() => setOut(true), 3300), b = setTimeout(() => setShow(false), 3800);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [show]);
   if (!show) return null;
   const first = String(name || "").trim().split(/\s+/)[0];
+  const balls = ["#4a9bff", "#1b7cff", "#7c5cff", "#22c3ee"];
   return (
-    <div className={`mm-welcome ${out ? "out" : ""}`} onClick={() => setShow(false)}>
-      <div className="mm-welcome-card">
-        <div className="mm-roll"><HeloraMascot size={96} /></div>
-        <h2>{greet()}{first ? `, ${first}` : ""}!</h2>
-        <p>Que bom ter você por aqui.</p>
+    <div className={`mi-intro ${out ? "out" : ""}`} onClick={() => { setOut(true); setTimeout(() => setShow(false), 300); }}>
+      <div className="mi-stage">
+        {balls.map((c, i) => (
+          <span key={i} className="mi-ball" style={{ "--c": c, "--i": i, "--x": `${(i - 1.5) * 64}px` }}><i /><i /></span>
+        ))}
+        <span className="mi-ring" />
+        {Array.from({ length: 14 }).map((_, i) => <span key={i} className="mi-spark" style={{ "--a": `${i * 25.7}deg`, "--d": `${70 + (i % 3) * 26}px` }} />)}
+        <div className="mi-main"><HeloraMascot size={110} /></div>
       </div>
+      <div className="mi-word">{"Helora".split("").map((ch, i) => <span key={i} style={{ "--i": i }}>{ch}</span>)}</div>
+      <p className="mi-hi">{greet()}{first ? `, ${first}` : ""}!</p>
     </div>
   );
 }

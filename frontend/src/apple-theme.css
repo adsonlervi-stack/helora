@@ -4472,3 +4472,33 @@ html[data-theme="dark"] .ih-wa.assistant { background: #2a2f36; color: #f2f2f7; 
 @keyframes mmHop { 0% { transform: translateY(0) scale(1,1); } 30% { transform: translateY(0) scale(1.12,.88); } 100% { transform: translateY(-22px) scale(.95,1.06); } }
 .mm-welcome-card h2, .mm-welcome-card p { animation: mmFadeUp .4s ease-out .9s both; }
 @keyframes mmFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Abertura do sistema */
+.mi-intro { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+  background: radial-gradient(60% 50% at 25% 30%, #ffe3ec 0%, transparent 70%), radial-gradient(55% 55% at 80% 70%, #e3dcff 0%, transparent 70%), radial-gradient(50% 50% at 60% 20%, #dcefff 0%, transparent 70%), #fbfbfe;
+  animation: miIn .35s ease-out both; transition: opacity .45s ease, transform .45s ease; }
+.mi-intro.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+@keyframes miIn { from { opacity: 0; } to { opacity: 1; } }
+.mi-stage { position: relative; width: 320px; height: 150px; display: flex; align-items: center; justify-content: center; }
+.mi-ball { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fff8 0, transparent 45%), var(--c); box-shadow: 0 6px 14px rgba(27,124,255,.25);
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  animation: miDrop .55s cubic-bezier(.3,1.6,.5,1) calc(.15s + var(--i) * .17s) both, miMerge .45s cubic-bezier(.6,0,.4,1) 1.05s forwards; }
+.mi-ball i { width: 6px; height: 13px; border-radius: 4px; background: #fff; }
+@keyframes miDrop { 0% { transform: translate(var(--x), -60vh) scale(.6); } 70% { transform: translate(var(--x), 6px) scale(1.15,.85); } 100% { transform: translate(var(--x), 0) scale(1); } }
+@keyframes miMerge { 0% { transform: translate(var(--x), 0) scale(1); } 60% { transform: translate(calc(var(--x) * -.1), -8px) scale(.9); } 100% { transform: translate(0, 0) scale(.2); opacity: 0; } }
+.mi-main { position: relative; opacity: 0; animation: miPop .6s cubic-bezier(.3,1.7,.5,1) 1.45s forwards, miFloat 1.6s ease-in-out 2.1s infinite alternate; }
+@keyframes miPop { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes miFloat { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+.mi-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 3px solid rgba(27,124,255,.45); opacity: 0;
+  animation: miRing .8s ease-out 1.45s forwards; }
+@keyframes miRing { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(2.4); border-width: 1px; } }
+.mi-spark { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #1b7cff; opacity: 0;
+  animation: miSpark .9s ease-out 1.5s forwards; }
+.mi-spark:nth-child(3n) { background: #7c5cff; } .mi-spark:nth-child(3n+1) { background: #22c3ee; width: 4px; height: 4px; }
+@keyframes miSpark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)); } }
+.mi-word { display: flex; font-size: 44px; font-weight: 800; letter-spacing: -1px; color: #0a2a8a; margin-top: 4px; }
+.mi-word span { display: inline-block; opacity: 0; animation: miLetter .35s cubic-bezier(.3,1.6,.5,1) calc(1.9s + var(--i) * .07s) forwards; }
+@keyframes miLetter { 0% { opacity: 0; transform: translateY(14px) scale(.6); } 100% { opacity: 1; transform: none; } }
+.mi-hi { margin: 0; font-size: 16px; color: #6e6e73; opacity: 0; animation: mmFadeUp .4s ease-out 2.45s forwards; }
+@media (prefers-reduced-motion: reduce) { .mi-ball, .mi-ring, .mi-spark { display: none; } .mi-main, .mi-word span, .mi-hi { animation: miIn .3s both; opacity: 1; } }

@@ -207,3 +207,34 @@ export function playMascot(kind = "boop", force = false) {
     }
   } catch {}
 }
+
+// Abertura do sistema: 4 "pops" (bolinhas caindo), "whoosh" (juntando), brilho e "ticks" das letras.
+export function playIntro() {
+  if (!mascotSoundsOn()) return;
+  try {
+    const c = audio();
+    if (c.state === "suspended") c.resume().catch(() => {});
+    const t0 = c.currentTime + 0.02;
+    const tone = (f, at, dur, type = "sine", vol = 0.09, glide) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t0 + at);
+      if (glide) o.frequency.exponentialRampToValueAtTime(glide, t0 + at + dur);
+      g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      o.connect(g).connect(c.destination); o.start(t0 + at); o.stop(t0 + at + dur + 0.05);
+    };
+    // pops das bolinhas caindo (subindo de tom)
+    [0.15, 0.32, 0.49, 0.66].forEach((at, i) => { tone(380 + i * 120, at, 0.09, "sine", 0.11, 900 + i * 160); tone(220, at + 0.02, 0.06, "triangle", 0.05); });
+    // whoosh: ruído filtrado subindo
+    const len = Math.floor(c.sampleRate * 0.5), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    n.buffer = buf; f.type = "bandpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(400, t0 + 1.0); f.frequency.exponentialRampToValueAtTime(3200, t0 + 1.45);
+    g.gain.setValueAtTime(0.0001, t0 + 1.0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 1.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+    n.connect(f).connect(g).connect(c.destination); n.start(t0 + 1.0); n.stop(t0 + 1.55);
+    // brilho (junta em um só)
+    [[1047, 0], [1319, 0.05], [1568, 0.1], [2093, 0.16]].forEach(([fr, dt]) => tone(fr, 1.48 + dt, 0.7, "sine", 0.06));
+    tone(130, 1.48, 0.35, "sine", 0.14, 60);
+    // ticks das letras
+    for (let i = 0; i < 6; i++) tone(1800 + i * 90, 1.9 + i * 0.07, 0.04, "square", 0.025);
+  } catch {}
+}
