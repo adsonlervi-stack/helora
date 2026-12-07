@@ -4502,3 +4502,8 @@ html[data-theme="dark"] .ih-wa.assistant { background: #2a2f36; color: #f2f2f7; 
 @keyframes miLetter { 0% { opacity: 0; transform: translateY(14px) scale(.6); } 100% { opacity: 1; transform: none; } }
 .mi-hi { margin: 0; font-size: 16px; color: #6e6e73; opacity: 0; animation: mmFadeUp .4s ease-out 2.45s forwards; }
 @media (prefers-reduced-motion: reduce) { .mi-ball, .mi-ring, .mi-spark { display: none; } .mi-main, .mi-word span, .mi-hi { animation: miIn .3s both; opacity: 1; } }
+
+/* Respiro entre as mensagens do chat: balões não ficam colados e a troca de lado ganha um espaço extra */
+body .message-list { gap: 10px !important; }
+body .message-list .bubble-row.in + .bubble-row.out,
+body .message-list .bubble-row.out + .bubble-row.in { margin-top: 8px; }
