@@ -26,7 +26,7 @@ import { MascotLoading, MascotWelcome, MascotCelebrate } from "./components/Masc
 import FloatingChat from "./components/FloatingChat.jsx";
 import NotifyToasts from "./components/NotifyToasts.jsx";
 import { notifyEvent } from "./notifications.js";
-import { api, getConversations, getWhatsAppStatus, getAccount, getActingAccount, leaveAccount } from "./api.js";
+import { api, getConversations, getConversationSummary, getWhatsAppStatus, getAccount, getActingAccount, leaveAccount } from "./api.js";
 import { supabase } from "./supabaseClient.js";
 import { getAccountTabsApi, logSessionApi } from "./api.js";
 import { subscribePush } from "./notifications.js";
@@ -214,6 +214,35 @@ export default function App() {
     clearTimeout(refreshTimer.current);
     refreshTimer.current = setTimeout(() => getConversations().then(setConversations).catch(console.error), 350);
   }, [session]);
+  // Mensagem nova numa conversa que já está na lista: busca só ela (não a lista inteira).
+  // Junta várias mensagens seguidas num pedido por conversa. Conversa nova ou erro: recarrega a lista.
+  const pendingIds = useRef(new Set());
+  const oneTimer = useRef(null);
+  const refreshOneConversation = useCallback((id) => {
+    if (!session) return;
+    if (!id || !conversationsRef.current.some((c) => c.id === id)) return refreshConversations();
+    pendingIds.current.add(id);
+    clearTimeout(oneTimer.current);
+    oneTimer.current = setTimeout(async () => {
+      const ids = [...pendingIds.current];
+      pendingIds.current.clear();
+      try {
+        const fresh = (await Promise.all(ids.map((cid) => getConversationSummary(cid).catch((e) => (e?.response?.status === 404 ? { __gone: cid } : Promise.reject(e)))))).filter(Boolean);
+        setConversations((list) => {
+          let next = list.slice();
+          for (const c of fresh) {
+            if (c.__gone) { next = next.filter((x) => x.id !== c.__gone); continue; }
+            const i = next.findIndex((x) => x.id === c.id);
+            if (i >= 0) next[i] = c; else next.push(c);
+          }
+          // Mesma ordem do servidor: última mensagem primeiro
+          return next.sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0));
+        });
+      } catch {
+        refreshConversations();
+      }
+    }, 350);
+  }, [session, refreshConversations]);
   // Atualiza uma conversa na tela na hora (antes do servidor responder)
   const patchConversation = useCallback((id, patch) => {
     setConversations((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
@@ -256,9 +285,11 @@ export default function App() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages" },
         (payload) => {
-          refreshConversations();
-          setStatsVersion((v) => v + 1);
           const m = payload.new || {};
+          // Mensagem de outra empresa (o super admin recebe de todas): não mexe na lista desta
+          if (profile.accountId && m.account_id && m.account_id !== profile.accountId) return;
+          refreshOneConversation(m.conversation_id);
+          setStatsVersion((v) => v + 1);
           // Só avisa mensagem de cliente, da empresa que está aberta no painel.
           if (m.direction === "in" && (!profile.accountId || m.account_id === profile.accountId)) {
             const conv = conversationsRef.current.find((c) => c.id === m.conversation_id);
@@ -302,7 +333,7 @@ export default function App() {
       supabase.removeChannel(transferChannel);
       supabase.removeChannel(supportChannel);
     };
-  }, [session, profile, refreshConversations]);
+  }, [session, profile, refreshConversations, refreshOneConversation]);
 
   // ---------- Telas de carregamento / login ----------
   if (session === undefined) {

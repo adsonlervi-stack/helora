@@ -125,6 +125,8 @@ export function leaveAccount() {
 
 // ---- Conversas ----
 export const getConversations = () => api.get("/conversations").then((r) => r.data);
+// Uma conversa só, no formato da lista (usado quando chega mensagem nova)
+export const getConversationSummary = (id) => api.get(`/conversations/${id}/summary`).then((r) => r.data);
 // Cache das últimas mensagens de cada conversa: ao clicar, a conversa aparece na hora com o que
 // já temos e é atualizada logo em seguida. Passar o mouse na lista já busca (sem marcar como lida).
 const msgCache = new Map();
