@@ -1,4 +1,5 @@
 import { supabase, getProfileDepartmentIds } from "../config/db.js";
+import { onAuthDataChanged } from "../config/authCacheBus.js";
 
 /**
  * Verifica o token do Supabase Auth enviado pelo frontend
@@ -11,8 +12,8 @@ import { supabase, getProfileDepartmentIds } from "../config/db.js";
  */
 // Cache curto da sessão: cada tela faz várias chamadas ao mesmo tempo e cada uma refazia
 // 3–4 consultas (validar login, perfil, empresa, setores) antes de responder — ~0,5 s a mais por chamada.
-// Guarda por 60 s (nunca além do vencimento do login). Mudança de papel/setor vale em até 1 minuto.
-const AUTH_TTL = 60e3;
+// Guarda por 5 min (nunca além do vencimento do login). Mudança de papel/setor vale em até 5 minutos.
+const AUTH_TTL = 5 * 60e3;
 const authCache = new Map();
 const accCache = new Map();
 const cachedAccount = async (id) => {
@@ -22,6 +23,7 @@ const cachedAccount = async (id) => {
   accCache.set(id, { v: data || null, exp: Date.now() + AUTH_TTL });
   return data || null;
 };
+onAuthDataChanged(() => { authCache.clear(); accCache.clear(); });
 setInterval(() => { const n = Date.now(); for (const [k, v] of authCache) if (v.exp <= n) authCache.delete(k); for (const [k, v] of accCache) if (v.exp <= n) accCache.delete(k); }, 5 * 60e3).unref?.();
 const jwtExp = (t) => { try { return JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()).exp * 1000 || 0; } catch { return 0; } };
 
