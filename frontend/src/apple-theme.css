@@ -4521,3 +4521,38 @@ body .message-list .bubble-row.out + .bubble-row.in { margin-top: 8px; }
 .gd-rows b { text-align: right; color: #1d1d1f; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gd-bar { height: 6px; border-radius: 99px; background: #e5e5ea; overflow: hidden; }
 .gd-bar i { display: block; height: 100%; border-radius: 99px; }
+
+/* Canais: cartões largos (modelo B) */
+.ch2-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)) !important; gap: 16px !important; align-items: start; }
+.ch3-card { background: #fff; border: 1px solid #e5e5ea; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ch3-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ch3-top .ch2-ico { width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; }
+.ch3-id { min-width: 0; flex: 1; }
+.ch3-id strong { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch3-id small { display: block; font-size: 12.5px; color: #6e6e73; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.ch3-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 99px; white-space: nowrap; flex-shrink: 0; }
+.ch3-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ch3-pill.ok { background: #e8f5ec; color: #1f7a3a; } .ch3-pill.warn { background: #fff3e0; color: #b25e00; } .ch3-pill.bad { background: #fde2e5; color: #b0001a; }
+.ch3-pause { display: flex; align-items: center; gap: 10px; background: #fff6f7; border: 1px solid #ffd0d4; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: #8a0014; }
+.ch3-pause span { flex: 1; }
+.ch3-pause button { border: 0; background: #d70015; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.ch3-stats { position: relative; display: grid; grid-template-columns: 52px repeat(3, 1fr); gap: 16px; align-items: center; background: #f7f7f9; border-radius: 14px; padding: 14px 16px; }
+.ch3-ring { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.ch3-ring b { width: 40px; height: 40px; border-radius: 50%; background: #f7f7f9; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; }
+.ch3-st { min-width: 0; }
+.ch3-st small { display: block; font-size: 11.5px; color: #6e6e73; margin-bottom: 4px; }
+.ch3-st b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.ch3-st > span:not(.gd-bar) { font-size: 12.5px; color: #8e8e93; }
+.ch3-st .gd-bar { display: block; margin-top: 6px; }
+.ch3-warm { position: absolute; top: -9px; right: 12px; font-size: 11px; font-weight: 600; background: #fff3e0; color: #b25e00; padding: 2px 8px; border-radius: 99px; }
+.ch3-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ch3-foot .resolve-btn, .ch3-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid #e5e5ea; background: #fff; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 500; color: #1d1d1f; cursor: pointer; white-space: nowrap; margin: 0; }
+.ch3-foot .resolve-btn:hover, .ch3-btn:hover { background: #f5f5f7; }
+.ch3-btn.danger { color: #d70015; border-color: #f3c2c8; } .ch3-btn.danger:hover { background: #fff6f7; }
+.ch3-btn.primary { background: #0071e3; border-color: #0071e3; color: #fff; } .ch3-btn.primary:hover { background: #0062c4; }
+.ch3-more { position: relative; }
+.ch3-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; background: #fff; border: 1px solid #e5e5ea; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.12); padding: 6px; display: flex; flex-direction: column; }
+.ch3-menu button { display: flex !important; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0 !important; background: none !important; padding: 9px 10px !important; border-radius: 8px; font: inherit; font-size: 13.5px; color: #1d1d1f; cursor: pointer; height: auto !important; }
+.ch3-menu button:hover { background: #f5f5f7 !important; }
+.ch3-menu button.del { color: #d70015; }
+@media (max-width: 640px) { .ch3-stats { grid-template-columns: 52px 1fr 1fr; } .ch3-stats .ch3-st:nth-of-type(4) { display: none; } }

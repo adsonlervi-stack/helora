@@ -362,40 +362,36 @@ export default function ChannelsPage() {
           const wa = c.platform === "whatsapp";
           const Ico = c.platform === "instagram" ? Instagram : c.platform === "messenger" ? Facebook : wa ? MessageCircle : Smartphone;
           return (
-            <div className={`ch2-card ${on ? "on" : wa && c.status === "connecting" ? "wait" : "off"}`} key={c.id}>
-              <div className="ch2-top">
+            <div className={`ch3-card ${on ? "on" : wa && c.status === "connecting" ? "wait" : "off"}`} key={c.id}>
+              <div className="ch3-top">
                 <span className={`ch2-ico ${c.platform}`}><Ico size={18} /></span>
-                <div className="ch2-id">
+                <div className="ch3-id">
                   <strong title={c.name}>{c.name || PLATFORM_LABELS[c.platform]}</strong>
-                  <small>{typeLabel(c)}{c.phone ? ` · +${c.phone}` : ""}</small>
+                  <small>{c.phone ? `+${c.phone}` : typeLabel(c)} · {c.departmentName || "Sem setor"} · {flows.find((f) => f.id === c.flowId)?.name || "Fluxo da empresa"}</small>
                 </div>
-                <button className="ch2-edit" title="Editar setor e fluxo" onClick={() => setEditChannel(c)}><Pencil size={15} /></button>
-              </div>
-              <div className="ch2-status">
-                {wa ? (on ? <><Wifi size={15} className="ok" /> Conexão estabelecida</> : c.status === "connecting" ? <><QrCode size={15} className="wait" /> Aguardando leitura do QR Code</> : c.status === "duplicate" ? <span title="O mesmo número não pode ficar em dois canais: as mensagens chegavam em dobro. Este canal foi parado; o outro canal com este número continua funcionando. Se quiser usar este, remova o outro e clique em Conectar."><WifiOff size={15} className="bad" /> Número já conectado em outro canal</span> : <><WifiOff size={15} className="bad" /> Desconectado</>)
-                  : on ? <><Wifi size={15} className="ok" /> Ativo</> : <><WifiOff size={15} className="bad" /> Falta configurar</>}
-                {c.updatedAt && <span className="ch2-when"><Clock size={12} /> {when(c.updatedAt)}</span>}
-              </div>
-              <div className="ch2-info">
-                <span><Users size={13} /> {c.departmentName || "Sem setor"}</span>
-                <span><Workflow size={13} /> {flows.find((f) => f.id === c.flowId)?.name || "Fluxo ativo da empresa"}</span>
-              </div>
-              <div className="ch2-actions">
-                {wa && c.provider !== "cloud" && (on
-                  ? <button className="ch2-btn danger" onClick={() => disconnect(c)}><Power size={14} /> Desconectar</button>
-                  : <button className="ch2-btn ok" onClick={() => setQrChannel(c)}><QrCode size={14} /> Conectar</button>)}
-                {wa && c.provider !== "cloud" && <button className="ch2-icon" title="Reiniciar conexão" onClick={() => restart(c)}><RotateCw size={15} /></button>}
-                <span className="ch2-sp" />
-                <button className="ch2-icon del" title="Remover canal" onClick={() => handleDelete(c.id)}><Trash2 size={15} /></button>
+                {wa ? (on ? <span className="ch3-pill ok"><i />Conectado</span>
+                  : c.status === "connecting" ? <span className="ch3-pill warn"><i />Aguardando QR Code</span>
+                  : c.status === "duplicate" ? <span className="ch3-pill bad" title="O mesmo número não pode ficar em dois canais. Este canal foi parado; o outro continua funcionando."><i />Número em outro canal</span>
+                  : <span className="ch3-pill bad"><i />Desconectado</span>)
+                  : on ? <span className="ch3-pill ok"><i />Ativo</span> : <span className="ch3-pill bad"><i />Falta configurar</span>}
               </div>
               {wa && c.provider !== "cloud" && on && <GuardPanel channel={c} />}
-              <div className="ch2-more">
+              <div className="ch3-foot">
                 <AwayButton kind="channels" id={c.id} name={c.name} label="Horário e ausência" />
-                {wa && c.provider !== "cloud" && <HistoryButton channel={c} onImport={() => importHistory(c)} />}
-                {wa && c.provider !== "cloud" && on && <button className="ch2-btn ghost" title="Busca no celular as mensagens das últimas 48 h que não chegaram no Helora (ex.: depois de uma queda)" onClick={() => recover(c)}><RotateCw size={14} /> Recuperar mensagens</button>}
-                {wa && c.provider === "cloud" && <button className="ch2-btn ghost" onClick={() => setTplChannel(c)}>Templates</button>}
-                {wa && c.provider !== "cloud" && <button className="ch2-btn ghost" onClick={() => setCallsChannel(c)}><Phone size={14} /> Ligações</button>}
-                <button className="ch2-btn ghost" onClick={() => setPermChannel(c)}><Shield size={14} /> Permissões</button>
+                {wa && c.provider !== "cloud" && <button className="ch3-btn" onClick={() => setCallsChannel(c)}><Phone size={14} /> Ligações</button>}
+                {wa && c.provider === "cloud" && <button className="ch3-btn" onClick={() => setTplChannel(c)}>Templates</button>}
+                <button className="ch3-btn" onClick={() => setPermChannel(c)}><Shield size={14} /> Permissões</button>
+                <MoreMenu>
+                  <button onClick={() => setEditChannel(c)}><Pencil size={14} /> Editar setor e fluxo</button>
+                  {wa && c.provider !== "cloud" && <HistoryButton channel={c} onImport={() => importHistory(c)} />}
+                  {wa && c.provider !== "cloud" && on && <button title="Busca no celular as mensagens das últimas 48 h que não chegaram no Helora" onClick={() => recover(c)}><RotateCw size={14} /> Recuperar mensagens</button>}
+                  {wa && c.provider !== "cloud" && <button onClick={() => restart(c)}><RotateCw size={14} /> Reiniciar conexão</button>}
+                  <button className="del" onClick={() => handleDelete(c.id)}><Trash2 size={14} /> Remover canal</button>
+                </MoreMenu>
+                <span className="ch2-sp" />
+                {wa && c.provider !== "cloud" && (on
+                  ? <button className="ch3-btn danger" onClick={() => disconnect(c)}><Power size={14} /> Desconectar</button>
+                  : <button className="ch3-btn primary" onClick={() => setQrChannel(c)}><QrCode size={14} /> Conectar</button>)}
               </div>
             </div>
           );
@@ -489,30 +485,50 @@ function MetaConnect({ state, onClose, onManual, onDone }) {
 }
 
 
-/** Proteção anti-bloqueio: aquecimento, limites do dia e pausa preventiva. */
+/** Proteção anti-bloqueio: aviso de pausa + faixa com saúde e uso do dia. */
 function GuardPanel({ channel }) {
   const [g, setG] = useState(null);
   const load = () => api.get(`/channels/${channel.id}/guard`).then((r) => setG(r.data)).catch(() => {});
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [channel.id]);
   if (!g) return null;
-  const bar = (a, b) => <span className="gd-bar"><i style={{ width: `${Math.min(100, (a / Math.max(1, b)) * 100)}%`, background: a >= b ? "#d70015" : a / b > 0.75 ? "#ff9f0a" : "#34c759" }} /></span>;
+  const color = (a, b) => (a >= b ? "#d70015" : a / Math.max(1, b) > 0.75 ? "#ff9f0a" : "#34c759");
+  const health = g.pausedUntil ? 0 : g.deliveredPct != null ? g.deliveredPct : Math.max(0, 100 - Math.round(Math.max(g.coldToday / g.coldLimit, g.autoToday / g.autoLimit) * 100));
+  const ringC = g.pausedUntil ? "#d70015" : health >= 85 ? "#34c759" : health >= 60 ? "#ff9f0a" : "#d70015";
+  const stat = (label, a, b) => (
+    <div className="ch3-st"><small>{label}</small><b>{a}</b><span> /{b}</span><span className="gd-bar"><i style={{ width: `${Math.min(100, (a / Math.max(1, b)) * 100)}%`, background: color(a, b) }} /></span></div>
+  );
   const resume = async () => { try { const r = await api.post(`/channels/${channel.id}/guard/resume`); setG(r.data); } catch (e) { notify(e.response?.data?.error || "Não foi possível retomar."); } };
   return (
-    <div className={`gd-panel${g.pausedUntil ? " paused" : ""}`}>
-      <div className="gd-head"><Shield size={14} /> Proteção anti-bloqueio <span className="gd-tag">{g.pausedUntil ? "Em pausa" : g.warmup ? `Aquecendo · dia ${g.ageDays + 1} de 21` : "Ativa"}</span></div>
+    <>
       {g.pausedUntil && (
-        <div className="gd-pause">
-          Campanhas e automáticas pausadas até {new Date(g.pausedUntil).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. {g.pauseReason}.
-          <button onClick={resume}>Retomar agora</button>
+        <div className="ch3-pause">
+          <span>Automáticas e campanhas em pausa até {new Date(g.pausedUntil).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. {g.pauseReason}.</span>
+          <button onClick={resume}>Retomar</button>
         </div>
       )}
-      <div className="gd-rows">
-        <div><span>Conversas novas hoje</span>{bar(g.coldToday, g.coldLimit)}<b>{g.coldToday}/{g.coldLimit}</b></div>
-        <div><span>Automáticas e campanhas hoje</span>{bar(g.autoToday, g.autoLimit)}<b>{g.autoToday}/{g.autoLimit}</b></div>
-        <div><span>Disparos na última hora</span>{bar(g.bulkLastHour, g.bulkPerHour)}<b>{g.bulkLastHour}/{g.bulkPerHour}</b></div>
-        <div><span>Conversas iniciadas pela equipe</span>{bar(g.humanColdToday || 0, g.humanColdLimit || 60)}<b>{g.humanColdToday || 0}/{g.humanColdLimit || 60}</b></div>
-        {g.deliveredPct != null && <div><span>Entregues (automáticas, 24h)</span>{bar(100 - g.deliveredPct, 50)}<b>{g.deliveredPct}%</b></div>}
+      <div className="ch3-stats" title="Proteção anti-bloqueio: limites do dia para este número">
+        <div className="ch3-ring" style={{ background: `conic-gradient(${ringC} ${g.pausedUntil ? 100 : health}%, #e5e5ea 0)` }}><b>{g.pausedUntil ? "Pausa" : `${health}%`}</b></div>
+        {stat("Conversas novas", g.coldToday, g.coldLimit)}
+        {stat("Automáticas", g.autoToday, g.autoLimit)}
+        {stat("Disparos/hora", g.bulkLastHour, g.bulkPerHour)}
+        {g.warmup && <span className="ch3-warm">Aquecendo · dia {g.ageDays + 1} de 21</span>}
       </div>
+    </>
+  );
+}
+
+function MoreMenu({ children }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (!e.target.closest?.(".ch3-more")) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  return (
+    <div className="ch3-more">
+      <button className="ch3-btn" onClick={() => setOpen((v) => !v)}>Mais <ChevronDown size={14} /></button>
+      {open && <div className="ch3-menu" onClick={(e) => { if (e.target.closest("button")) setTimeout(() => setOpen(false), 0); }}>{children}</div>}
     </div>
   );
 }
