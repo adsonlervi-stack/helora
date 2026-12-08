@@ -4,6 +4,7 @@ import { leadConversation } from "./routes/crm.js";
 import { sendTextToConversation } from "./messaging.js";
 import { sendCompanyMail } from "./integrations/mail.js";
 import { sendMail } from "./email.js";
+import { runAs } from "./whatsapp/sendGuard.js";
 
 const TZ = "America/Sao_Paulo";
 const fmtDay = (d) => new Date(d).toLocaleDateString("pt-BR", { timeZone: TZ, weekday: "long", day: "2-digit", month: "long" });
@@ -113,8 +114,8 @@ export async function runMeetingReminders() {
   } catch {}
 }
 export function startMeetingReminders() {
-  setTimeout(runMeetingReminders, 2 * 60 * 1000);
-  setInterval(runMeetingReminders, 10 * 60 * 1000);
+  setTimeout(() => runAs("auto", runMeetingReminders), 2 * 60 * 1000);
+  setInterval(() => runAs("auto", runMeetingReminders), 10 * 60 * 1000);
 }
 
 

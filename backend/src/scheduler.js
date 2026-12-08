@@ -7,6 +7,7 @@ import {
   createTask
 } from "./config/db.js";
 import { sendTextToConversation, sendMediaUrlToConversation } from "./messaging.js";
+import { runAs } from "./whatsapp/sendGuard.js";
 
 const CHECK_INTERVAL_MS = 60 * 1000; // checa a cada 1 minuto
 
@@ -113,8 +114,8 @@ async function dispatchDueMessages() {
 // Roda em loop enquanto o processo do backend estiver de pé — cada tick
 // verifica se alguma mensagem agendada já venceu (send_at <= agora).
 export function startScheduledMessagesDispatcher() {
-  dispatchDueMessages().catch((err) => console.error("[Agendadas] Erro no dispatch inicial:", err));
+  runAs("auto", dispatchDueMessages).catch((err) => console.error("[Agendadas] Erro no dispatch inicial:", err));
   setInterval(() => {
-    dispatchDueMessages().catch((err) => console.error("[Agendadas] Erro no dispatch:", err));
+    runAs("auto", dispatchDueMessages).catch((err) => console.error("[Agendadas] Erro no dispatch:", err));
   }, CHECK_INTERVAL_MS);
 }

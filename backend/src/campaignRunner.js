@@ -17,6 +17,7 @@ import {
   getPrimaryWhatsAppChannel
 } from "./config/db.js";
 import { resolveWhatsAppNumber, sendWhatsAppMessage, sendWhatsAppMediaUrl } from "./whatsapp/baileysClient.js";
+import { runAs } from "./whatsapp/sendGuard.js";
 import { cloudChannelRow, fetchTemplate, sendTemplateTo } from "./meta/waTemplates.js";
 
 // Campanha com template da API oficial: a mensagem guarda "@@TPL@@" + JSON { name, language, map, headerMedia, buttons }
@@ -53,6 +54,9 @@ async function pause(c, reason) {
 }
 
 async function runCampaign(c) {
+  return runAs("bulk", () => runCampaignInner(c));
+}
+async function runCampaignInner(c) {
   running.add(c.id);
   try {
     if (c.status === "scheduled") {
@@ -109,6 +113,12 @@ async function runCampaign(c) {
       } catch (err) {
         const msg = err.response?.data?.error?.message || err.message || "Falha no envio";
         if (/não está conectado/i.test(msg)) return pause(c, "WhatsApp desconectado. Reconecte em Canais e retome a campanha.");
+        // Proteção anti-bloqueio: limites de tempo/volume só esperam (o contato continua na fila).
+        if (err.guard && ["off_hours", "hour_limit", "daily_limit", "cold_limit", "paused"].includes(err.code)) {
+          await updateCampaign(c.accountId, c.id, { pause_reason: `Aguardando proteção anti-bloqueio: ${msg}` }).catch(() => {});
+          await sleep(err.code === "hour_limit" ? 5 * 60000 : 30 * 60000);
+          continue;
+        }
         await markRecipient(r.id, "failed", msg.slice(0, 200));
       }
 

@@ -409,6 +409,23 @@ router.get("/presence", async (req, res) => {
   const { onlineIds } = await import("../presence.js");
   res.json({ online: await onlineIds(req.accountId) });
 });
+router.get("/channels/:id/guard", async (req, res) => {
+  try {
+    const ch = await getChannel(req.accountId, req.params.id);
+    if (!ch) return res.status(404).json({ error: "Canal não encontrado" });
+    const { guardStatus } = await import("../whatsapp/sendGuard.js");
+    res.json(await guardStatus(ch.id));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.post("/channels/:id/guard/resume", requireOwner, async (req, res) => {
+  try {
+    const ch = await getChannel(req.accountId, req.params.id);
+    if (!ch) return res.status(404).json({ error: "Canal não encontrado" });
+    const { resume, guardStatus } = await import("../whatsapp/sendGuard.js");
+    resume(ch.id);
+    res.json(await guardStatus(ch.id));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 router.get("/keyword-routes", async (req, res) => {
   try { const { getKeywordRoutes } = await import("../keywordRoutes.js"); res.json(await getKeywordRoutes(req.accountId)); }
   catch (e) { res.status(500).json({ error: e.message }); }

@@ -1,0 +1,237 @@
+// Barreira anti-banimento (alta intensidade) para o WhatsApp por QR code.
+//
+// Todo envio do Helora por um número passa por aqui. Regras:
+//  1. Fila única por número: um envio por vez, com intervalo humano e "digitando…".
+//  2. Tipos de envio: "reply" (resposta numa conversa ativa), "auto" (agendadas, lembretes,
+//     integrações) e "bulk" (campanhas / API de disparo). Auto e bulk têm limites duros.
+//  3. Contato "frio" (nunca mandou mensagem para o número): limite diário conforme a idade do número
+//     (aquecimento), e a 1ª mensagem não pode ter link.
+//  4. Texto idêntico para muitos contatos diferentes é bloqueado (exige variação).
+//  5. Quem pede para sair ("sair", "parar"...) não recebe mais campanha nem mensagem automática.
+//  6. Sinais de risco (erro de limite do WhatsApp, muitos pedidos de saída) pausam o número
+//     para automáticos e campanhas e avisam o suporte.
+//  7. Disparo (bulk) só em horário comercial (8h–20h, seg–sáb, horário de Brasília).
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import { AsyncLocalStorage } from "async_hooks";
+import { fileURLToPath } from "url";
+import { supabase } from "../config/db.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIR = process.env.SESSIONS_DIR ? path.dirname(process.env.SESSIONS_DIR) : path.join(__dirname, "..", "..");
+const FILE = path.join(DIR, ".helora-send-guard.json");
+
+const kindStore = new AsyncLocalStorage();
+/** Roda fn marcando todos os envios dentro dela como "auto" ou "bulk". */
+export const runAs = (kind, fn) => kindStore.run(kind, fn);
+const currentKind = () => kindStore.getStore() || "reply";
+
+export class GuardError extends Error {
+  constructor(message, code) { super(message); this.code = code; this.guard = true; }
+}
+
+// ---------- Limites ----------
+// Conversas novas (contatos frios) por dia, conforme os dias desde que o número entrou no Helora.
+function coldLimit(ageDays) {
+  if (ageDays < 3) return 10;
+  if (ageDays < 7) return 20;
+  if (ageDays < 14) return 40;
+  if (ageDays < 21) return 70;
+  return 120;
+}
+const LIMITS = {
+  autoBulkPerDay: (age) => (age < 7 ? 80 : age < 21 ? 200 : 400), // auto + bulk somados
+  bulkPerHour: 30,
+  sameTextMaxRecipients: 5, // mesmo texto (auto/bulk) para no máximo 5 contatos em 24h
+  optOutPause: 3 // 3 pedidos de saída em 24h pausam campanhas
+};
+const GAP = { reply: [300, 900], auto: [8000, 20000], bulk: [25000, 75000] }; // ms entre envios
+const BULK_HOURS = { from: 8, to: 20 }; // seg–sáb
+
+// ---------- Estado (persistido no volume) ----------
+let S = { channels: {}, optOut: {} };
+try { S = { channels: {}, optOut: {}, ...JSON.parse(fs.readFileSync(FILE, "utf8")) }; } catch {}
+let dirty = false;
+setInterval(() => {
+  if (!dirty) return;
+  dirty = false;
+  try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(S)); } catch {}
+}, 15000).unref?.();
+
+const today = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // dia em Brasília
+function ch(channelId) {
+  const c = (S.channels[channelId] ||= { firstSeen: null, day: today(), cold: 0, autoBulk: 0, bulkHour: [], texts: {}, pausedUntil: 0, pauseReason: "", optOuts: [], warm: {} });
+  if (c.day !== today()) { c.day = today(); c.cold = 0; c.autoBulk = 0; }
+  const cut = Date.now() - 86400e3;
+  for (const [h, v] of Object.entries(c.texts)) { v.list = v.list.filter((x) => x.at > cut); if (!v.list.length) delete c.texts[h]; }
+  c.bulkHour = c.bulkHour.filter((t) => t > Date.now() - 3600e3);
+  c.optOuts = c.optOuts.filter((t) => t > cut);
+  return c;
+}
+async function ageDays(channelId) {
+  const c = ch(channelId);
+  if (!c.firstSeen) {
+    const { data } = await supabase.from("channels").select("created_at").eq("id", channelId).maybeSingle();
+    c.firstSeen = data?.created_at ? new Date(data.created_at).getTime() : Date.now();
+    dirty = true;
+  }
+  return (Date.now() - c.firstSeen) / 86400e3;
+}
+
+// ---------- Contato quente/frio ----------
+const bare = (jid) => String(jid || "").split("@")[0].split(":")[0];
+export function markWarm(channelId, jid) {
+  const c = ch(channelId);
+  if (!c.warm[bare(jid)]) { c.warm[bare(jid)] = Date.now(); dirty = true; }
+}
+async function isWarm(channelId, jid) {
+  const c = ch(channelId);
+  if (c.warm[bare(jid)]) return true;
+  if (String(jid).endsWith("@g.us")) return true;
+  // Já existe conversa com mensagem recebida desse contato?
+  const { data: conv } = await supabase.from("conversations").select("id").eq("channel_id", channelId).eq("external_id", jid).limit(1).maybeSingle();
+  if (conv?.id) {
+    const { data: m } = await supabase.from("messages").select("id").eq("conversation_id", conv.id).eq("direction", "in").limit(1).maybeSingle();
+    if (m?.id) { markWarm(channelId, jid); return true; }
+  }
+  return false;
+}
+
+// ---------- Pedido de saída ----------
+const OPT_OUT = /^(sair|parar|pare|stop|cancelar|descadastrar|remover|nao quero( mais)?|nao tenho interesse|me tira( da lista)?|nao me mande mais.*)[.! ]*$/;
+const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+/** Chamar a cada mensagem recebida. Retorna true se for pedido de saída. */
+export function noteIncoming(channelId, jid, text) {
+  markWarm(channelId, jid);
+  if (!OPT_OUT.test(norm(text))) return false;
+  S.optOut[bare(jid)] = Date.now();
+  const c = ch(channelId);
+  c.optOuts.push(Date.now());
+  if (c.optOuts.length >= LIMITS.optOutPause) pause(channelId, 24, "Vários contatos pediram para não receber mensagens");
+  dirty = true;
+  return true;
+}
+export const isOptedOut = (jid) => !!S.optOut[bare(jid)];
+export function clearOptOut(jid) { delete S.optOut[bare(jid)]; dirty = true; }
+
+// ---------- Pausa ----------
+export function pause(channelId, hours, reason) {
+  const c = ch(channelId);
+  c.pausedUntil = Date.now() + hours * 3600e3;
+  c.pauseReason = reason;
+  dirty = true;
+  console.warn(`[Proteção WhatsApp] canal ${channelId} pausado por ${hours}h: ${reason}`);
+  import("../alerts.js").then(({ alertSupport }) => alertSupport(`guard-${channelId}`, {
+    subject: "Helora: número pausado pela proteção anti-bloqueio",
+    title: "Número pausado preventivamente",
+    message: `O canal ${channelId} teve campanhas e mensagens automáticas pausadas por ${hours}h.\nMotivo: ${reason}.\nAs respostas do atendimento continuam funcionando.`
+  })).catch(() => {});
+}
+export function resume(channelId) { const c = ch(channelId); c.pausedUntil = 0; c.pauseReason = ""; dirty = true; }
+
+/** Erros do WhatsApp que indicam limite/risco: pausa o número. */
+export function noteSendError(channelId, err) {
+  const m = String(err?.message || err?.data || err || "").toLowerCase();
+  const code = err?.output?.statusCode || err?.data?.code;
+  if (/rate-overlimit|too many|429|463|479|spam|limit/.test(m) || [429, 463, 479].includes(code)) {
+    pause(channelId, 6, "O WhatsApp sinalizou excesso de envios");
+  }
+}
+
+// ---------- Fila por número ----------
+const queues = new Map(); // channelId -> { tail: Promise, last: ms }
+const rnd = ([a, b]) => a + Math.random() * (b - a);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function brNow() {
+  const d = new Date(Date.now() - 3 * 3600e3);
+  return { hour: d.getUTCHours(), dow: d.getUTCDay() };
+}
+
+/** Confere as regras e, se passar, coloca o envio na fila do número. */
+export async function guardedSend(channelId, jid, { text = "", sock = null }, fn) {
+  const kind = currentKind();
+  const c = ch(channelId);
+  const isAutoBulk = kind !== "reply";
+
+  if (isAutoBulk) {
+    if (c.pausedUntil > Date.now())
+      throw new GuardError(`Envio bloqueado pela proteção anti-bloqueio: número em pausa até ${new Date(c.pausedUntil).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (${c.pauseReason}).`, "paused");
+    if (isOptedOut(jid)) throw new GuardError("Contato pediu para não receber mensagens (lista de saída).", "opted_out");
+    const age = await ageDays(channelId);
+    if (c.autoBulk >= LIMITS.autoBulkPerDay(age)) throw new GuardError("Limite diário de mensagens automáticas/campanhas deste número atingido. Continua amanhã.", "daily_limit");
+    if (kind === "bulk") {
+      const { hour, dow } = brNow();
+      if (dow === 0 || hour < BULK_HOURS.from || hour >= BULK_HOURS.to) throw new GuardError("Disparos só saem de segunda a sábado, das 8h às 20h.", "off_hours");
+      if (c.bulkHour.length >= LIMITS.bulkPerHour) throw new GuardError("Limite de disparos por hora atingido. Continua na próxima hora.", "hour_limit");
+    }
+    const warm = await isWarm(channelId, jid);
+    if (!warm) {
+      if (c.cold >= coldLimit(age)) throw new GuardError(`Limite de conversas novas por dia (${coldLimit(age)}) atingido para este número. Números novos sobem o limite aos poucos.`, "cold_limit");
+      if (kind === "bulk" && /https?:\/\/|www\.|\.com(\.br)?\b/i.test(text)) throw new GuardError("Primeira mensagem para um contato novo não pode ter link.", "cold_link");
+    }
+    // Texto repetido para muitos contatos diferentes
+    const n = norm(text).replace(/\d+/g, "#");
+    if (n.length > 15) {
+      const h = crypto.createHash("sha1").update(n).digest("hex").slice(0, 16);
+      const e = (c.texts[h] ||= { list: [] });
+      const others = new Set(e.list.map((x) => x.jid));
+      others.delete(bare(jid));
+      if (others.size >= LIMITS.sameTextMaxRecipients) throw new GuardError("Mesmo texto enviado para muitos contatos. Use variações ou {nome} na mensagem.", "same_text");
+    }
+  }
+
+  // Fila: um por vez, com intervalo e "digitando…"
+  const q = queues.get(channelId) || { tail: Promise.resolve(), last: 0 };
+  queues.set(channelId, q);
+  const run = q.tail.then(async () => {
+    const wait = q.last + rnd(GAP[kind]) - Date.now();
+    if (wait > 0) await sleep(wait);
+    if (sock && text && !String(jid).endsWith("@g.us")) {
+      try {
+        await sock.sendPresenceUpdate("composing", jid);
+        await sleep(kind === "reply" ? Math.min(1200, 300 + text.length * 12) : Math.min(6000, 600 + text.length * 35));
+        await sock.sendPresenceUpdate("paused", jid);
+      } catch {}
+    }
+    try {
+      const r = await fn();
+      // Conta só depois de enviado
+      if (isAutoBulk) {
+        c.autoBulk++;
+        if (kind === "bulk") c.bulkHour.push(Date.now());
+        if (!c.warm[bare(jid)]) c.cold++;
+        const n = norm(text).replace(/\d+/g, "#");
+        if (n.length > 15) {
+          const h = crypto.createHash("sha1").update(n).digest("hex").slice(0, 16);
+          (c.texts[h] ||= { list: [] }).list.push({ jid: bare(jid), at: Date.now() });
+        }
+      }
+      dirty = true;
+      return r;
+    } catch (err) {
+      noteSendError(channelId, err);
+      throw err;
+    } finally {
+      q.last = Date.now();
+    }
+  });
+  q.tail = run.catch(() => {});
+  return run;
+}
+
+/** Resumo para a tela de Canais. */
+export async function guardStatus(channelId) {
+  const c = ch(channelId);
+  const age = await ageDays(channelId);
+  return {
+    ageDays: Math.floor(age),
+    warmup: age < 21,
+    coldToday: c.cold, coldLimit: coldLimit(age),
+    autoToday: c.autoBulk, autoLimit: LIMITS.autoBulkPerDay(age),
+    bulkLastHour: c.bulkHour.length, bulkPerHour: LIMITS.bulkPerHour,
+    pausedUntil: c.pausedUntil > Date.now() ? c.pausedUntil : null, pauseReason: c.pausedUntil > Date.now() ? c.pauseReason : "",
+    optOuts24h: c.optOuts.length
+  };
+}

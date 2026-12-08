@@ -1,3 +1,4 @@
+import { guardedSend, noteIncoming } from "./sendGuard.js";
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
@@ -247,7 +248,7 @@ export async function sendWhatsAppMessage(channelId, jid, text, { quoted = null,
   if (cloud) return cloudSendText(cloud, jid, text, { quotedWaId: quoted?.key?.id });
   const sock = liveSock(channelId);
   const content = forwarded ? { text, contextInfo: { isForwarded: true, forwardingScore: 1 } } : { text };
-  const sent = await sock.sendMessage(jid, content, quoted ? { quoted } : undefined);
+  const sent = await guardedSend(channelId, jid, { text, sock }, () => sock.sendMessage(jid, content, quoted ? { quoted } : undefined));
   return sent?.key?.id || null;
 }
 
@@ -267,7 +268,8 @@ export async function sendWhatsAppPayload(channelId, jid, payload) {
     }
     throw new Error("Este tipo de envio ainda não é suportado pela API oficial.");
   }
-  const sent = await liveSock(channelId).sendMessage(jid, payload);
+  const sock = liveSock(channelId);
+  const sent = await guardedSend(channelId, jid, { text: "", sock }, () => sock.sendMessage(jid, payload));
   return sent?.key?.id || null;
 }
 
@@ -329,7 +331,7 @@ export async function sendWhatsAppMedia(channelId, jid, { buffer, mediaType, mim
           ? { audio: buffer, mimetype: "audio/ogg; codecs=opus", ptt: true, ...(seconds ? { seconds } : {}) }
           : { document: buffer, mimetype, fileName: fileName || "arquivo", caption };
 
-  const sent = await conn.sock.sendMessage(jid, payload, quoted ? { quoted } : undefined);
+  const sent = await guardedSend(channelId, jid, { text: caption || "", sock: conn.sock }, () => conn.sock.sendMessage(jid, payload, quoted ? { quoted } : undefined));
   return sent?.key?.id || null;
 }
 
@@ -907,6 +909,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       // Status, Canais do WhatsApp (newsletter) e listas de transmissão não entram no atendimento
       if (!jid || jid === "status@broadcast" || jid.endsWith("@newsletter") || jid.endsWith("@broadcast")) continue;
       const isGroup = !!jid?.endsWith("@g.us");
+      if (!isGroup) noteIncoming(channelId, jid, msg.message?.conversation || msg.message?.extendedTextMessage?.text || "");
 
       // Resposta citada, contato e localização
       const inner = msg.message;
@@ -1269,7 +1272,7 @@ export async function sendWhatsAppMediaUrl(channelId, jid, { url, mediaType, cap
     mediaType === "audio" ? { audio: { url }, mimetype: mimetype || "audio/ogg; codecs=opus", ptt: true } :
     mediaType === "document" ? { document: { url }, caption, fileName: fileName || url.split("/").pop().split("?")[0] || "arquivo", mimetype: mimetype || guessMime(fileName || url) } :
     { image: { url }, caption };
-  const sent = await conn.sock.sendMessage(jid, payload);
+  const sent = await guardedSend(channelId, jid, { text: caption || "", sock: conn.sock }, () => conn.sock.sendMessage(jid, payload));
   return sent?.key?.id || null;
 }
 

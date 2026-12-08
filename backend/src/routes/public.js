@@ -26,6 +26,7 @@ import {
   listChannels
 } from "../config/db.js";
 import { resolveWhatsAppNumber, sendWhatsAppMessage, sendWhatsAppMediaUrl } from "../whatsapp/baileysClient.js";
+import { runAs } from "../whatsapp/sendGuard.js";
 
 const router = Router();
 const STAGES = ["novo_lead", "contato", "negociacao", "proposta", "fechado", "perdido"];
@@ -75,7 +76,8 @@ router.get("/channels", async (req, res) => {
   res.json(list.filter((c) => c.platform === "whatsapp").map((c) => ({ id: c.id, name: c.name })));
 });
 
-async function sendOne(accountId, phone, text, { mediaUrl, mediaType, name, channelId: wanted } = {}) {
+async function sendOne(...args) { return runAs("bulk", () => sendOneInner(...args)); }
+async function sendOneInner(accountId, phone, text, { mediaUrl, mediaType, name, channelId: wanted } = {}) {
   if ((await getCreditBalance(accountId)) <= 0) {
     const e = new Error("Sem créditos. Fale com a Helora para liberar mais.");
     e.status = 402;

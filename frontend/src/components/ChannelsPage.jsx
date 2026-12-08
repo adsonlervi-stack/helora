@@ -388,6 +388,7 @@ export default function ChannelsPage() {
                 <span className="ch2-sp" />
                 <button className="ch2-icon del" title="Remover canal" onClick={() => handleDelete(c.id)}><Trash2 size={15} /></button>
               </div>
+              {wa && c.provider !== "cloud" && on && <GuardPanel channel={c} />}
               <div className="ch2-more">
                 <AwayButton kind="channels" id={c.id} name={c.name} label="Horário e ausência" />
                 {wa && c.provider !== "cloud" && <HistoryButton channel={c} onImport={() => importHistory(c)} />}
@@ -484,5 +485,32 @@ function MetaConnect({ state, onClose, onManual, onDone }) {
         <button className="lp-link sm" onClick={() => onManual("messenger")}>Prefiro configurar com token (avançado)</button>
       </div>
     </Sheet>
+  );
+}
+
+
+/** Proteção anti-bloqueio: aquecimento, limites do dia e pausa preventiva. */
+function GuardPanel({ channel }) {
+  const [g, setG] = useState(null);
+  const load = () => api.get(`/channels/${channel.id}/guard`).then((r) => setG(r.data)).catch(() => {});
+  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [channel.id]);
+  if (!g) return null;
+  const bar = (a, b) => <span className="gd-bar"><i style={{ width: `${Math.min(100, (a / Math.max(1, b)) * 100)}%`, background: a >= b ? "#d70015" : a / b > 0.75 ? "#ff9f0a" : "#34c759" }} /></span>;
+  const resume = async () => { try { const r = await api.post(`/channels/${channel.id}/guard/resume`); setG(r.data); } catch (e) { notify(e.response?.data?.error || "Não foi possível retomar."); } };
+  return (
+    <div className={`gd-panel${g.pausedUntil ? " paused" : ""}`}>
+      <div className="gd-head"><Shield size={14} /> Proteção anti-bloqueio <span className="gd-tag">{g.pausedUntil ? "Em pausa" : g.warmup ? `Aquecendo · dia ${g.ageDays + 1} de 21` : "Ativa"}</span></div>
+      {g.pausedUntil && (
+        <div className="gd-pause">
+          Campanhas e automáticas pausadas até {new Date(g.pausedUntil).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. {g.pauseReason}.
+          <button onClick={resume}>Retomar agora</button>
+        </div>
+      )}
+      <div className="gd-rows">
+        <div><span>Conversas novas hoje</span>{bar(g.coldToday, g.coldLimit)}<b>{g.coldToday}/{g.coldLimit}</b></div>
+        <div><span>Automáticas e campanhas hoje</span>{bar(g.autoToday, g.autoLimit)}<b>{g.autoToday}/{g.autoLimit}</b></div>
+        <div><span>Disparos na última hora</span>{bar(g.bulkLastHour, g.bulkPerHour)}<b>{g.bulkLastHour}/{g.bulkPerHour}</b></div>
+      </div>
+    </div>
   );
 }

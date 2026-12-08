@@ -6,6 +6,7 @@
 import { supabase } from "./config/db.js";
 import { leadConversation, runPipelineAutomations } from "./routes/crm.js";
 import { sendTextToConversation, sendMediaUrlToConversation } from "./messaging.js";
+import { runAs } from "./whatsapp/sendGuard.js";
 
 const SERVER = String(process.env.SERVER_ID || "1").replace(/^main$/, "1");
 
@@ -130,6 +131,6 @@ export async function runTimedRules() {
 export function startCrmReminders() {
   setTimeout(runTimedRules, 90 * 1000);
   setInterval(runTimedRules, 60 * 60 * 1000);
-  setTimeout(runCrmReminders, 60 * 1000);
-  setInterval(runCrmReminders, 60 * 60 * 1000);
+  setTimeout(() => runAs("auto", runCrmReminders), 60 * 1000);
+  setInterval(() => runAs("auto", runCrmReminders), 60 * 60 * 1000);
 }
