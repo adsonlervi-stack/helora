@@ -104,6 +104,13 @@ async function dispatchDueMessages() {
       await markScheduledMessageSent(row.id);
       if (row.recurrence && row.recurrence !== "none") await scheduleNext(row);
     } catch (err) {
+      // Proteção anti-bloqueio por horário/volume: não falha, tenta de novo mais tarde.
+      if (err.guard && ["off_hours", "just_connected", "daily_limit", "cold_limit", "paused", "hour_limit"].includes(err.code)) {
+        const later = new Date(Date.now() + (err.code === "just_connected" ? 5 : 30) * 60000).toISOString();
+        await updateScheduledRaw(row.id, { send_at: later }).catch(() => {});
+        console.warn(`[Agendadas] ${row.id} adiada pela proteção: ${err.message}`);
+        continue;
+      }
       console.error(`[Agendadas] Falha ao enviar mensagem ${row.id}:`, err.message);
       await markScheduledMessageFailed(row.id, err.message);
       if (row.recurrence && row.recurrence !== "none") await scheduleNext(row).catch(() => {});

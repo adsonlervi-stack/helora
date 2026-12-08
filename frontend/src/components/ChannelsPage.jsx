@@ -510,6 +510,8 @@ function GuardPanel({ channel }) {
         <div><span>Conversas novas hoje</span>{bar(g.coldToday, g.coldLimit)}<b>{g.coldToday}/{g.coldLimit}</b></div>
         <div><span>Automáticas e campanhas hoje</span>{bar(g.autoToday, g.autoLimit)}<b>{g.autoToday}/{g.autoLimit}</b></div>
         <div><span>Disparos na última hora</span>{bar(g.bulkLastHour, g.bulkPerHour)}<b>{g.bulkLastHour}/{g.bulkPerHour}</b></div>
+        <div><span>Conversas iniciadas pela equipe</span>{bar(g.humanColdToday || 0, g.humanColdLimit || 60)}<b>{g.humanColdToday || 0}/{g.humanColdLimit || 60}</b></div>
+        {g.deliveredPct != null && <div><span>Entregues (automáticas, 24h)</span>{bar(100 - g.deliveredPct, 50)}<b>{g.deliveredPct}%</b></div>}
       </div>
     </div>
   );

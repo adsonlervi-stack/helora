@@ -1,4 +1,4 @@
-import { guardedSend, noteIncoming } from "./sendGuard.js";
+import { guardedSend, noteIncoming, noteConnected, noteDelivered, runAs } from "./sendGuard.js";
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
@@ -156,6 +156,7 @@ export function getWhatsAppStatus(channelId) {
   };
 }
 
+const dropLog = new Map(); // quedas recentes por canal (proteção contra tempestade de reconexão)
 function liveSock(channelId) {
   const conn = connections.get(channelId);
   if (!conn?.sock || conn.status !== "connected") throw new Error("O WhatsApp deste canal está desconectado. Reconecte em Canais.");
@@ -744,6 +745,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     }
 
     if (connection === "open") {
+      noteConnected(channelId);
       conn.everOpened = true;
       conn.status = "connected";
       conn.qr = null;
@@ -821,7 +823,12 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       const nextRetries = conn.retries + 1;
       // Quedas comuns (conexão encerrada 428, fora do ar 503, sem resposta 408): tenta de novo na hora
       const quick = [428, 503, 408, 500, undefined].includes(statusCode) && conn.retries < 3;
-      const delay = statusCode === DisconnectReason.restartRequired ? 0
+      // Tempestade de reconexões (muitas quedas seguidas) chama atenção do WhatsApp: espera mais.
+      const drops = (dropLog.get(channelId) || []).filter((t) => t > Date.now() - 10 * 60e3);
+      drops.push(Date.now()); dropLog.set(channelId, drops);
+      const storm = drops.length > 6;
+      if (storm) console.warn(`[Proteção WhatsApp] ${channelId}: ${drops.length} quedas em 10 min. Esperando 5 min antes de reconectar.`);
+      const delay = storm ? 5 * 60e3 : statusCode === DisconnectReason.restartRequired ? 0
         : statusCode === DisconnectReason.connectionReplaced ? 45000
         : quick ? 800
         : Math.min(30000, 1000 * 2 ** conn.retries);
@@ -863,6 +870,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     for (const u of updates || []) {
       const st = WA_STATUS[u.update?.status];
       if (st && u.key?.fromMe) updateMessageStatusByWaId(u.key.id, st).catch(() => {});
+      if (u.key?.fromMe && u.update?.status >= 3) noteDelivered(channelId, u.key.id);
     }
   });
   on("message-receipt.update", async (updates) => {
@@ -870,6 +878,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       const r = u.receipt || {};
       const st = r.readTimestamp || r.playedTimestamp ? "read" : r.receiptTimestamp ? "delivered" : null;
       if (st && u.key?.fromMe) updateMessageStatusByWaId(u.key.id, st).catch(() => {});
+      if (st && u.key?.fromMe) noteDelivered(channelId, u.key.id);
     }
   });
 
@@ -1094,12 +1103,12 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       if (text) {
         // O fluxo novo manda as mensagens uma a uma (com esperas) por aqui.
         const sendBot = async (t) => {
-          const id = await sendWhatsAppMessage(channelId, jid, t);
+          const id = await runAs("bot", () => sendWhatsAppMessage(channelId, jid, t));
           await addMessage({ accountId, conversationId: conversation.id, direction: "out", author: "bot", text: t, whatsappMessageId: id, status: "sent" });
         };
         let reply = null;
         try {
-          reply = await handleIncoming(accountId, conversation, text, sendBot);
+          reply = await runAs("bot", () => handleIncoming(accountId, conversation, text, sendBot));
         } catch (err) {
           console.error(`[Bot] Erro ao processar mensagem (${conversation.id}):`, err.message);
         }
@@ -1110,7 +1119,9 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         }
 
         if (reply) {
-          const replyId = await sendWhatsAppMessage(channelId, jid, reply);
+          let replyId;
+          try { replyId = await runAs("bot", () => sendWhatsAppMessage(channelId, jid, reply)); }
+          catch (err) { if (err.guard) { console.warn(`[Proteção WhatsApp] ${err.message}`); continue; } throw err; }
           await addMessage({
             accountId,
             conversationId: conversation.id,

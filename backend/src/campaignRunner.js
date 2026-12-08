@@ -114,9 +114,9 @@ async function runCampaignInner(c) {
         const msg = err.response?.data?.error?.message || err.message || "Falha no envio";
         if (/não está conectado/i.test(msg)) return pause(c, "WhatsApp desconectado. Reconecte em Canais e retome a campanha.");
         // Proteção anti-bloqueio: limites de tempo/volume só esperam (o contato continua na fila).
-        if (err.guard && ["off_hours", "hour_limit", "daily_limit", "cold_limit", "paused"].includes(err.code)) {
+        if (err.guard && ["off_hours", "hour_limit", "daily_limit", "cold_limit", "paused", "just_connected"].includes(err.code)) {
           await updateCampaign(c.accountId, c.id, { pause_reason: `Aguardando proteção anti-bloqueio: ${msg}` }).catch(() => {});
-          await sleep(err.code === "hour_limit" ? 5 * 60000 : 30 * 60000);
+          await sleep(["hour_limit", "just_connected"].includes(err.code) ? 5 * 60000 : 30 * 60000);
           continue;
         }
         await markRecipient(r.id, "failed", msg.slice(0, 200));
