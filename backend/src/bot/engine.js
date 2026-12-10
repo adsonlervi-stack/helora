@@ -258,24 +258,21 @@ async function handleIncomingInner(accountId, conversation, rawText, send) {
   //  · nunca se a última mensagem enviada na conversa já foi automática (cliente mandando várias seguidas);
   //  · nunca se a equipe falou com o cliente (pelo Helora ou pelo celular) nas últimas 12 h;
   //  · por número, no máximo 30 automáticas a cada 10 minutos.
-  // Fora do horário: o do canal (número) manda; sem horário no canal, vale o do fluxo ou da empresa.
-  try {
-    const { channelHoursText } = await import("../presence.js");
-    const chText = await channelHoursText(accountId, conversation.channelId).catch(() => null);
-    let oohText = null;
-    if (chText !== null) oohText = chText || null;
-    else {
+  // Fora do horário: vale o do FLUXO do canal (definido ao criar o fluxo); sem horário no fluxo, o da empresa.
+  // Só para conversa fechada / no bot. Conversa aberta (com atendente ou setor) segue o horário do
+  // atendente ou do setor, logo abaixo (ausência) — nunca o do fluxo/empresa.
+  if (conversation.mode !== "human") {
+    try {
       const flowForHours = await getActiveFlow(accountId, conversation.channelId).catch(() => null);
       const hours = flowForHours?.graph?.hours?.enabled ? flowForHours.graph.hours : (await getAccountSettings(accountId)).businessHours;
-      if (hours?.enabled && !isOpenNow(hours)) oohText = hours.message || DEFAULT_OOH_MESSAGE;
+      if (hours?.enabled && !isOpenNow(hours)) {
+        if (!(await canAuto(accountId, conversation))) return null;
+        await markAuto(accountId, conversation, "ooh");
+        return pickText(hours.message || DEFAULT_OOH_MESSAGE);
+      }
+    } catch (err) {
+      console.error("[Horário] erro:", err.message);
     }
-    if (oohText) {
-      if (!(await canAuto(accountId, conversation))) return null;
-      await markAuto(accountId, conversation, "ooh");
-      return pickText(oohText);
-    }
-  } catch (err) {
-    console.error("[Horário] erro:", err.message);
   }
 
   if (keywordText) return keywordText;
