@@ -326,7 +326,13 @@ export default function ChannelsPage() {
     await logoutWhatsAppApi(c.id).catch(() => {}); load();
   };
   const restart = async (c) => { await resetWhatsAppApi(c.id).catch(() => {}); load(); };
-  const importHistory = async (c) => {
+  const importHistory = async (c, st) => {
+    if (st?.needQr) {
+      const again = await askConfirm(`O Helora ainda não tem conversas de "${c.name}", então o histórico precisa vir do celular na conexão.\n\nO número vai ser desconectado e aparece um QR Code novo. Leia com o mesmo celular: as conversas dos últimos 15 dias entram aos poucos, sem notificar ninguém e sem acionar o bot ou a IA.`);
+      if (!again) return;
+      try { await historyImportApi(c.id, { reconnect: true }); setQrChannel(c); load(); } catch (e) { alert(e?.response?.data?.error || e.message); }
+      return;
+    }
     const ok = await askConfirm(`Importar as mensagens dos últimos 15 dias de "${c.name}"?\n\nO número continua conectado. O Helora pede ao celular o histórico de cada conversa, aos poucos, e as mensagens antigas entram sem notificar ninguém e sem acionar o bot ou a IA. Pode levar alguns minutos. Fotos e áudios antigos aparecem só como aviso.\n\nMantenha o celular ligado e com internet durante a importação.`);
     if (!ok) return;
     try { await historyImportApi(c.id, {}); load(); } catch (e) { alert(e?.response?.data?.error || e.message); }
@@ -383,7 +389,7 @@ export default function ChannelsPage() {
                 <button className="ch3-btn" onClick={() => setPermChannel(c)}><Shield size={14} /> Permissões</button>
                 <MoreMenu>
                   <button onClick={() => setEditChannel(c)}><Pencil size={14} /> Editar setor e fluxo</button>
-                  {wa && c.provider !== "cloud" && <HistoryButton channel={c} onImport={() => importHistory(c)} />}
+                  {wa && c.provider !== "cloud" && <HistoryButton channel={c} onImport={(st) => importHistory(c, st)} />}
                   {wa && c.provider !== "cloud" && on && <button title="Busca no celular as mensagens das últimas 48 h que não chegaram no Helora" onClick={() => recover(c)}><RotateCw size={14} /> Recuperar mensagens</button>}
                   {wa && c.provider !== "cloud" && <button onClick={() => restart(c)}><RotateCw size={14} /> Reiniciar conexão</button>}
                   <button className="del" onClick={() => handleDelete(c.id)}><Trash2 size={14} /> Remover canal</button>
@@ -441,10 +447,11 @@ function HistoryButton({ channel, onImport }) {
   const stRef = useRef(null);
   stRef.current = st;
   const label = !st ? "Importar histórico" :
+    st.status === "pending" && st.needQr ? "Histórico: reconectar o número" :
     st.status === "pending" ? "Histórico: aguardando conectar" :
     st.status === "running" ? `Importando… ${st.done || 0}/${st.total || "?"} conversas · ${st.imported || 0} msgs` :
     st.status === "done" ? `Histórico: ${st.imported || 0} msgs` : "Importar histórico";
-  return <button className="ch2-btn ghost" title="Trazer as mensagens dos últimos 15 dias (o número continua conectado)" onClick={onImport}><History size={14} /> {label}</button>;
+  return <button className="ch2-btn ghost" title="Trazer as mensagens dos últimos 15 dias (o número continua conectado)" onClick={() => onImport(st)}><History size={14} /> {label}</button>;
 }
 
 /** Conectar Messenger e Instagram entrando com o Facebook, sem colar token. */
