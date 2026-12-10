@@ -41,7 +41,8 @@ import {
   markDeletedByWaId,
   getCloudChannel,
   mergeDuplicateConversations,
-  dedupeContacts
+  dedupeContacts,
+  markEditedByWaId
 } from "../config/db.js";
 import { cloudSendText, cloudSendMediaLink, cloudSendLocation, cloudSendContact, cloudReact } from "../meta/cloudClient.js";
 import { toWebp } from "../imageTools.js";
@@ -111,6 +112,10 @@ const hasSavedSession = (channelId) => fs.existsSync(path.join(sessionFolder(cha
 // ter vários números de WhatsApp).
 // channelId -> { sock, status, qr, pairingCode, phone, accountId, retries, stopped }
 const connections = new Map();
+// Último sinal recebido de cada número (qualquer pacote do WhatsApp). Fica mesmo se a conexão cair,
+// para a tela de Canais mostrar "sem sinal desde 17:23".
+const lastSignal = new Map();
+const connectedSince = new Map();
 let shuttingDown = false;
 // Ao desligar (deploy novo), solta os números na hora e grava a sessão, para o processo novo assumir limpo
 async function shutdown(sig) {
@@ -126,6 +131,20 @@ async function shutdown(sig) {
   setTimeout(() => process.exit(0), 1500);
 }
 process.once("SIGTERM", () => shutdown("SIGTERM"));
+
+// Monitor: conexão "conectada" mas sem nenhum sinal há 3 min está morta por dentro (rede caiu sem aviso).
+// Fecha de propósito para o religamento automático entrar.
+setInterval(() => {
+  if (shuttingDown) return;
+  for (const [id, c] of connections) {
+    if (c.stopped || c.status !== "connected" || !c.wsHooked || !c.lastSignalAt) continue;
+    if (Date.now() - c.lastSignalAt > 3 * 60 * 1000) {
+      console.warn(`[WhatsApp] Dispositivo ${id}: sem sinal há mais de 3 min. Reconectando.`);
+      c.lastSignalAt = Date.now();
+      try { c.sock?.end(new Error("sem sinal")); } catch {}
+    }
+  }
+}, 60 * 1000).unref?.();
 process.once("SIGINT", () => shutdown("SIGINT"));
 
 const MEDIA_TYPE_MAP = {
@@ -149,12 +168,17 @@ function unwrapMessage(msg) {
 
 export function getWhatsAppStatus(channelId) {
   const conn = connections.get(channelId);
-  if (!conn) return { status: "disconnected", qr: null, pairingCode: null, phone: null };
+  const last = lastSignal.get(channelId) || null;
+  const signal = { lastSignalAt: last ? new Date(last).toISOString() : null, connectedSince: connectedSince.get(channelId) || null };
+  if (!conn) return { status: "disconnected", qr: null, pairingCode: null, phone: null, ...signal };
+  // "Conectado" só vale com sinal recente; sem sinal há mais de 3 min é mostrado como instável
+  const stale = conn.status === "connected" && last && Date.now() - last > 3 * 60 * 1000;
   return {
-    status: conn.status,
+    status: stale ? "unstable" : conn.status,
     qr: conn.qr,
     pairingCode: conn.pairingCode || null,
-    phone: conn.phone || null
+    phone: conn.phone || null,
+    ...signal
   };
 }
 
@@ -896,6 +920,28 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     reconnectTimer: null
   };
   connections.set(channelId, conn);
+
+  // Sinal de vida: todo pacote que chega do WhatsApp (inclui a resposta do "ping" a cada 15 s)
+  const touch = () => { conn.lastSignalAt = Date.now(); lastSignal.set(channelId, conn.lastSignalAt); };
+  try { sock.ws?.on?.("message", touch); conn.wsHooked = true; } catch {}
+
+  // Vigia: número já pareado que não conecta em 45 s é religado sozinho. Era o que acontecia na
+  // publicação de uma versão nova (o processo antigo ainda vivo segurava a sessão e o novo ficava parado).
+  if (state.creds?.me?.id) {
+    conn.watchdog = setTimeout(() => {
+      if (conn.stopped || connections.get(channelId) !== conn || conn.status === "connected" || conn.qr || conn.pairingCode) return;
+      const n = (conn.retries || 0) + 1;
+      console.warn(`[WhatsApp] Dispositivo ${channelId}: não conectou em 45 s. Religando sozinho (tentativa ${n}).`);
+      conn.stopped = true;
+      try { conn.sock?.end(undefined); } catch {}
+      setTimeout(() => {
+        if (shuttingDown || (connections.get(channelId) && connections.get(channelId) !== conn)) return;
+        startWhatsAppForChannel(channelId, accountId, { everOpened: conn.everOpened, retries: n }).catch((e) =>
+          console.error(`[WhatsApp] Falha ao religar ${channelId}:`, e.message)
+        );
+      }, Math.min(30000, 2000 * n));
+    }, 45000);
+  }
   // Reconexão automática de um número que já estava ligado: não pisca "conectando" na tela
   if (!everOpened) await publishStatus(channelId);
 
@@ -990,6 +1036,10 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     }
 
     if (connection === "open") {
+      clearTimeout(conn.watchdog);
+      conn.lastSignalAt = Date.now();
+      lastSignal.set(channelId, conn.lastSignalAt);
+      connectedSince.set(channelId, new Date().toISOString());
       noteConnected(channelId);
       conn.everOpened = true;
       conn.status = "connected";
@@ -1012,6 +1062,8 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
 
     if (connection === "close") {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
+      clearTimeout(conn.watchdog);
+      connectedSince.delete(channelId);
       conn.qr = null;
 
       // 0) Outro processo do servidor (deploy novo) assumiu este número: sai de cena sem
@@ -1160,6 +1212,14 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         markDeletedByWaId(accountId, proto.key.id, msg.key.fromMe ? "celular" : "cliente").catch(() => {});
         continue;
       }
+      // Mensagem editada: guarda o texto novo e mantém o original salvo (a equipe continua vendo)
+      if (proto && proto.type === 14 && proto.key?.id) {
+        const ed = proto.editedMessage || {};
+        const newText = ed.conversation || ed.extendedTextMessage?.text || ed.imageMessage?.caption || ed.videoMessage?.caption || "";
+        if (newText) markEditedByWaId(accountId, proto.key.id, newText).catch(() => {});
+        continue;
+      }
+      if (proto) continue;
       if (msg.key.fromMe) continue;
 
       const jid = msg.key.remoteJid;
