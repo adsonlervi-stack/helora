@@ -1350,9 +1350,10 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       }
       if (text) {
         // O fluxo novo manda as mensagens uma a uma (com esperas) por aqui.
-        const sendBot = async (t) => {
+        const sendBot = async (t, extra) => {
           const id = await runAs("bot", () => sendWhatsAppMessage(channelId, jid, t));
-          await addMessage({ accountId, conversationId: conversation.id, direction: "out", author: "bot", text: t, whatsappMessageId: id, status: "sent" });
+          // Resposta escrita pela IA leva a marca "Helora IA"; o resto é o robô do fluxo ("Bot")
+          await addMessage({ accountId, conversationId: conversation.id, direction: "out", author: "bot", text: t, whatsappMessageId: id, status: "sent", ...(extra?.ai ? { extra: { ai: true } } : {}) });
         };
         let reply = null;
         try {
