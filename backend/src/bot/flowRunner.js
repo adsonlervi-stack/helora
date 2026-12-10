@@ -209,10 +209,12 @@ const nodeById = (graph, id) => (graph.nodes || []).find((n) => n.id === id);
 const nextOf = (graph, nodeId, port = "out") =>
   (graph.edges || []).find((e) => e.from === nodeId && (e.port || "out") === port)?.to || null;
 
-function isOpenNow({ days = [1, 2, 3, 4, 5], start = "08:00", end = "18:00", timezone = "America/Sao_Paulo" } = {}) {
+function isOpenNow({ days = [1, 2, 3, 4, 5], start = "08:00", end = "18:00", breakStart = "", breakEnd = "", holidays = [], timezone = "America/Sao_Paulo" } = {}) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     weekday: "short",
+    month: "2-digit",
+    day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false
@@ -224,6 +226,10 @@ function isOpenNow({ days = [1, 2, 3, 4, 5], start = "08:00", end = "18:00", tim
     const [h, m] = String(s).split(":").map(Number);
     return h * 60 + (m || 0);
   };
+  // Feriados no formato "MM-DD" (ex.: "12-25"): fechado o dia todo
+  if ((holidays || []).includes(`${get("month")}-${get("day")}`)) return false;
+  // Pausa (ex.: almoço): fechado entre breakStart e breakEnd
+  if (breakStart && breakEnd && mins >= toMin(breakStart) && mins < toMin(breakEnd)) return false;
   return days.includes(dow) && mins >= toMin(start) && mins < toMin(end);
 }
 
