@@ -1,5 +1,6 @@
 // Favicon do mascote Helora no sistema: bola branca com olhos pretos; pisca e olha para os lados. No Safari fica parado.
 (function () {
+  var badge = 0;
   function draw(dx, closed) {
     var c = document.createElement("canvas"); c.width = c.height = 64;
     var x = c.getContext("2d");
@@ -9,10 +10,25 @@
     x.fillStyle = "#101820";
     var h = closed ? 2.5 : 16, y = closed ? 27 : 19;
     x.beginPath(); x.roundRect(21 + dx, y, 8, h, 4); x.roundRect(35 + dx, y, 8, h, 4); x.fill();
+    if (badge > 0) {
+      // Bolinha vermelha de mensagens não lidas (como o WhatsApp na aba)
+      x.fillStyle = "#ff3b30"; x.beginPath(); x.arc(48, 16, 15, 0, Math.PI * 2); x.fill();
+      x.lineWidth = 3; x.strokeStyle = "#ffffff"; x.stroke();
+      x.fillStyle = "#ffffff"; x.font = "bold " + (badge > 9 ? 17 : 21) + "px -apple-system, Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText(badge > 99 ? "99" : String(badge), 48, 17);
+    }
     return c.toDataURL("image/png");
   }
   try {
-    var F = { c: draw(0, false), b: draw(0, true), l: draw(-5, false), r: draw(5, false) };
+    var F = {};
+    var build = function () { F = { c: draw(0, false), b: draw(0, true), l: draw(-5, false), r: draw(5, false) }; };
+    build();
+    window.addEventListener("helora:unread", function (e) {
+      var n = Number(e.detail) || 0;
+      if (n === badge) return;
+      badge = n; build();
+      try { link.href = F.c; } catch (err) {}
+    });
     var link = document.querySelector('link[rel="icon"]');
     if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link); }
     link.type = "image/png"; link.href = F.c;

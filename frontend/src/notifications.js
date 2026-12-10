@@ -126,7 +126,7 @@ export function setNotifyPrefs(prefs) {
 }
 
 /** Notifica um tipo de evento respeitando as escolhas do usuário. */
-export function notifyEvent(type, title, body, onClick) {
+export function notifyEvent(type, title, body, onClick, opts = {}) {
   const p = getNotifyPrefs()[type];
   if (!p?.on) return;
   playSound(p.sound);
@@ -136,10 +136,10 @@ export function notifyEvent(type, title, body, onClick) {
     if (!document.hidden) { try { window.dispatchEvent(new CustomEvent("helora:toast-notify", { detail: { type, title, body, onClick } })); } catch {} }
     return;
   }
-  // Com push ativo e o Helora em segundo plano, o push já avisa (evita aviso duplicado)
-  if (document.hidden && pushActive() && /message|new/.test(type)) return;
+  // Sempre mostra a notificação do sistema (aparece por cima de qualquer programa, mesmo com o Helora
+  // minimizado). Usa a mesma "etiqueta" do push (id da conversa): o sistema substitui em vez de duplicar.
   try {
-    const n = new Notification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png", tag: `${type}-${title}` });
+    const n = new Notification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png", tag: opts.tag || `${type}-${title}`, renotify: true, requireInteraction: type === "transfer" || type === "pending" });
     n.onclick = () => {
       window.focus();
       onClick?.();

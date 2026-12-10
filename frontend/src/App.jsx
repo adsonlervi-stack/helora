@@ -305,10 +305,10 @@ export default function App() {
             const conv = conversationsRef.current.find((c) => c.id === m.conversation_id);
             const type = conv?.isGroup ? "group" : !conv || !conv.assignedAgentId ? "pending" : conv.assignedAgentId === session.user.id ? "message" : null;
             if (type && !isMuted(m.conversation_id))
-              notifyEvent(type, conv?.isGroup ? `Grupo ${conv.name}` : `${conv?.name || "Novo cliente"}${type === "pending" ? " · na fila" : ""}`, String(m.text || " Arquivo recebido").replace(/^\*([^*\n]{1,60}):\*\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1"), () => {
+              notifyEvent(type, conv?.isGroup ? `Grupo ${conv.name}` : `${conv?.name || "Novo cliente"}${type === "pending" ? " · na fila" : ""}`, String(m.text || " Arquivo recebido").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1"), () => {
                 setSection("conversations");
                 setPendingConversationId(m.conversation_id);
-              });
+              }, { tag: m.conversation_id });
           }
         }
       )
@@ -441,6 +441,12 @@ export default function App() {
     }
   }
   const unreadTotal = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
+  // Contador na aba do navegador: "(3) Helora" e bolinha vermelha no ícone
+  useEffect(() => {
+    try { window.dispatchEvent(new CustomEvent("helora:unread", { detail: unreadTotal })); } catch {}
+    const base = document.title.replace(/^\(\d+\+?\)\s*/, "");
+    document.title = unreadTotal > 0 ? `(${unreadTotal > 99 ? "99+" : unreadTotal}) ${base}` : base;
+  }, [unreadTotal]);
   const canEditFooter = profile.role === "owner" || profile.isSuperAdmin;
   const handleAvatarUpdated = (avatarUrl) => setProfile((p) => ({ ...p, avatarUrl }));
 

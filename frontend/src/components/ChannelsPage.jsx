@@ -233,6 +233,23 @@ function NewChannelModal({ departments, flows, initial, preset, onClose, onCreat
   );
 }
 
+/** Último sinal recebido do WhatsApp: "Último sinal há 12 s" ou "Sem sinal desde 10/12 17:23". */
+function SignalLine({ channel: c }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 10000); return () => clearInterval(t); }, []);
+  if (!c.lastSignalAt) return null;
+  const at = new Date(c.lastSignalAt);
+  const secs = Math.max(0, Math.round((Date.now() - at.getTime()) / 1000));
+  const rel = secs < 60 ? `há ${secs} s` : secs < 3600 ? `há ${Math.round(secs / 60)} min` : at.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const full = at.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const ok = c.status === "connected";
+  return (
+    <div className={`ch3-signal ${ok ? "ok" : "bad"}`} title={`Último sinal recebido do WhatsApp: ${full}`}>
+      <i /> {ok ? `Último sinal ${rel}` : `Sem sinal desde ${at.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`}
+    </div>
+  );
+}
+
 export default function ChannelsPage() {
   const [channels, setChannels] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -376,11 +393,14 @@ export default function ChannelsPage() {
                   <small>{c.phone ? `+${c.phone}` : typeLabel(c)} · {c.departmentName || "Sem setor"} · {flows.find((f) => f.id === c.flowId)?.name || "Fluxo padrão"}</small>
                 </div>
                 {wa ? (on ? <span className="ch3-pill ok"><i />Conectado</span>
+                  : c.status === "unstable" ? <span className="ch3-pill warn" title="Conectado, mas sem sinal do WhatsApp há mais de 3 minutos. O Helora tenta reconectar sozinho."><i />Sinal instável</span>
+                  : c.status === "connecting" && !c.qr && !c.pairingCode && c.lastSignalAt ? <span className="ch3-pill warn"><i />Reconectando…</span>
                   : c.status === "connecting" ? <span className="ch3-pill warn"><i />Aguardando QR Code</span>
                   : c.status === "duplicate" ? <span className="ch3-pill bad" title="O mesmo número não pode ficar em dois canais. Este canal foi parado; o outro continua funcionando."><i />Número em outro canal</span>
                   : <span className="ch3-pill bad"><i />Desconectado</span>)
                   : on ? <span className="ch3-pill ok"><i />Ativo</span> : <span className="ch3-pill bad"><i />Falta configurar</span>}
               </div>
+              {wa && c.provider !== "cloud" && <SignalLine channel={c} />}
               {wa && c.provider !== "cloud" && on && <GuardPanel channel={c} />}
               <div className="ch3-foot">
                 <AwayButton kind="channels" id={c.id} name={c.name} label="Horário e ausência" />
