@@ -45,7 +45,7 @@ export default function ProfileModal({ profile, email, onClose, onSaved }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal lg-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal lg-modal pf-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3>Meu perfil</h3>
           <button className="icon-btn" onClick={onClose}><X size={16} /></button>
@@ -55,6 +55,7 @@ export default function ProfileModal({ profile, email, onClose, onSaved }) {
           <button className={tab === "int" ? "on" : ""} onClick={() => setTab("int")}>Integrações</button>
           <button className={tab === "away" ? "on" : ""} onClick={() => setTab("away")}>Horário e ausência</button>
         </div>
+        <div className="pf-body">
         {tab === "away" ? <div className="profile-block"><AwayForm kind="users" id={profile?.id} /></div> : tab === "int" ? <Integrations /> : <>
         <form onSubmit={saveName} className="profile-block">
           <div className="fe-field-label"><UserRound size={14} /> Dados</div>
@@ -70,6 +71,7 @@ export default function ProfileModal({ profile, email, onClose, onSaved }) {
         </form>
         </>}
         {tab === "dados" && msg && <div className={`admin-feedback ${msg.ok ? "success" : "error"}`}>{msg.text}</div>}
+        </div>
       </div>
     </div>
   );
