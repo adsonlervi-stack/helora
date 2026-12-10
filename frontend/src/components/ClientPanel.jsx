@@ -8,7 +8,7 @@ import PrioritySelector from "./PrioritySelector.jsx";
 import NotesSection from "./NotesSection.jsx";
 import { getConversationContact, updateContactLeadApi, createConversationDealApi, crm, getTeam } from "../api.js";
 import CrmLeadPage from "./CrmLeadPage.jsx";
-import { KanbanSquare, Workflow, ExternalLink } from "lucide-react";
+import { KanbanSquare, Workflow, ExternalLink, ChevronRight, ShieldCheck, Tag as TagIcon } from "lucide-react";
 
 const STAGES = {
   novo_lead: "Novo lead", contato: "Contato", negociacao: "Negociação",
@@ -162,10 +162,11 @@ export default function ClientPanel({ conversation, departments = [], team = [],
                   {team.map((m) => <option key={m.id} value={m.id}>{m.name || "Sem nome"}</option>)}
                 </select>
               </Row>
+              <AuditButton conversationId={conversation.id} />
             </Group>
-            <AuditButton conversationId={conversation.id} />
             <div className="ap-group-title" style={{ marginTop: 18 }}>Etiquetas</div>
             <div className="ap-group-box pl2-box">
+              <div className="pl2-head"><TagIcon size={15} /><span>{(conversation.labels || []).length ? `${conversation.labels.length} nesta conversa` : "Organize a conversa por assunto"}</span></div>
               {(conversation.labels || []).length > 0 ? (
                 <div className="pl2-chips">
                   {(conversation.labels || []).map((l) => (
@@ -239,7 +240,10 @@ function AuditButton({ conversationId }) {
   };
   return (
     <>
-      <div style={{ marginTop: 12 }}><Button variant="secondary" onClick={show}>Auditoria da conversa</Button></div>
+      <button type="button" className="ap-row ap-row-btn" onClick={show}>
+        <span className="ap-row-label"><ShieldCheck size={16} /> Auditoria da conversa</span>
+        <span className="ap-row-control"><span className="ap-row-hint">Ver histórico</span><ChevronRight size={17} /></span>
+      </button>
       {open && (
         <Sheet title="Auditoria da conversa" subtitle="Tudo que foi enviado, editado ou apagado nos últimos 120 dias." onClose={() => setOpen(false)} width={640}>
           {err && <div className="admin-feedback error">{err}</div>}
