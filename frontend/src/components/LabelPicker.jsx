@@ -7,7 +7,7 @@ const PRESET_COLORS = ["#2b82ea", "#1f9d6b", "#dd8a1f", "#d94f4f", "#6e7a7a", "#
 
 const alertSafe = (err) => console.warn("[Etiqueta]", err?.response?.data?.error || err?.message);
 
-export default function LabelPicker({ conversation, onToggleLabel }) {
+export default function LabelPicker({ conversation, onToggleLabel, buttonText }) {
   const [open, setOpen] = useState(false);
   const [allLabels, setAllLabels] = useState([]);
   const [newTitle, setNewTitle] = useState("");
@@ -23,7 +23,8 @@ export default function LabelPicker({ conversation, onToggleLabel }) {
     const W = 300, H = 380;
     const left = Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8));
     const below = window.innerHeight - r.bottom > H + 12;
-    setPos(below ? { left, top: r.bottom + 6 } : { left, bottom: Math.max(8, window.innerHeight - r.top + 6) });
+    // top/bottom sempre definidos: senão a regra antiga (top: 100%) jogava o menu para fora da tela
+    setPos(below ? { left, top: r.bottom + 6, bottom: "auto" } : { left, top: "auto", bottom: Math.max(8, window.innerHeight - r.top + 6) });
   };
   useEffect(() => {
     if (!open) return;
@@ -65,9 +66,15 @@ export default function LabelPicker({ conversation, onToggleLabel }) {
 
   return (
     <div className="label-picker" ref={boxRef}>
-      <button className="icon-btn" title="Etiquetas" onClick={() => setOpen((v) => !v)}>
-        <Tag size={16} />
-      </button>
+      {buttonText ? (
+        <button type="button" className={`lp-add-btn ${open ? "on" : ""}`} onClick={() => setOpen((v) => !v)}>
+          <Plus size={15} /> {buttonText}
+        </button>
+      ) : (
+        <button className="icon-btn" title="Etiquetas" onClick={() => setOpen((v) => !v)}>
+          <Tag size={16} />
+        </button>
+      )}
 
       {open && pos && createPortal(
         <div className="label-picker-menu floating" ref={menuRef} style={{ position: "fixed", zIndex: 4000, width: 300, maxHeight: 380, overflowY: "auto", right: "auto", ...pos }}>

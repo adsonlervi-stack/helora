@@ -1,5 +1,6 @@
 import { askConfirm, askPrompt } from "../dialogs.js";
 import { createPortal } from "react-dom";
+import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, PanelRight, Paperclip, Mic, Square, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
@@ -921,7 +922,12 @@ export default function ChatWindow({
   if (!conversation) {
     return (
       <div className={`main-area ${className}`}>
-        <div className="empty-state">Selecione uma conversa para começar</div>
+        <div className="cw-empty">
+          <div className="cw-empty-art"><HeloraMascot size={92} /></div>
+          <img src="/brand/helora-wordmark.png" alt="Helora" className="cw-empty-logo" />
+          <h2>Suas conversas</h2>
+          <p>Escolha uma conversa na lista ao lado para responder, ou comece uma nova pelo botão de nova conversa.</p>
+        </div>
       </div>
     );
   }

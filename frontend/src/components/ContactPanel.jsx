@@ -90,7 +90,7 @@ export default function ContactPanel({
                 {l.title}
               </span>
             ))}
-            <LabelPicker conversation={conversation} onToggleLabel={onToggleLabel} />
+            <LabelPicker conversation={conversation} onToggleLabel={onToggleLabel} buttonText="Adicionar etiqueta" />
           </div>
         </Accordion>
 
