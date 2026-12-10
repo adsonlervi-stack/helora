@@ -714,8 +714,11 @@ router.get("/channels/:id/whatsapp/history", async (req, res) => {
 router.post("/channels/:id/whatsapp/history", requireOwner, async (req, res) => {
   if (!(await loadWhatsAppChannel(req, res))) return;
   try {
+    // Empresa nova (sem conversas no Helora): o histórico só vem lendo o QR de novo.
+    // Desconecta primeiro, para a importação ficar "aguardando" e pegar o histórico da nova conexão.
+    const status = req.body?.reconnect ? await resetWhatsAppChannel(req.params.id, req.accountId) : null;
     const cfg = await requestHistoryImport(req.accountId, req.params.id);
-    res.json(cfg);
+    res.json({ ...cfg, status });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
