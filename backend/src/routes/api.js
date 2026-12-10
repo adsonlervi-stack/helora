@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { WEBHOOK_EVENTS, emitEvent, invalidateWebhooks } from "../webhooks.js";
-import { supabase as whDb } from "../config/db.js";
+import { supabase as whDb, mergeDuplicateConversations } from "../config/db.js";
 import multer from "multer";
 import {
   listConversations,
@@ -836,8 +836,9 @@ router.post("/contacts/import", async (req, res) => {
       .map((c) => ({ phone: c.phone || c.externalId.split("@")[0], pushName: /^\+?[\d\s().-]+$/.test(c.name || "") || String(c.name || "").includes("@") ? null : c.name }));
     const r = await upsertContacts(req.accountId, channelId, fromConvs, "conversa");
     // Conversas passam a mostrar o nome salvo na agenda do celular
+    const merged = await mergeDuplicateConversations(req.accountId).catch(() => 0);
     const named = await applyContactNames(req.accountId).catch(() => 0);
-    res.json({ fromWhatsApp: received, fromConversations: r.created, named });
+    res.json({ fromWhatsApp: received, fromConversations: r.created, named, merged });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
