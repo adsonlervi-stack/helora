@@ -53,6 +53,7 @@ function inQueue(c, q, userId, viewAll) {
 }
 
 import HeloraMascot from "./HeloraMascot.jsx";
+import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
 const PLAT_LABEL = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Facebook", facebook: "Facebook", email: "E-mail", webchat: "Site" };
 
 export default function Sidebar({ conversations, selectedId, onSelect, onNewConversation, currentUserId, canSeeAll = false, className = "" }) {
@@ -76,8 +77,10 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
   const [showFilters, setShowFilters] = useState(false);
   const [labels, setLabels] = useState([]);
   const [departments, setDepartments] = useState([]);
-  const [labelFilter, setLabelFilter] = useState(null);
-  const [deptFilter, setDeptFilter] = useState(null);
+  // Filtros avançados (ficam salvos neste navegador)
+  const EMPTY_F = { sort: "recent", window: "all", depts: [], labels: [], agents: [], unanswered: false, unread: false };
+  const [f, setF] = useState(() => { try { return { ...EMPTY_F, ...JSON.parse(localStorage.getItem("helora_conv_filters") || "{}") }; } catch { return EMPTY_F; } });
+  useEffect(() => { try { localStorage.setItem("helora_conv_filters", JSON.stringify(f)); } catch {} }, [f]);
 
   useEffect(() => {
     getLabels().then(setLabels).catch(() => {});
@@ -101,8 +104,16 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
     const term = search.trim().toLowerCase();
     return conversations
       .filter((c) => inQueue(c, queue, currentUserId, viewAll))
-      .filter((c) => (labelFilter ? (c.labels || []).some((l) => l.id === labelFilter) : true))
-      .filter((c) => (deptFilter ? c.departmentId === deptFilter : true))
+      .filter((c) => (f.labels.length ? (c.labels || []).some((l) => f.labels.includes(l.id)) : true))
+      .filter((c) => (f.depts.length ? f.depts.includes(c.departmentId) : true))
+      .filter((c) => (f.agents.length ? f.agents.includes(c.assignedAgentId || "none") : true))
+      .filter((c) => (f.unread ? c.unread > 0 : true))
+      .filter((c) => (f.unanswered ? (c.lastDirection ? c.lastDirection === "in" : c.unread > 0) : true))
+      .filter((c) => {
+        if (f.window === "all") return true;
+        const open = c.lastMessageAt && Date.now() - new Date(c.lastMessageAt).getTime() < 24 * 3600e3;
+        return f.window === "open" ? open : !open;
+      })
       .filter((c) =>
         !term
           ? true
@@ -110,10 +121,23 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
             (c.externalId || "").includes(term.replace(/\D/g, "") || "§") ||
             (c.lastMessagePreview || "").toLowerCase().includes(term)
       );
-  }, [conversations, search, queue, labelFilter, deptFilter, currentUserId, viewAll]);
+  }, [conversations, search, queue, f, currentUserId, viewAll]);
+  const sorted = useMemo(() => {
+    const t = (c) => new Date(c.lastMessageAt || 0).getTime();
+    const l = [...filtered];
+    if (f.sort === "old") l.sort((a, b) => t(a) - t(b));
+    else if (f.sort === "unread") l.sort((a, b) => (b.unread > 0) - (a.unread > 0) || t(b) - t(a));
+    else if (f.sort === "name") l.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    return l;
+  }, [filtered, f.sort]);
+  const agentsInList = useMemo(() => {
+    const m = new Map();
+    conversations.forEach((c) => { if (c.assignedAgentId) m.set(c.assignedAgentId, c.assignedAgentName || "Atendente"); });
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [conversations]);
 
   const [moreQ, setMoreQ] = useState(false);
-  const activeFilters = (labelFilter ? 1 : 0) + (deptFilter ? 1 : 0);
+  const activeFilters = (f.sort !== "recent" ? 1 : 0) + (f.window !== "all" ? 1 : 0) + f.depts.length + f.labels.length + f.agents.length + (f.unanswered ? 1 : 0) + (f.unread ? 1 : 0);
 
   // Mais de um canal (número) na empresa: mostra em cada conversa por qual canal ela veio
   const multiChannel = new Set(conversations.map((c) => c.channelName || c.platform).filter(Boolean)).size > 1;
@@ -172,47 +196,32 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
           </button>
         )}
 
-        {showFilters && (
-          <div className="cv-filters">
-            {departments.length > 0 && (
-              <div className="cv-chip-row">
-                <span className="cv-chip-label">Setor</span>
-                {departments.map((d) => (
-                  <button
-                    key={d.id}
-                    className={`cv-chip ${deptFilter === d.id ? "active" : ""}`}
-                    onClick={() => setDeptFilter((cur) => (cur === d.id ? null : d.id))}
-                  >
-                    {d.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            {labels.length > 0 && (
-              <div className="cv-chip-row">
-                <span className="cv-chip-label">Etiqueta</span>
-                {labels.map((l) => (
-                  <button
-                    key={l.id}
-                    className={`cv-chip ${labelFilter === l.id ? "active" : ""}`}
-                    style={labelFilter === l.id ? { background: l.color, borderColor: l.color, color: "#fff" } : {}}
-                    onClick={() => setLabelFilter((cur) => (cur === l.id ? null : l.id))}
-                  >
-                    <span className="label-dot" style={{ background: l.color }} />
-                    {l.title}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!departments.length && !labels.length && (
-              <div className="cv-muted">Crie setores e etiquetas em Configurações para filtrar aqui.</div>
-            )}
+        {activeFilters > 0 && (
+          <div className="cv-active-filters">
+            <span>{activeFilters} filtro{activeFilters > 1 ? "s" : ""} ativo{activeFilters > 1 ? "s" : ""} · {sorted.length} conversa{sorted.length === 1 ? "" : "s"}</span>
+            <button onClick={() => setF(EMPTY_F)}>Limpar</button>
           </div>
         )}
       </div>
 
+      {showFilters && (
+        <FiltersSheet
+          f={f}
+          setF={setF}
+          empty={EMPTY_F}
+          departments={departments}
+          labels={labels}
+          agents={agentsInList}
+          canSeeAll={canSeeAll}
+          viewAll={viewAll}
+          toggleViewAll={toggleViewAll}
+          currentUserId={currentUserId}
+          onClose={() => setShowFilters(false)}
+        />
+      )}
+
       <div className="conversation-list cv-list">
-        {filtered.map((c) => {
+        {sorted.map((c) => {
           const pMeta = c.priority ? priorityMeta(c.priority) : null;
           const waiting = queue === "pending" && c.mode === "human" && !c.assignedAgentId;
           return (
@@ -229,7 +238,13 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
               </div>
               <div className="cv-body">
                 <div className="cv-row">
-                  <span className="cv-name">{c.name}</span>
+                  <span className="cv-name-wrap">
+                    <span className="cv-name">{c.name}</span>
+                    {(c.labels || []).slice(0, 2).map((l) => (
+                      <span key={l.id} className="cv-name-label" style={{ "--tag": l.color }} title={l.title}>{l.title}</span>
+                    ))}
+                    {(c.labels || []).length > 2 && <span className="cv-name-label more" title={(c.labels || []).slice(2).map((l) => l.title).join(", ")}>+{c.labels.length - 2}</span>}
+                  </span>
                   <span className="cv-time">{formatWhen(c.lastMessageAt)}</span>
                 </div>
                 <div className="cv-row">
@@ -248,11 +263,6 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
                   {multiChannel && (c.channelName || c.platform) && <span className={`cv-tag channel p-${c.platform || "whatsapp"}`} title={`${PLAT_LABEL[c.platform] || c.platform} · canal da conversa`}>{c.channelName || PLAT_LABEL[c.platform] || c.platform}</span>}
                   {c.departmentName && <span className="cv-tag neutral">{c.departmentName}</span>}
                   {c.assignedAgentName && <span className="cv-tag blue">{c.assignedAgentName}</span>}
-                  {(c.labels || []).slice(0, 2).map((l) => (
-                    <span key={l.id} className="cv-tag" style={{ "--tag": l.color }}>
-                      {l.title}
-                    </span>
-                  ))}
                   {queue === "pending" && c.mode === "bot" && <span className="cv-tag" style={{ "--tag": "#af52de" }}>Bot</span>}
                   {waiting && <span className="cv-tag warn">{waitingFor(c.lastMessageAt)}</span>}
                 </div>
@@ -272,5 +282,71 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
         )}
       </div>
     </aside>
+  );
+}
+
+
+/** Filtros avançados da lista de conversas. */
+function FiltersSheet({ f, setF, empty, departments, labels, agents, canSeeAll, viewAll, toggleViewAll, currentUserId, onClose }) {
+  const [d, setD] = useState(f);
+  const tog = (k, id) => setD((x) => ({ ...x, [k]: x[k].includes(id) ? x[k].filter((v) => v !== id) : [...x[k], id] }));
+  return (
+    <Sheet
+      title="Filtros avançados"
+      subtitle="Refine a lista de atendimentos exibidos"
+      onClose={onClose}
+      width={560}
+      footer={<><Button variant="secondary" onClick={() => setD(empty)}>Limpar tudo</Button><Button onClick={() => { setF(d); onClose(); }}>Filtrar</Button></>}
+    >
+      <Group title="Ordenação">
+        <Row label="Ordenar por">
+          <select value={d.sort} onChange={(e) => setD((x) => ({ ...x, sort: e.target.value }))}>
+            <option value="recent">Recentes primeiro</option>
+            <option value="old">Mais antigas primeiro</option>
+            <option value="unread">Não lidas primeiro</option>
+            <option value="name">Nome (A–Z)</option>
+          </select>
+        </Row>
+      </Group>
+      <Group title="Janela de conversa" hint="Aberta = teve mensagem nas últimas 24 horas (janela do WhatsApp).">
+        <Row label="Estado da janela">
+          <select value={d.window} onChange={(e) => setD((x) => ({ ...x, window: e.target.value }))}>
+            <option value="all">Todas as janelas</option>
+            <option value="open">Abertas (últimas 24 h)</option>
+            <option value="closed">Fechadas (mais de 24 h)</option>
+          </select>
+        </Row>
+      </Group>
+      {canSeeAll && (
+        <Group title="Escopo">
+          <Row label="(Gestor) Visualizar todos"><Switch checked={viewAll} onChange={toggleViewAll} /></Row>
+        </Group>
+      )}
+      {departments.length > 0 && (
+        <Group title="Departamento">
+          <div className="cvf-chips">
+            {departments.map((x) => <button type="button" key={x.id} className={`cvf-chip ${d.depts.includes(x.id) ? "on" : ""}`} onClick={() => tog("depts", x.id)}>{x.name}</button>)}
+          </div>
+        </Group>
+      )}
+      {labels.length > 0 && (
+        <Group title="Etiquetas">
+          <div className="cvf-chips">
+            {labels.map((l) => <button type="button" key={l.id} className={`cvf-chip ${d.labels.includes(l.id) ? "on" : ""}`} style={{ "--c": l.color }} onClick={() => tog("labels", l.id)}><i style={{ background: l.color }} />{l.title}</button>)}
+          </div>
+        </Group>
+      )}
+      <Group title="Usuários">
+        <div className="cvf-chips">
+          <button type="button" className={`cvf-chip ${d.agents.includes(currentUserId) ? "on" : ""}`} onClick={() => tog("agents", currentUserId)}>Somente o meu</button>
+          <button type="button" className={`cvf-chip ${d.agents.includes("none") ? "on" : ""}`} onClick={() => tog("agents", "none")}>Sem atendente</button>
+          {agents.filter(([id]) => id !== currentUserId).map(([id, name]) => <button type="button" key={id} className={`cvf-chip ${d.agents.includes(id) ? "on" : ""}`} onClick={() => tog("agents", id)}>{name}</button>)}
+        </div>
+      </Group>
+      <Group title="Comportamento">
+        <Row label="Somente não respondidos"><Switch checked={d.unanswered} onChange={(v) => setD((x) => ({ ...x, unanswered: v }))} /></Row>
+        <Row label="Somente com mensagens não lidas"><Switch checked={d.unread} onChange={(v) => setD((x) => ({ ...x, unread: v }))} /></Row>
+      </Group>
+    </Sheet>
   );
 }

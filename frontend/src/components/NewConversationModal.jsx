@@ -19,11 +19,35 @@ const realName = (c) => {
   return n.replace(/[^A-Za-zÀ-ÿ]/g, "").length >= 2 ? n : "";
 };
 
+// DDI com bandeira (o número fica separado, sem precisar digitar o 55)
+const DDIS = [
+  ["55", "🇧🇷", "Brasil"], ["351", "🇵🇹", "Portugal"], ["1", "🇺🇸", "EUA / Canadá"], ["54", "🇦🇷", "Argentina"],
+  ["595", "🇵🇾", "Paraguai"], ["598", "🇺🇾", "Uruguai"], ["56", "🇨🇱", "Chile"], ["57", "🇨🇴", "Colômbia"],
+  ["51", "🇵🇪", "Peru"], ["591", "🇧🇴", "Bolívia"], ["52", "🇲🇽", "México"], ["34", "🇪🇸", "Espanha"],
+  ["39", "🇮🇹", "Itália"], ["44", "🇬🇧", "Reino Unido"], ["49", "🇩🇪", "Alemanha"], ["33", "🇫🇷", "França"],
+  ["244", "🇦🇴", "Angola"], ["258", "🇲🇿", "Moçambique"]
+];
+const splitPhone = (p) => {
+  const d = String(p || "").replace(/\D/g, "");
+  const hit = [...DDIS].sort((a, b) => b[0].length - a[0].length).find(([c]) => d.startsWith(c) && d.length > c.length + 6);
+  return hit ? [hit[0], d.slice(hit[0].length)] : ["55", d.startsWith("55") ? d.slice(2) : d];
+};
+const maskLocal = (ddi, d) => {
+  if (ddi !== "55") return d;
+  if (d.length <= 2) return d ? `(${d}` : "";
+  const a = d.slice(0, 2), r = d.slice(2, 11);
+  if (r.length <= 4) return `(${a}) ${r}`;
+  const cut = r.length === 9 ? 5 : 4;
+  return `(${a}) ${r.slice(0, cut)}-${r.slice(cut)}`;
+};
+
 /** Iniciar atendimento: escolhe um contato (ou digita o número). Mensagem e anexos são opcionais. */
 export default function NewConversationModal({ onClose, onStarted, initialContact }) {
   const [search, setSearch] = useState("");
   const [contacts, setContacts] = useState([]);
-  const [phone, setPhone] = useState(initialContact?.phone || "55");
+  const [[ddi, local], setParts] = useState(() => splitPhone(initialContact?.phone || ""));
+  const phone = `${ddi}${local}`;
+  const setPhone = (p) => setParts(splitPhone(p));
   const [name, setName] = useState(initialContact ? realName(initialContact) : "");
   const [text, setText] = useState(initialContact?.text || "");
   const [files, setFiles] = useState([]);
@@ -35,7 +59,7 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
   const [chans, setChans] = useState([]);
   const [channelId, setChannelId] = useState("");
   const [tplV, setTplV] = useState(null);
-  useEffect(() => { getChannels().then((l) => { const w = l.filter((c) => c.platform === "whatsapp"); setChans(w); }).catch(() => {}); }, []);
+  useEffect(() => { getChannels().then((l) => { const w = l.filter((c) => c.platform === "whatsapp"); setChans(w); if (w.length === 1) setChannelId(w[0].id); }).catch(() => {}); }, []);
   const isCloud = chans.find((c) => c.id === channelId)?.provider === "cloud";
   useEffect(() => { getDepartments().then((l) => { setDepartments(l); if (l.length === 1) setDepartmentId(l[0].id); }).catch(() => {}); }, []);
 
@@ -66,7 +90,7 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
     setBusy(false);
   };
   const [step, setStep] = useState(1);
-  const canNext = channelId && phone.length >= 12 && !(departments.length > 0 && !departmentId);
+  const canNext = channelId && local.length >= 8 && !(departments.length > 0 && !departmentId);
   const label = isCloud ? "Escolher template" : text.trim() || files.length ? "Iniciar e enviar" : "Abrir conversa";
   const chan = chans.find((c) => c.id === channelId);
 
@@ -109,7 +133,14 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
             </div>
             <div className="nc-right">
               <div className="nc-two">
-                <label className="nc-f"><span>WhatsApp <i>*</i></span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="5584999998888" /></label>
+                <label className="nc-f nc-phone"><span>WhatsApp <i>*</i></span>
+                  <div className="nc-phone-row">
+                    <select value={ddi} onChange={(e) => setParts([e.target.value, local])} aria-label="DDI do país">
+                      {DDIS.map(([c, f, n]) => <option key={c} value={c}>{f} +{c} {n}</option>)}
+                    </select>
+                    <input value={maskLocal(ddi, local)} onChange={(e) => setParts([ddi, e.target.value.replace(/\D/g, "").slice(0, 13)])} inputMode="numeric" placeholder={ddi === "55" ? "(84) 99999-8888" : "Número com DDD"} />
+                  </div>
+                </label>
                 <label className="nc-f"><span>Nome</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Opcional" /></label>
               </div>
               <div className="nc-two">

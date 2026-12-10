@@ -354,7 +354,7 @@ function AttendanceTab() {
 
 function CannedResponsesTab({ canManage }) {
   const [items, setItems] = useState([]);
-  const [personal, setPersonal] = useState(!canManage);
+  const [personal, setPersonal] = useState(true);
   const [err, setErr] = useState(null);
   const [shortCode, setShortCode] = useState("");
   const [content, setContent] = useState("");
@@ -412,14 +412,10 @@ function CannedResponsesTab({ canManage }) {
         />
         <button type="submit">Adicionar</button>
       </form>
-      {canManage ? (
-        <label className="bh-switch" style={{ margin: "4px 0 10px" }}>
-          <input type="checkbox" checked={personal} onChange={(e) => setPersonal(e.target.checked)} />
-          <span>Só para mim (desmarcado = toda a equipe vê)</span>
-        </label>
-      ) : (
-        <p className="cv-muted" style={{ margin: "4px 0 10px" }}>As respostas que você cria aqui são só suas.</p>
-      )}
+      <label className="bh-switch" style={{ margin: "4px 0 10px" }}>
+        <input type="checkbox" checked={!personal} onChange={(e) => setPersonal(!e.target.checked)} />
+        <span>Para toda a equipe (desmarcado = só para mim)</span>
+      </label>
       {err && <div className="admin-feedback error">{err}</div>}
 
       <div>

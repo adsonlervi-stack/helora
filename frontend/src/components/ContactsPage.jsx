@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Search, Download, UserPlus, MessageCircle, Pencil, Trash2, X } from "lucide-react";
-import { getContactsPage, createContactApi, updateContactApi, removeContactApi, importContactsApi } from "../api.js";
+import { Search, Download, UserPlus, MessageCircle, Pencil, Trash2, X, FileSpreadsheet } from "lucide-react";
+import { getContactsPage, createContactApi, updateContactApi, removeContactApi, importContactsApi, api } from "../api.js";
 import Avatar from "./Avatar.jsx";
 
 const fmtPhone = (d) => {
@@ -79,6 +79,24 @@ function ContactEditor({ contact, onClose, onSaved, canDelete }) {
 }
 
 export default function ContactsPage({ onStartConversation, canDelete }) {
+  const [exporting, setExporting] = useState(false);
+  // Baixa a agenda inteira em planilha (CSV com ";" — abre direto no Excel em português)
+  const exportContacts = async () => {
+    setExporting(true);
+    try {
+      const r = await api.get("/contacts/export", { responseType: "blob" });
+      const url = URL.createObjectURL(r.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `contatos-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (e) {
+      alert(e.response?.data?.error || "Não foi possível exportar agora.");
+    } finally {
+      setExporting(false);
+    }
+  };
   const [list, setList] = useState([]);
   const [kind, setKind] = useState("all");
   const [search, setSearch] = useState("");
@@ -137,6 +155,7 @@ export default function ContactsPage({ onStartConversation, canDelete }) {
         </div>
         <span className="pg-sp" />
         <div className="pg-search"><Search size={15} /><input placeholder="Buscar por nome ou número" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <button className="pg-btn" onClick={exportContacts} disabled={exporting} title="Baixa a agenda em planilha (abre no Excel e no Google Planilhas)"><FileSpreadsheet size={15} /> {exporting ? "Exportando…" : "Exportar agenda"}</button>
         <button className="pg-btn" onClick={runImport} disabled={importing}><Download size={15} /> {importing ? "Importando…" : "Importar do WhatsApp"}</button>
         <button className="pg-btn p" onClick={() => setEditing("new")}><UserPlus size={15} /> Novo contato</button>
       </div>

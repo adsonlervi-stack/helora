@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Tag, Plus } from "lucide-react";
 import { getLabels, createLabelApi } from "../api.js";
 
@@ -12,6 +13,26 @@ export default function LabelPicker({ conversation, onToggleLabel }) {
   const [newTitle, setNewTitle] = useState("");
   const [newColor, setNewColor] = useState(PRESET_COLORS[0]);
   const boxRef = useRef(null);
+  const menuRef = useRef(null);
+  const [pos, setPos] = useState(null);
+
+  // O menu abre "solto" na tela (por cima do painel), para não ficar cortado dentro do perfil do contato
+  const place = () => {
+    const r = boxRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const W = 300, H = 380;
+    const left = Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8));
+    const below = window.innerHeight - r.bottom > H + 12;
+    setPos(below ? { left, top: r.bottom + 6 } : { left, bottom: Math.max(8, window.innerHeight - r.top + 6) });
+  };
+  useEffect(() => {
+    if (!open) return;
+    place();
+    const h = () => place();
+    window.addEventListener("resize", h);
+    window.addEventListener("scroll", h, true);
+    return () => { window.removeEventListener("resize", h); window.removeEventListener("scroll", h, true); };
+  }, [open]);
 
   useEffect(() => {
     if (open) getLabels().then(setAllLabels).catch(console.error);
@@ -19,7 +40,8 @@ export default function LabelPicker({ conversation, onToggleLabel }) {
 
   useEffect(() => {
     function handleClickOutside(e) {
-      if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false);
+      if (boxRef.current?.contains(e.target) || menuRef.current?.contains(e.target)) return;
+      setOpen(false);
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -47,8 +69,8 @@ export default function LabelPicker({ conversation, onToggleLabel }) {
         <Tag size={16} />
       </button>
 
-      {open && (
-        <div className="label-picker-menu">
+      {open && pos && createPortal(
+        <div className="label-picker-menu floating" ref={menuRef} style={{ position: "fixed", zIndex: 4000, width: 300, maxHeight: 380, overflowY: "auto", right: "auto", ...pos }}>
           <div className="label-picker-title">Etiquetas</div>
           <div className="label-picker-list">
             {allLabels.map((label) => (
@@ -56,6 +78,7 @@ export default function LabelPicker({ conversation, onToggleLabel }) {
                 key={label.id}
                 className={`label-chip-toggle ${activeIds.has(label.id) ? "active" : ""}`}
                 style={{ "--chip-color": label.color }}
+                type="button"
                 onClick={() => onToggleLabel(label, !activeIds.has(label.id))}
               >
                 <span className="label-dot" style={{ background: label.color }} />
@@ -88,7 +111,8 @@ export default function LabelPicker({ conversation, onToggleLabel }) {
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -243,9 +243,13 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
           </button>
         )}
 
-        {deleted ? (
-          <div className="bubble-deleted"><Ban size={13} /> Mensagem apagada</div>
-        ) : (
+        {deleted && (
+          <div className="bubble-deleted">
+            <Ban size={13} /> {message.deletedBy === "cliente" ? "Apagada pelo cliente" : message.deletedBy === "celular" ? "Apagada pelo celular da empresa" : "Mensagem apagada"}
+            <span className="bubble-deleted-note"> · só a equipe vê</span>
+          </div>
+        )}
+        {false ? null : (
           <>
             {message.mediaUrl && message.mediaType === "image" && (
               <ChatImage src={message.mediaUrl} />
@@ -303,6 +307,7 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
 
         <span className="bubble-meta">
           {authorLabel ? `${authorLabel} · ` : ""}
+          {message.extra?.edited && <span className="bubble-edited" title={message.extra.originalText ? `Antes: ${message.extra.originalText}` : ""}>Editada · </span>}
           {formatTime(message.timestamp)}
           {message.direction === "out" && !deleted && <Ticks status={message.status} />}
         </span>
@@ -674,7 +679,7 @@ function NewQuickReplySheet({ initial, onClose, onCreated }) {
           <textarea rows={4} value={content} placeholder="Olá {nome}, tudo bem?" onChange={(e) => setContent(e.target.value)} />
         </Row>
       </Group>
-      <Group hint="Use {nome} para o primeiro nome do cliente. Só o gestor cria respostas para a equipe; as dos demais ficam só para quem criou.">
+      <Group hint="Use {nome} para o primeiro nome do cliente. Marcando “Para toda a equipe”, a resposta fica salva na empresa e todos veem.">
         <Row label="Para toda a equipe">
           <Switch checked={team} onChange={setTeam} />
         </Row>
@@ -1040,7 +1045,9 @@ export default function ChatWindow({
           <button className="chat-who" onClick={() => setPanelOpen((v) => !v)} title="Abrir / fechar dados do cliente">
           <Avatar name={conversation.name} url={conversation.avatarUrl} size={40} zoomable group={conversation.isGroup} />
           <div>
-            <div className="chat-header-name">{conversation.name}{cloudCh && !cloudCh.windowOpen && <span className="wat-out">Fora da janela de 24h</span>}</div>
+            <div className="chat-header-name">{conversation.name}{(conversation.labels || []).slice(0, 3).map((l) => (
+              <span key={l.id} className="cv-name-label head" style={{ "--tag": l.color }} title={l.title}>{l.title}</span>
+            ))}{cloudCh && !cloudCh.windowOpen && <span className="wat-out">Fora da janela de 24h</span>}</div>
             <div className="chat-header-platform">
               {clientTyping && <span className="header-typing">{clientTyping === "recording" ? "gravando áudio…" : "digitando…"} · </span>}
               {conversation.isGroup && <><Users size={12} style={{ verticalAlign: -2 }} /> Grupo · </>}
@@ -1116,7 +1123,7 @@ export default function ChatWindow({
         </div>
       </div>
 
-      {conversation.labels && conversation.labels.length > 0 && (
+      {conversation.labels && conversation.labels.length > 3 && (
         <div className="chat-labels-row">
           {conversation.labels.map((l) => (
             <span key={l.id} className="label-chip" style={{ "--chip-color": l.color }}>
