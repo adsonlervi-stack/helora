@@ -457,10 +457,87 @@ async function saveHistoryImport(accountId, channelId, cfg) {
     { onConflict: "account_id,provider" }
   );
 }
-export async function requestHistoryImport(accountId, channelId, days = 90) {
-  const cfg = { days: Math.min(365, Math.max(1, Number(days) || 90)), status: "pending", requestedAt: new Date().toISOString(), imported: 0, conversations: 0 };
+export const HISTORY_DAYS = 15;
+// Importação em andamento por canal (com o número conectado): contadores ficam aqui e vão para o banco aos poucos
+const histJobs = new Map(); // channelId -> { accountId, since, imported, conversations, done, total, stop }
+
+/**
+ * Pede a importação dos últimos 15 dias.
+ * - Número conectado: começa na hora, sem desconectar (pede ao celular conversa por conversa).
+ * - Número desconectado: fica "pending" e começa sozinho quando o número conectar.
+ */
+export async function requestHistoryImport(accountId, channelId) {
+  const connected = connections.get(channelId)?.status === "connected";
+  const cfg = { days: HISTORY_DAYS, mode: "ondemand", status: connected ? "running" : "pending", requestedAt: new Date().toISOString(), imported: 0, conversations: 0, done: 0, total: 0 };
   await saveHistoryImport(accountId, channelId, cfg);
+  if (connected) startOnDemandImport(channelId, accountId, cfg);
   return cfg;
+}
+
+/**
+ * Importa o histórico com o número conectado: para cada conversa com movimento nos últimos 15 dias,
+ * pede ao celular as 50 mensagens anteriores à mais antiga que o Helora tem, e repete até cobrir os 15 dias.
+ * As mensagens chegam pelo evento de histórico (ON_DEMAND) e entram sem duplicar, sem notificar e sem bot.
+ */
+function startOnDemandImport(channelId, accountId, cfg) {
+  if (histJobs.has(channelId)) return;
+  const since = Date.now() - HISTORY_DAYS * 86400000;
+  const job = { accountId, since, imported: cfg.imported || 0, conversations: cfg.conversations || 0, done: 0, total: 0, stop: false };
+  histJobs.set(channelId, job);
+  const save = (extra = {}) => saveHistoryImport(accountId, channelId, { ...cfg, imported: job.imported, conversations: job.conversations, done: job.done, total: job.total, updatedAt: new Date().toISOString(), ...extra }).catch(() => {});
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const oldestOf = async (convId) => (await supabase.from("messages").select("whatsapp_message_id, timestamp, direction")
+    .eq("conversation_id", convId).not("whatsapp_message_id", "is", null).order("timestamp", { ascending: true }).limit(1).maybeSingle()).data;
+
+  (async () => {
+    const { data: convs } = await supabase.from("conversations").select("id, external_id")
+      .eq("account_id", accountId).eq("channel_id", channelId).eq("platform", "whatsapp")
+      .gte("last_message_at", new Date(since).toISOString()).order("last_message_at", { ascending: false }).limit(400);
+    const list = (convs || []).filter((c) => c.external_id && !c.external_id.endsWith("@newsletter") && !c.external_id.endsWith("@broadcast"));
+    job.total = list.length;
+    await save({ status: "running" });
+    console.log(`[Histórico] ${channelId}: importando ${HISTORY_DAYS} dias de ${list.length} conversa(s) com o número conectado`);
+    for (const c of list) {
+      if (job.stop) break;
+      for (let round = 0; round < 8; round++) {
+        const oldest = await oldestOf(c.id);
+        if (!oldest || new Date(oldest.timestamp).getTime() <= since) break; // já cobre os 15 dias (ou não há ponto de partida)
+        const sock = liveSock(channelId); // para se o número cair
+        await sock.fetchMessageHistory(50, { remoteJid: c.external_id, id: oldest.whatsapp_message_id, fromMe: oldest.direction === "out" }, Math.floor(new Date(oldest.timestamp).getTime() / 1000));
+        // Espera a resposta do celular chegar e ser gravada
+        let moved = false;
+        for (let w = 0; w < 6 && !moved; w++) {
+          await sleep(1500);
+          const now = await oldestOf(c.id);
+          moved = now && now.whatsapp_message_id !== oldest.whatsapp_message_id;
+        }
+        if (!moved) break; // o celular não tem mais mensagens antigas dessa conversa
+        await sleep(800);
+      }
+      job.done++;
+      if (job.done % 10 === 0) await save();
+      await sleep(1000); // devagar, para não sobrecarregar o celular
+    }
+  })()
+    .then(async () => {
+      await save({ status: "done", finishedAt: new Date().toISOString() });
+      console.log(`[Histórico] ${channelId}: concluído, ${job.imported} mensagens em ${job.conversations} conversa(s)`);
+    })
+    .catch(async (err) => {
+      console.warn(`[Histórico] ${channelId}: parou (${err.message}). Continua quando o número reconectar.`);
+      await save({ status: "pending", lastError: err.message });
+    })
+    .finally(() => histJobs.delete(channelId));
+}
+
+/** Chamado quando o número conecta: retoma a importação pendente. */
+async function resumeHistoryImport(channelId, accountId) {
+  const cfg = await getHistoryImport(accountId, channelId).catch(() => null);
+  if (!cfg || !(cfg.status === "pending" || cfg.status === "running")) return;
+  // Dá um tempo para o WhatsApp terminar a sincronização inicial da conexão
+  setTimeout(() => {
+    if (connections.get(channelId)?.status === "connected") startOnDemandImport(channelId, accountId, { ...cfg, days: HISTORY_DAYS, mode: "ondemand" });
+  }, 45000);
 }
 
 const HIST_TEXT = (inner) => {
@@ -624,7 +701,9 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   const version = await waVersion();
   const hist = await getHistoryImport(accountId, channelId).catch(() => null);
   // noFullHistory: o WhatsApp recusou o modo "computador" antes do QR; tenta no modo normal
-  const wantsFull = !noFullHistory && hist?.status === "pending" && !state.creds.registered;
+  // O modo "computador" (histórico completo na leitura do QR) era recusado pelo WhatsApp (erro 428).
+  // A importação agora é feita com o número já conectado, então ele fica desligado.
+  const wantsFull = false && !noFullHistory && hist?.status === "pending" && !state.creds.registered;
 
   const sock = makeWASocket({
     version,
@@ -690,14 +769,17 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   on("messaging-history.set", async ({ contacts, messages, syncType, isLatest, progress }) => {
     saveContacts(contacts);
     try {
-      const cfg = await getHistoryImport(accountId, channelId);
-      const onDemand = syncType === 6; // pedido "Carregar mensagens antigas" (ON_DEMAND)
-      if (!onDemand && !(cfg && (cfg.status === "pending" || cfg.status === "running"))) return;
-      const r = await importHistoryMessages(sock, accountId, channelId, messages, { days: cfg?.days || 90 });
-      if (cfg && !onDemand) {
-        const next = { ...cfg, status: isLatest || progress === 100 ? "done" : "running", imported: (cfg.imported || 0) + r.imported, conversations: (cfg.conversations || 0) + r.conversations, updatedAt: new Date().toISOString() };
-        if (next.status === "done") next.finishedAt = new Date().toISOString();
-        await saveHistoryImport(accountId, channelId, next);
+      const onDemand = syncType === 6; // pedido ao celular (importação ou "Carregar mensagens antigas")
+      const job = histJobs.get(channelId);
+      const cfg = job ? null : await getHistoryImport(accountId, channelId);
+      const importing = !!job || (cfg && (cfg.status === "pending" || cfg.status === "running"));
+      if (!onDemand && !importing) return;
+      // Importação: 15 dias. "Carregar mensagens antigas" dentro da conversa: até 90 dias.
+      const r = await importHistoryMessages(sock, accountId, channelId, messages, { days: importing ? HISTORY_DAYS : 90 });
+      if (job) { job.imported += r.imported; job.conversations += r.conversations; }
+      else if (cfg && importing && r.imported) {
+        // Histórico que o WhatsApp manda sozinho ao ler o QR: só soma (quem encerra é a importação conversa por conversa)
+        await saveHistoryImport(accountId, channelId, { ...cfg, imported: (cfg.imported || 0) + r.imported, conversations: (cfg.conversations || 0) + r.conversations, updatedAt: new Date().toISOString() });
       }
       if (r.imported) console.log(`[Histórico] ${channelId}: +${r.imported} mensagens em ${r.conversations} conversa(s)`);
     } catch (err) {
@@ -757,6 +839,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       await publishStatus(channelId);
       waUp(channelId, conn.phone ? `+${conn.phone}` : channelId);
       console.log(`[WhatsApp] Dispositivo ${channelId} conectado (${conn.phone}).`);
+      resumeHistoryImport(channelId, accountId).catch(() => {});
       // O mesmo número não pode ficar em dois canais: cada mensagem chegava duas vezes (duplicava,
       // o robô respondia em dobro e a criação de conversa batia uma na outra). Fica o canal mais antigo.
       blockDuplicateNumber(channelId, conn).catch((e) => console.warn("[WhatsApp] checagem de número repetido:", e.message));
