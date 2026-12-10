@@ -801,6 +801,30 @@ router.get("/contacts", async (req, res) => {
   }
 });
 
+// Exporta a agenda de contatos (planilha CSV que abre no Excel / Google Planilhas)
+router.get("/contacts/export", async (req, res) => {
+  try {
+    const rows = [];
+    for (let from = 0; from < 200000; from += 1000) {
+      const { data, error } = await whDb.from("contacts").select("name, push_name, phone, email, notes, source, created_at")
+        .eq("account_id", req.accountId).order("name", { nullsFirst: false }).range(from, from + 999);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    const cell = (v) => { const t = String(v ?? "").replace(/\r?\n/g, " ").trim(); return /[";]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const fmtPhone = (p) => { const d = String(p || ""); return d.startsWith("55") && d.length >= 12 ? `+55 (${d.slice(2, 4)}) ${d.slice(4, -4)}-${d.slice(-4)}` : d ? `+${d}` : ""; };
+    const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "");
+    const head = ["Nome", "Telefone", "Telefone (só números)", "Nome no WhatsApp", "E-mail", "Observações", "Origem", "Cadastrado em"];
+    const lines = [head.join(";"), ...rows.map((r) => [r.name || r.push_name || "", fmtPhone(r.phone), r.phone || "", r.push_name || "", r.email || "", r.notes || "", r.source || "", fmtDate(r.created_at)].map(cell).join(";"))];
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="contatos-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send("\ufeff" + lines.join("\r\n"));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.post("/contacts", async (req, res) => {
   const phone = onlyDigits(req.body?.phone);
   if (phone.length < 10) return res.status(400).json({ error: "Telefone inválido. Use DDI + DDD + número." });
@@ -2087,10 +2111,11 @@ router.post("/canned-responses", async (req, res) => {
   if (!shortCode || !content) {
     return res.status(400).json({ error: "shortCode e content são obrigatórios" });
   }
-  // Atendente só cria respostas pessoais; gestor escolhe (empresa ou só para ele).
-  const personal = req.role !== "owner" && !req.isSuperAdmin ? true : !!req.body.personal;
+  // Quem cria escolhe: só para si ou para toda a empresa (marcou "para toda a equipe" = salva na empresa).
+  const personal = req.body.personal === undefined ? false : !!req.body.personal;
   try {
-    res.json(await createCannedResponse({ accountId: req.accountId, shortCode, content, ownerId: personal ? req.userId : null }));
+    const created = await createCannedResponse({ accountId: req.accountId, shortCode, content, ownerId: personal ? req.userId : null });
+    res.json(created);
   } catch (err) {
     res.status(400).json({ error: /owner_id/.test(err.message) ? "Rode a migration 017 no Supabase." : err.message });
   }
