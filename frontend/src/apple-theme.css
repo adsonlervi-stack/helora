@@ -4595,3 +4595,52 @@ body .message-list .bubble-row.out + .bubble-row.in { margin-top: 8px; }
 .lb-custom { background: conic-gradient(#ff3b30, #ffcc00, #34c759, #5ac8fa, #0a84ff, #af52de, #ff2d55, #ff3b30); color: #fff; overflow: hidden; }
 .lb-custom input[type=color] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
 @media (max-width: 700px) { .lb-page .lb-head { flex-direction: column; } }
+
+/* ===== Tiques: lida em azul (igual ao WhatsApp) ===== */
+.bubble-meta .tick { color: #8e8e93; flex: none; }
+.bubble-meta .tick.read { color: #34b7f1 !important; }
+.bubble-meta .tick.failed { color: #ff3b30; }
+/* Mensagem apagada: a equipe continua vendo o conteúdo, mais apagado */
+.bubble.deleted { opacity: 1; }
+.bubble.deleted > *:not(.bubble-deleted):not(.bubble-meta) { opacity: .55; }
+.bubble-deleted { display: flex; align-items: center; gap: 6px; font-style: italic; font-size: 12px; color: #d94f4f; margin-bottom: 4px; }
+.bubble-deleted-note { color: #8e8e93; font-style: normal; }
+.bubble-edited { font-style: italic; opacity: .8; cursor: help; }
+
+/* ===== Canais: último sinal ===== */
+.ch3-signal { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #6e6e73; margin: 2px 0 8px; }
+.ch3-signal i { width: 7px; height: 7px; border-radius: 50%; background: #34c759; box-shadow: 0 0 0 3px rgba(52,199,89,.15); }
+.ch3-signal.bad { color: #c62828; font-weight: 500; }
+.ch3-signal.bad i { background: #ff3b30; box-shadow: 0 0 0 3px rgba(255,59,48,.15); }
+
+/* ===== Etiqueta ao lado do nome do contato ===== */
+.cv-name-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; overflow: hidden; }
+.cv-name-wrap .cv-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-name-label { flex: none; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 600; line-height: 16px; padding: 0 7px; border-radius: 999px; color: var(--tag, #6e6e73); background: color-mix(in srgb, var(--tag, #8e8e93) 14%, transparent); border: 1px solid color-mix(in srgb, var(--tag, #8e8e93) 30%, transparent); }
+.cv-name-label.more { --tag: #8e8e93; }
+.cv-name-label.head { font-size: 11.5px; line-height: 19px; margin-left: 8px; vertical-align: middle; display: inline-block; max-width: 140px; }
+
+/* Menu de etiquetas solto na tela (perfil do contato e conversa) */
+.label-picker-menu.floating { background: #fff; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06); padding: 12px; margin: 0; }
+.label-picker-menu.floating .label-picker-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 210px; overflow-y: auto; }
+
+/* Nova conversa: DDI separado do número */
+.nc-phone-row { display: flex; gap: 6px; }
+.nc-phone-row select { flex: 0 0 128px; min-width: 0; }
+.nc-phone-row input { flex: 1; min-width: 0; }
+.nc-two:has(.nc-phone) { grid-template-columns: 1.4fr 1fr; }
+.nc-right textarea { min-height: 110px; }
+
+/* ===== Filtros avançados das conversas ===== */
+.cvf-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+.cvf-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(0,0,0,.12); background: #fff; color: #1d1d1f; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.cvf-chip i { width: 9px; height: 9px; border-radius: 50%; }
+.cvf-chip.on { background: #0071e3; border-color: #0071e3; color: #fff; }
+.cv-active-filters { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 2px 0; font-size: 12px; color: #6e6e73; }
+.cv-active-filters button { border: 0; background: none; color: #0071e3; font: inherit; font-size: 12px; cursor: pointer; padding: 2px 4px; }
+
+/* ===== Caixas de texto: tamanho confortável por padrão (sem precisar puxar o canto) ===== */
+body textarea:not([rows="1"]) { min-height: 104px; resize: vertical; line-height: 1.45; }
+body textarea[rows="2"] { min-height: 76px; }
+body textarea[rows="5"], body textarea[rows="6"] { min-height: 140px; }
+body textarea[rows="7"], body textarea[rows="8"], body textarea[rows="9"] { min-height: 180px; }
