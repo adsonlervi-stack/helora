@@ -1162,10 +1162,20 @@ export async function listLabels(accountId) {
   return data;
 }
 
+/** Já existe etiqueta com esse nome (sem diferenciar maiúsculas/minúsculas)? */
+async function labelNameTaken(accountId, title, exceptId = null) {
+  const { data } = await supabase.from("labels").select("id, title").eq("account_id", accountId).ilike("title", title.replace(/[%_\\]/g, "\\$&"));
+  return (data || []).some((l) => l.id !== exceptId && l.title.toLowerCase() === title.toLowerCase());
+}
+
+/** Cria etiqueta mantendo o nome como foi digitado (maiúsculas e minúsculas). */
 export async function createLabel({ accountId, title, color }) {
+  const name = String(title || "").trim().replace(/\s+/g, " ").slice(0, 40);
+  if (!name) throw Object.assign(new Error("Dê um nome para a etiqueta."), { status: 400 });
+  if (await labelNameTaken(accountId, name)) throw Object.assign(new Error("Já existe uma etiqueta com esse nome."), { status: 400 });
   const { data, error } = await supabase
     .from("labels")
-    .insert({ account_id: accountId, title: title.toLowerCase(), color: color || "#2b82ea" })
+    .insert({ account_id: accountId, title: name, color: color || "#2b82ea" })
     .select()
     .single();
   if (error) throw error;
@@ -1174,7 +1184,12 @@ export async function createLabel({ accountId, title, color }) {
 
 export async function updateLabel(accountId, id, { title, color } = {}) {
   const patch = {};
-  if (title !== undefined) patch.title = String(title).trim().toLowerCase();
+  if (title !== undefined) {
+    const name = String(title).trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!name) throw Object.assign(new Error("Dê um nome para a etiqueta."), { status: 400 });
+    if (await labelNameTaken(accountId, name, id)) throw Object.assign(new Error("Já existe uma etiqueta com esse nome."), { status: 400 });
+    patch.title = name;
+  }
   if (color !== undefined) patch.color = color;
   const { data, error } = await supabase.from("labels").update(patch).eq("account_id", accountId).eq("id", id).select().single();
   if (error) throw error;
