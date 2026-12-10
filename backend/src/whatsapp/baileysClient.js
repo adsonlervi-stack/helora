@@ -495,6 +495,12 @@ function startOnDemandImport(channelId, accountId, cfg) {
       .gte("last_message_at", new Date(since).toISOString()).order("last_message_at", { ascending: false }).limit(400);
     const list = (convs || []).filter((c) => c.external_id && !c.external_id.endsWith("@newsletter") && !c.external_id.endsWith("@broadcast"));
     job.total = list.length;
+    if (!list.length) {
+      // Empresa nova: o Helora ainda não tem conversas deste número para puxar uma a uma.
+      // O histórico só vem lendo o QR de novo (o WhatsApp manda as conversas recentes na conexão).
+      job.needQr = true;
+      return;
+    }
     await save({ status: "running" });
     console.log(`[Histórico] ${channelId}: importando ${HISTORY_DAYS} dias de ${list.length} conversa(s) com o número conectado`);
     for (const c of list) {
@@ -520,6 +526,11 @@ function startOnDemandImport(channelId, accountId, cfg) {
     }
   })()
     .then(async () => {
+      if (job.needQr) {
+        await save({ status: "pending", needQr: true });
+        console.log(`[Histórico] ${channelId}: nenhuma conversa no Helora ainda; aguardando nova leitura do QR`);
+        return;
+      }
       await save({ status: "done", finishedAt: new Date().toISOString() });
       console.log(`[Histórico] ${channelId}: concluído, ${job.imported} mensagens em ${job.conversations} conversa(s)`);
     })
@@ -534,6 +545,7 @@ function startOnDemandImport(channelId, accountId, cfg) {
 async function resumeHistoryImport(channelId, accountId) {
   const cfg = await getHistoryImport(accountId, channelId).catch(() => null);
   if (!cfg || !(cfg.status === "pending" || cfg.status === "running")) return;
+  if (cfg.needQr) cfg.needQr = false; // reconectou: o histórico da conexão já chegou; agora completa conversa por conversa
   // Dá um tempo para o WhatsApp terminar a sincronização inicial da conexão
   setTimeout(() => {
     if (connections.get(channelId)?.status === "connected") startOnDemandImport(channelId, accountId, { ...cfg, days: HISTORY_DAYS, mode: "ondemand" });
