@@ -1241,9 +1241,10 @@ router.post("/conversations/:id/status", async (req, res) => {
   const csatOn = (await getAccountSettings(req.accountId).catch(() => ({ csatEnabled: true }))).csatEnabled;
   if (status === "resolved" && before.status !== "resolved" && csatOn && req.body?.csat !== false && !conversation.isGroup) {
     try {
+      let csatWaId = null;
       if (conversation.platform === "whatsapp") {
         const channelId = conversation.channelId || (await getPrimaryWhatsAppChannel(req.accountId));
-        if (channelId) await sendWhatsAppMessage(channelId, conversation.externalId, CSAT_PROMPT_TEXT);
+        if (channelId) csatWaId = await sendWhatsAppMessage(channelId, conversation.externalId, CSAT_PROMPT_TEXT);
       } else {
         const channel = await getChannelForAccount(req.accountId, conversation.platform);
         if (channel) {
@@ -1255,7 +1256,9 @@ router.post("/conversations/:id/status", async (req, res) => {
         conversationId: conversation.id,
         direction: "out",
         author: "bot",
-        text: CSAT_PROMPT_TEXT
+        text: CSAT_PROMPT_TEXT,
+        // Com o ID do WhatsApp, a cópia que volta do celular não vira uma segunda mensagem no painel
+        ...(csatWaId ? { whatsappMessageId: csatWaId, status: "sent" } : {})
       });
       await updateConversation(req.accountId, conversation.id, {
         awaitingCsat: true,
