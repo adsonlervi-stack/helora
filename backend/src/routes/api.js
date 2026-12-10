@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { WEBHOOK_EVENTS, emitEvent, invalidateWebhooks } from "../webhooks.js";
-import { supabase as whDb, mergeDuplicateConversations } from "../config/db.js";
+import { supabase as whDb, mergeDuplicateConversations, dedupeContacts } from "../config/db.js";
 import multer from "multer";
 import {
   listConversations,
@@ -837,6 +837,7 @@ router.post("/contacts/import", async (req, res) => {
     const r = await upsertContacts(req.accountId, channelId, fromConvs, "conversa");
     // Conversas passam a mostrar o nome salvo na agenda do celular
     const merged = await mergeDuplicateConversations(req.accountId).catch(() => 0);
+    await dedupeContacts(req.accountId).catch(() => 0);
     const named = await applyContactNames(req.accountId).catch(() => 0);
     res.json({ fromWhatsApp: received, fromConversations: r.created, named, merged });
   } catch (err) {
