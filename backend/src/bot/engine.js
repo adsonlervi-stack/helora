@@ -167,15 +167,18 @@ async function handleIncomingInner(accountId, conversation, rawText, send) {
   // que o cliente está respondendo.
   if (conversation.awaitingCsat) {
     const askedAt = conversation.flowVars?.__csatAt ? new Date(conversation.flowVars.__csatAt).getTime() : 0;
-    const expired = askedAt && Date.now() - askedAt > 5 * 60 * 1000;
+    // O cliente pode responder a nota bem depois (ex.: 11 min, horas): vale por 24h.
+    const expired = askedAt && Date.now() - askedAt > 24 * 60 * 60 * 1000;
     const csatText = stripSignature(rawText).trim();
-    const rating = parseInt(csatText, 10);
-    if (!expired && Number.isInteger(rating) && rating >= 1 && rating <= 5 && csatText.length <= 2) {
+    // Aceita "5", "5!", "nota 5", "5 ⭐", "5 estrelas"
+    const m = csatText.match(/^(?:nota\s*)?([1-5])(?:\s*(?:estrelas?|⭐️?)+)?\s*[!.]*$/i);
+    const rating = m ? parseInt(m[1], 10) : NaN;
+    if (!expired && Number.isInteger(rating)) {
       await addCsatResponse({ accountId, conversationId: conversation.id, rating });
       await updateConversation(accountId, conversation.id, { awaitingCsat: false });
       return CSAT_THANKS_TEXT;
     }
-    // Não respondeu a nota (ou passaram 5 min): não insiste — segue o atendimento normal.
+    // Não respondeu a nota (ou passaram 24h): não insiste — segue o atendimento normal.
     await updateConversation(accountId, conversation.id, { awaitingCsat: false }).catch(() => {});
     conversation.awaitingCsat = false;
   }
