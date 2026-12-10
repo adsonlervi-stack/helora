@@ -47,6 +47,11 @@ export function AwayForm({ kind, id, onSaved }) {
     catch (e) { notify(e?.response?.data?.error || "Erro ao salvar", "error"); }
     setBusy(false);
   };
+  if (kind === "channels") return (
+    <div className="away-form">
+      <div className="away-line"><div><b>Horário deste número</b><small>O horário de cada número agora é o do fluxo do canal: defina em Fluxos, na etapa de horário. Sem horário no fluxo, vale o horário da empresa. Conversas já abertas seguem o horário do atendente ou do setor.</small></div></div>
+    </div>
+  );
   return (
     <div className="away-form">
       <div className="away-line"><div><b>Mensagem de ausência</b><small>{kind === "users" ? "Vai para o cliente quando a conversa está com esta pessoa e ela está fora do horário dela (definido abaixo)." : kind === "channels" ? "Vai para quem escrever para este número fora do horário abaixo. Vale só para este canal; sem horário aqui, vale o horário da empresa." : "Vai quando a conversa está no setor, sem atendente, fora do horário do setor (definido abaixo)."}</small></div><Switch checked={!!v.enabled} onChange={(x) => setV({ ...v, enabled: x })} /></div>
