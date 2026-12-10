@@ -707,17 +707,15 @@ router.post("/channels/:id/whatsapp/reset", requireOwner, async (req, res) => {
   }
 });
 
-// Importar histórico de conversas (últimos N dias) — vale na próxima leitura do QR Code.
+// Importar histórico de conversas (últimos 15 dias). Com o número conectado começa na hora, sem desconectar.
 router.get("/channels/:id/whatsapp/history", async (req, res) => {
   try { res.json((await getHistoryImport(req.accountId, req.params.id)) || null); } catch (err) { res.status(500).json({ error: err.message }); }
 });
 router.post("/channels/:id/whatsapp/history", requireOwner, async (req, res) => {
   if (!(await loadWhatsAppChannel(req, res))) return;
   try {
-    const cfg = await requestHistoryImport(req.accountId, req.params.id, req.body?.days || 90);
-    // Para o WhatsApp mandar o histórico, o número precisa ser lido de novo (QR Code novo).
-    const status = req.body?.reconnect ? await resetWhatsAppChannel(req.params.id, req.accountId) : null;
-    res.json({ ...cfg, status });
+    const cfg = await requestHistoryImport(req.accountId, req.params.id);
+    res.json(cfg);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
