@@ -148,6 +148,7 @@ import {
   resetWhatsAppChannel,
   requestWhatsAppPairingCode,
   importWhatsAppContacts,
+  applyContactNames,
   resolveWhatsAppNumber,
   fetchWhatsAppAvatar,
   deleteWhatsAppMessage,
@@ -831,10 +832,12 @@ router.post("/contacts/import", async (req, res) => {
     const { received } = await importWhatsAppContacts(channelId);
     const convs = await listConversations(req.accountId, { role: "owner" });
     const fromConvs = convs
-      .filter((c) => c.platform === "whatsapp" && /@s\.whatsapp\.net$/.test(c.externalId))
-      .map((c) => ({ phone: c.externalId.split("@")[0], pushName: c.name }));
+      .filter((c) => c.platform === "whatsapp" && !c.isGroup && (c.phone || /@s\.whatsapp\.net$/.test(c.externalId)))
+      .map((c) => ({ phone: c.phone || c.externalId.split("@")[0], pushName: /^\+?[\d\s().-]+$/.test(c.name || "") || String(c.name || "").includes("@") ? null : c.name }));
     const r = await upsertContacts(req.accountId, channelId, fromConvs, "conversa");
-    res.json({ fromWhatsApp: received, fromConversations: r.created });
+    // Conversas passam a mostrar o nome salvo na agenda do celular
+    const named = await applyContactNames(req.accountId).catch(() => 0);
+    res.json({ fromWhatsApp: received, fromConversations: r.created, named });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
