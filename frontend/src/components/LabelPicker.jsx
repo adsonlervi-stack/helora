@@ -45,8 +45,10 @@ export default function LabelPicker({ conversation, onToggleLabel, buttonText })
       if (boxRef.current?.contains(e.target) || menuRef.current?.contains(e.target)) return;
       setOpen(false);
     }
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", handleClickOutside); document.removeEventListener("keydown", onKey); };
   }, []);
 
   const activeIds = new Set((conversation.labels || []).map((l) => l.id));
