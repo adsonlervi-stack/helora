@@ -4,7 +4,7 @@ export const HELP = [
     id: "comeco", title: "Primeiros passos", icon: "1",
     lessons: [
       { t: "Conectar o WhatsApp", steps: ["Abra a aba Canais.", "Clique em Conectar WhatsApp.", "No celular: WhatsApp → Aparelhos conectados → Conectar aparelho.", "Aponte a câmera para o QR Code. Em alguns segundos o canal fica verde."], tip: "Mantenha o celular com internet nos primeiros minutos para as conversas sincronizarem." },
-      { t: "Trazer o histórico de outro sistema", steps: ["Em Canais, clique em Importar histórico no seu WhatsApp.", "Confirme e leia o QR Code de novo.", "As conversas dos últimos 90 dias aparecem aos poucos em Conversas."] },
+      { t: "Trazer o histórico de outro sistema", steps: ["Em Canais, clique em Importar histórico no seu WhatsApp.", "Confirme. O número continua conectado; deixe o celular ligado.", "As mensagens dos últimos 15 dias aparecem aos poucos em Conversas."] },
       { t: "Cadastrar a equipe", steps: ["Configurações → Equipe & Permissões → novo usuário.", "Escolha o perfil: Gestor vê tudo, Atendente vê só o que é dele.", "A pessoa recebe o acesso por e-mail."] },
       { t: "Criar setores", steps: ["Configurações → Setores.", "Crie, por exemplo: Comercial, Sinistro, Financeiro.", "Coloque cada atendente no seu setor."] }
     ]

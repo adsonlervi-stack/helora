@@ -100,7 +100,7 @@ export const HELP_ARTICLES = [
         { warn: "Se o cartão mostrar **Desconectado**, clique em **Conectar** e leia o QR Code de novo. Isso acontece quando alguém desconecta o aparelho pelo celular ou o celular fica muitos dias sem internet." }
       ] },
       { id: "historico", title: "Trazer as conversas antigas", blocks: [
-        { p: "Quer ver no Helora as conversas que já existiam no WhatsApp? No cartão do canal, clique em **Importar histórico**. O número é reconectado e as conversas dos últimos 90 dias entram aos poucos, sem notificar ninguém e sem acionar o robô." }
+        { p: "Quer ver no Helora as conversas que já existiam no WhatsApp? No cartão do canal, clique em **Importar histórico**. O número continua conectado e as mensagens dos últimos 15 dias entram aos poucos, sem notificar ninguém e sem acionar o robô." }
       ] }
     ],
     closing: "Pronto! Agora cadastre a sua equipe para dividir os atendimentos.",
