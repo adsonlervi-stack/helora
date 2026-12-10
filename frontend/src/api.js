@@ -101,14 +101,13 @@ api.interceptors.response.use(
   }
 );
 
-// ---- Super admin: entrar numa empresa ----
+// ---- Super admin: entrar numa empresa (DESLIGADO) ----
+// O administrador não entra mais nas empresas: só administra pelo admin.heloracrm.com.br.
+// Quem precisa ver algo dentro de uma empresa usa um usuário criado nela.
 const ACTING_KEY = "helora_acting_account";
+try { localStorage.removeItem(ACTING_KEY); } catch {}
 export function getActingAccount() {
-  try {
-    return JSON.parse(localStorage.getItem(ACTING_KEY) || "null");
-  } catch {
-    return null;
-  }
+  return null;
 }
 export function enterAccount(account) {
   try {
@@ -268,6 +267,7 @@ export const saveBotFlow = (flow) => api.post("/bot-flow", { flow }).then((r) =>
 export const getAdminAccounts = () => api.get("/admin/accounts").then((r) => r.data);
 export const createAdminAccount = (data) => api.post("/admin/accounts", data).then((r) => r.data);
 export const updateAdminAccountApi = (id, patch) => api.patch(`/admin/accounts/${id}`, patch).then((r) => r.data);
+export const createAdminAccountOwner = (id, data) => api.post(`/admin/accounts/${id}/owner`, data).then((r) => r.data);
 export const archiveAdminAccountApi = (id, archived) => api.post(`/admin/accounts/${id}/archive`, { archived }).then((r) => r.data);
 export const deleteAdminAccountApi = (id, confirm) => api.delete(`/admin/accounts/${id}`, { data: { confirm } }).then((r) => r.data);
 export const getAdminUsers = () => api.get("/admin/users").then((r) => r.data);

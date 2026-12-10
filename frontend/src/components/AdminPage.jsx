@@ -1,13 +1,13 @@
 import { askConfirm, askPrompt } from "../dialogs.js";
 import React, { useEffect, useState } from "react";
-import { Building2, Megaphone, Trash2, LogIn, Briefcase, Plus, Pause, Play } from "lucide-react";
+import { Building2, Megaphone, Trash2, Briefcase, Plus, Pause, Play, UserPlus } from "lucide-react";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
 import { DashboardTab, InvoicesTab, CommercialEditor, SupportTab, CreditsTab, PlansTab, brl } from "./GestaoTabs.jsx";
 import {
   getAdminAccounts,
   createAdminAccount,
   updateAdminAccountApi,
-  enterAccount,
+  createAdminAccountOwner,
   getAdminUsers,
   getAdminAnnouncements,
   createAdminAnnouncement,
@@ -43,10 +43,29 @@ function AccountsTab() {
   const [maxUsers, setMaxUsers] = useState("");
   const [maxChannels, setMaxChannels] = useState("");
   const [allowCloud, setAllowCloud] = useState(false);
+  const [serverId, setServerId] = useState("1");
   const [feedback, setFeedback] = useState(null);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [ownerFor, setOwnerFor] = useState(null); // empresa que vai ganhar um novo gestor
+  const [ownerForm, setOwnerForm] = useState({ name: "", email: "", password: "" });
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const saveOwner = async () => {
+    setOwnerBusy(true);
+    try {
+      const r = await createAdminAccountOwner(ownerFor.id, { ...ownerForm, password: ownerForm.password || undefined });
+      setFeedback({ type: "success", text: r.invited
+        ? `Gestor criado em "${ownerFor.name}". Convite enviado para ${ownerForm.email} (acesso em ${r.link.replace("https://", "")}).`
+        : `Gestor criado em "${ownerFor.name}". Ele entra em ${r.link.replace("https://", "")} com ${ownerForm.email} e a senha definida.` });
+      setOwnerFor(null);
+      setOwnerForm({ name: "", email: "", password: "" });
+      load();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.response?.data?.error || err.message });
+    }
+    setOwnerBusy(false);
+  };
 
   const load = () => getAdminAccounts().then(setAccounts).catch(console.error);
 
@@ -61,6 +80,10 @@ function AccountsTab() {
       setFeedback({ type: "error", text: "Defina a quantidade de usuários e de canais de WhatsApp da empresa." });
       return;
     }
+    if (!ownerEmail.trim()) {
+      setFeedback({ type: "error", text: "Informe o e-mail do gestor: é ele quem cadastra os usuários da empresa." });
+      return;
+    }
     setLoading(true);
     setFeedback(null);
     try {
@@ -71,15 +94,14 @@ function AccountsTab() {
         ownerPassword: ownerPassword || undefined,
         maxUsers: parseInt(maxUsers, 10),
         maxWhatsappChannels: parseInt(maxChannels, 10),
-        allowCloudApi: allowCloud
+        allowCloudApi: allowCloud,
+        serverId
       });
       setFeedback({
         type: "success",
-        text: !ownerEmail.trim()
-          ? `Empresa "${name}" criada. Clique em "Entrar" para cadastrar os usuários dela.`
-          : r.invited
-            ? `Empresa "${name}" criada. Convite enviado para ${ownerEmail}.`
-            : `Empresa "${name}" criada. O gestor já pode entrar com ${ownerEmail} e a senha definida.`
+        text: r.invited
+          ? `Empresa "${name}" criada no servidor ${serverId} (app${serverId}.heloracrm.com.br). Convite enviado para ${ownerEmail}.`
+          : `Empresa "${name}" criada no servidor ${serverId}. O gestor entra em app${serverId}.heloracrm.com.br com ${ownerEmail} e a senha definida.`
       });
       setName("");
       setOwnerName("");
@@ -88,6 +110,7 @@ function AccountsTab() {
       setMaxUsers("");
       setMaxChannels("");
       setAllowCloud(false);
+      setServerId("1");
       setShowNew(false);
       load();
     } catch (err) {
@@ -137,7 +160,7 @@ function AccountsTab() {
             <div className="ap-list-main">
               <strong>{a.name}</strong>
               <span>
-                {a.plan_name || "Personalizado"} · {brl(a.monthly_price)}/mês · vence dia {a.due_day ?? 10} · {a.usersCount}/{a.max_users ?? "–"} usuários · desde {formatDate(a.created_at)}
+                Servidor {String(a.server_id || "1").replace(/^main$/, "1")} · {a.plan_name || "Personalizado"} · {brl(a.monthly_price)}/mês · vence dia {a.due_day ?? 10} · {a.usersCount}/{a.max_users ?? "–"} usuários · desde {formatDate(a.created_at)}
               </span>
             </div>
             <span className={`ap-ai ${a.aiPlan?.plan ? "" : "off"}`} title="Plano da Helora IA e atendimentos usados no mês">
@@ -147,7 +170,7 @@ function AccountsTab() {
             </span>
             <span className={`ap-pill ${isArch(a) ? "archived" : a.status}`}>{isArch(a) ? "Arquivada" : STATUS_LABEL[a.status] || a.status}</span>
             <div className="ap-list-actions">
-              <Button onClick={() => enterAccount(a)}><LogIn size={14} /> Entrar</Button>
+              <Button variant="secondary" onClick={() => { setFeedback(null); setOwnerFor(a); }} title="Criar um gestor dentro desta empresa"><UserPlus size={14} /> Novo gestor</Button>
               <Button variant="secondary" onClick={() => setEditing(a)}><Briefcase size={14} /> Editar</Button>
               <Button variant={a.status === "suspended" ? "secondary" : "danger"} disabled={busyId === a.id} onClick={() => toggleStatus(a)}
                 title={a.status === "suspended" ? "Reativar" : "Suspender"}>
@@ -162,24 +185,30 @@ function AccountsTab() {
       {showNew && (
         <Sheet
           title="Nova empresa"
-          subtitle="Depois de criar, clique em Entrar para configurar."
+          subtitle="O gestor recebe o acesso e cadastra os usuários da empresa."
           onClose={() => setShowNew(false)}
           footer={<>
             <Button variant="secondary" onClick={() => setShowNew(false)}>Cancelar</Button>
-            <Button disabled={loading || !name.trim() || !maxUsers || maxChannels === ""} onClick={async (e) => { await handleCreate(e); }}>
+            <Button disabled={loading || !name.trim() || !maxUsers || maxChannels === "" || !ownerEmail.trim()} onClick={async (e) => { await handleCreate(e); }}>
               {loading ? "Criando…" : "Criar empresa"}
             </Button>
           </>}
         >
           <Group title="Empresa">
             <Row label="Nome"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Obrigatório" /></Row>
+            <Row label="Servidor">
+              <select value={serverId} onChange={(e) => setServerId(e.target.value)}>
+                <option value="1">Servidor 1 · app1.heloracrm.com.br</option>
+                <option value="2">Servidor 2 · app2.heloracrm.com.br</option>
+              </select>
+            </Row>
           </Group>
           <Group title="Limites do contrato" hint="Obrigatório. Dá para alterar depois em Editar.">
             <Row label="Usuários"><input type="number" min="1" inputMode="numeric" value={maxUsers} onChange={(e) => setMaxUsers(e.target.value)} placeholder="Ex: 5" /></Row>
             <Row label="Números de WhatsApp"><input type="number" min="0" inputMode="numeric" value={maxChannels} onChange={(e) => setMaxChannels(e.target.value)} placeholder="Ex: 2" /></Row>
             <Row label="API oficial do WhatsApp"><Switch checked={allowCloud} onChange={setAllowCloud} /></Row>
           </Group>
-          <Group title="Gestor (opcional)" hint="Sem senha, o gestor recebe um convite por e-mail.">
+          <Group title="Gestor" hint="Obrigatório. Sem senha, o gestor recebe um convite por e-mail.">
             <Row label="Nome"><input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="Nome do gestor" /></Row>
             <Row label="E-mail"><input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="gestor@empresa.com" /></Row>
             <Row label="Senha"><input type="password" value={ownerPassword} onChange={(e) => setOwnerPassword(e.target.value)} placeholder="Mínimo 6 caracteres" autoComplete="new-password" /></Row>
@@ -188,6 +217,24 @@ function AccountsTab() {
         </Sheet>
       )}
       {editing && <CommercialEditor account={editing} onClose={() => setEditing(null)} onSaved={load} />}
+      {ownerFor && (
+        <Sheet
+          title="Novo gestor"
+          subtitle={`${ownerFor.name} · servidor ${String(ownerFor.server_id || "1").replace(/^main$/, "1")}`}
+          onClose={() => setOwnerFor(null)}
+          footer={<>
+            <Button variant="secondary" onClick={() => setOwnerFor(null)}>Cancelar</Button>
+            <Button disabled={ownerBusy || !ownerForm.email.trim()} onClick={saveOwner}>{ownerBusy ? "Criando…" : "Criar gestor"}</Button>
+          </>}
+        >
+          <Group title="Gestor" hint="Sem senha, ele recebe um convite por e-mail. O gestor cadastra os demais usuários da empresa.">
+            <Row label="Nome"><input value={ownerForm.name} onChange={(e) => setOwnerForm((f) => ({ ...f, name: e.target.value }))} placeholder="Nome" /></Row>
+            <Row label="E-mail"><input type="email" value={ownerForm.email} onChange={(e) => setOwnerForm((f) => ({ ...f, email: e.target.value }))} placeholder="gestor@empresa.com" /></Row>
+            <Row label="Senha"><input type="password" value={ownerForm.password} onChange={(e) => setOwnerForm((f) => ({ ...f, password: e.target.value }))} placeholder="Mínimo 6 caracteres" autoComplete="new-password" /></Row>
+          </Group>
+          {feedback && <div className={`admin-feedback ${feedback.type}`} style={{ marginTop: 14 }}>{feedback.text}</div>}
+        </Sheet>
+      )}
     </>
   );
 }

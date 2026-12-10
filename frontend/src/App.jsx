@@ -44,6 +44,9 @@ import { usePresence } from "./components/Away.jsx";
 import { sectionFromUrl, subIdFromUrl, pathFor, SLUGS } from "./routes.js";
 import IaHeloraPage from "./components/IaHeloraPage.jsx";
 
+// Qual site é este: "admin" (admin.heloracrm.com.br, só gestão) ou "app" (app1, app2…, empresas)
+const APP_MODE = import.meta.env.VITE_APP_MODE === "admin" ? "admin" : "app";
+
 export default function App() {
   const [session, setSession] = useState(undefined); // undefined = ainda não sabemos
   const [profile, setProfile] = useState(null);
@@ -169,9 +172,13 @@ export default function App() {
     // Perfil pelo servidor da Helora (rápido); se ele falhar, tenta direto no banco.
     const viaApi = api.get("/profile").then((r) => ({ data: { account_id: r.data.accountId, role: r.data.role, is_super_admin: r.data.isSuperAdmin, name: r.data.name, avatar_url: r.data.avatarUrl, accounts: { name: r.data.accountName } }, error: null }));
     const viaDb = () => supabase.from("profiles").select("account_id, role, is_super_admin, name, avatar_url, accounts!profiles_account_id_fkey(name)").eq("id", session.user.id).maybeSingle();
-    viaApi.catch((e) => (e?.response?.status === 404 ? { data: null, error: null } : viaDb()))
-      .then(({ data, error }) => {
+    viaApi.catch((e) => (e?.response?.data?.wrongServer ? { data: null, error: null, wrongServer: true } : e?.response?.status === 404 ? { data: null, error: null } : viaDb()))
+      .then(({ data, error, wrongServer }) => {
         if (cancelled) return;
+        if (wrongServer) {
+          setProfileError("WRONG_SERVER");
+          return;
+        }
 
         if (error) {
           // Antes isso ficava carregando pra sempre em silêncio (ex: quando
@@ -250,6 +257,8 @@ export default function App() {
 
   useEffect(() => {
     if (!session || !profile) return;
+    // Administrador no app, ou alguém de empresa no admin: não carrega nada da empresa
+    if (APP_MODE === "admin" || profile.isSuperAdmin) return;
 
     loadMuted();
     refreshConversations();
@@ -258,16 +267,7 @@ export default function App() {
       setQr(s.qr);
       setWhatsappChannelId(s.channelId);
     });
-    getAccount().then((a) => {
-      setFooterNote(a?.footer_note || null);
-      // Cada empresa roda no servidor dela (o WhatsApp fica conectado lá). Quem entrou pelo endereço
-      // errado é levado ao certo (ex.: empresa do servidor 2 → app2.heloracrm.com.br). O super admin não é levado.
-      const mine = String(import.meta.env.VITE_SERVER_ID || "1");
-      const target = String(a?.server_id || "1").replace(/^main$/, "1");
-      if (target !== mine && !profile?.isSuperAdmin && /^\d+$/.test(target) && /(^|\.)heloracrm\.com\.br$/.test(window.location.hostname)) {
-        window.location.replace(`https://app${target}.heloracrm.com.br${window.location.pathname}`);
-      }
-    }).catch(console.error);
+    getAccount().then((a) => setFooterNote(a?.footer_note || null)).catch(console.error);
 
     const statusChannel = supabase
       .channel("channel_status_changes")
@@ -357,6 +357,10 @@ export default function App() {
     return <ResetPasswordPage expired={!session && !!recoveryError} onDone={() => { setRecovery(false); setRecoveryError(null); window.history.replaceState(null, "", window.location.pathname); }} />;
   }
 
+  if (!profile && profileError === "WRONG_SERVER") {
+    return <AccessBlocked title="Empresa não encontrada" text="Não existe nenhuma empresa com este acesso neste endereço. Confira o endereço que a sua empresa recebeu da Helora." />;
+  }
+
   if (!profile) {
     if (profileError) {
       return (
@@ -375,8 +379,18 @@ export default function App() {
     return <MascotLoading />;
   }
 
-  // Super admin fora de uma empresa = Painel Helora (só gestão).
-  const isHeloraPanel = profile.isSuperAdmin && !profile.acting;
+  // Cada login só entra no seu lugar:
+  //  - admin.heloracrm.com.br: só administradores da Helora (gestão de todas as empresas, sem entrar nelas)
+  //  - app1, app2…: só usuários das empresas (o administrador não entra)
+  if (APP_MODE === "admin" && !profile.isSuperAdmin) {
+    return <AccessBlocked title="Acesso restrito" text="Este endereço é só para a administração da Helora. Use o endereço que a sua empresa recebeu." />;
+  }
+  if (APP_MODE === "app" && profile.isSuperAdmin) {
+    return <AccessBlocked title="Login de administrador" text="Administradores da Helora acessam pelo painel de gestão." link="https://admin.heloracrm.com.br" linkText="Abrir admin.heloracrm.com.br" />;
+  }
+
+  // Super admin = Painel Helora (só gestão).
+  const isHeloraPanel = profile.isSuperAdmin;
   const isManager = profile.role === "owner" || profile.isSuperAdmin;
   // Abas: a Gestora define as da empresa; o Gestor define as dos atendentes
   const tabAllowed = (key) => {
@@ -534,6 +548,20 @@ export default function App() {
           onClose={() => setShowConnectModal(false)}
         />
       )}
+    </div>
+  );
+}
+
+/** Tela de acesso recusado (login certo no endereço errado). Só oferece sair. */
+function AccessBlocked({ title, text, link, linkText }) {
+  return (
+    <div className="auth-loading auth-error">
+      <p>{title}</p>
+      <p className="auth-error-detail">{text}</p>
+      <div className="auth-error-actions">
+        {link && <button onClick={() => { supabase.auth.signOut().finally(() => { window.location.href = link; }); }}>{linkText}</button>}
+        <button className={link ? "auth-error-secondary" : ""} onClick={() => supabase.auth.signOut()}>Sair</button>
+      </div>
     </div>
   );
 }

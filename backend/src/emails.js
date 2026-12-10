@@ -7,8 +7,8 @@ const dt = (d) => new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateStr
 const first = (n) => String(n || "").trim().split(" ")[0];
 const safe = (p) => p.catch((e) => console.error("[E-mail]", e.response?.data || e.message));
 
-export const mailWelcomeCompany = ({ to, name, company }) =>
-  safe(sendTemplate("welcome", to, { nome: first(name) || "tudo bem", empresa: company, email: to, link: appUrl() }));
+export const mailWelcomeCompany = ({ to, name, company, link }) =>
+  safe(sendTemplate("welcome", to, { nome: first(name) || "tudo bem", empresa: company, email: to, link: link || appUrl() }));
 
 
 export const mailWelcomeUser = ({ to, name, company }) =>
