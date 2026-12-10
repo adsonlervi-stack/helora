@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { getCannedResponses, crm } from "../api.js";
 
 let cache = null;
+/** Esquece a lista guardada (depois de criar uma resposta nova). */
+export function resetQuickReplies() { cache = null; }
 /** Todas as respostas prontas da empresa: as do chat (/atalho) e as do CRM, numa lista só. */
 export function loadQuickReplies() {
   if (!cache) cache = Promise.all([getCannedResponses().catch(() => []), crm.pipelines().catch(() => [])]).then(([c, p]) => {

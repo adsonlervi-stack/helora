@@ -4,11 +4,11 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, PanelRight, Paperclip, Mic, Square, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
   RotateCcw, Users, Check, CheckCheck, Clock, AlertCircle, Forward, Reply, Copy, Trash2, Ban, UserRound, MapPin, X,
-  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff
+  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
-import QuickReplies, { fillVars } from "./QuickReplies.jsx";
+import QuickReplies, { fillVars, resetQuickReplies } from "./QuickReplies.jsx";
 import { SendTemplateSheet } from "./WaTemplates.jsx";
 import { waTemplates } from "../api.js";
 import Avatar from "./Avatar.jsx";
@@ -46,7 +46,8 @@ function DocCard({ message }) {
 }
 import {
   getCannedResponses, getDepartments, getTeam, getConversationChannelStatus, sendTypingApi, getPresenceApi,
-  getStickersApi, sendStickerApi, createScheduledMessageApi, getScheduledMessages, cancelScheduledMessageApi, getContactsPage
+  getStickersApi, sendStickerApi, createScheduledMessageApi, getScheduledMessages, cancelScheduledMessageApi, getContactsPage,
+  createCannedResponseApi
 } from "../api.js";
 
 // Cor fixa por pessoa no grupo (igual WhatsApp)
@@ -637,6 +638,7 @@ export default function ChatWindow({
   const [recSecs, setRecSecs] = useState(0);
   const cancelRecRef = useRef(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [newQr, setNewQr] = useState(null); // nova resposta rápida: { code, content, personal, saving, err }
   const [pendingFile, setPendingFile] = useState(null);
   useEffect(() => { const t = inputRef.current; if (t && t.tagName === "TEXTAREA") { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; } }, [text]);
   // Correção ortográfica enquanto digita (sugestões clicáveis acima do campo)
@@ -1078,7 +1080,7 @@ export default function ChatWindow({
                 <button type="button" className="icon-btn" onClick={() => setReplyTo(null)}><X size={14} /></button>
               </div>
             )}
-            {cannedSuggestions.length > 0 && (
+            {(cannedSuggestions.length > 0 || /^\/\S+$/.test(text)) && (
               <div className="canned-suggestions">
                 {cannedSuggestions.map((c) => (
                   <button
@@ -1091,7 +1093,49 @@ export default function ChatWindow({
                     <span className="canned-preview">{c.content}</span>
                   </button>
                 ))}
+                <button type="button" className="canned-suggestion-item" onClick={() => setNewQr({ code: /^\/\S+$/.test(text) ? text.slice(1) : "", content: "", personal: true })}>
+                  <span className="canned-shortcode"><Plus size={13} /> Nova</span>
+                  <span className="canned-preview">{/^\/\S+$/.test(text) && !cannedSuggestions.length ? `Criar a resposta rápida /${text.slice(1)}` : "Criar uma resposta rápida"}</span>
+                </button>
               </div>
+            )}
+            {newQr && createPortal(
+              <div className="modal-backdrop" onClick={() => !newQr.saving && setNewQr(null)}>
+                <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={async (e) => {
+                  e.preventDefault();
+                  const code = String(newQr.code || "").replace(/^\/+/, "").trim().replace(/\s+/g, "-").toLowerCase();
+                  if (!code || !newQr.content.trim()) return setNewQr((q) => ({ ...q, err: "Preencha o atalho e o texto." }));
+                  setNewQr((q) => ({ ...q, saving: true, err: null }));
+                  try {
+                    const created = await createCannedResponseApi(code, newQr.content.trim(), newQr.personal);
+                    setCannedResponses((l) => [...l, created].sort((a, b) => a.shortCode.localeCompare(b.shortCode)));
+                    resetQuickReplies();
+                    if (/^\/\S*$/.test(text)) setText(fillVars(created.content, conversation.name));
+                    setNewQr(null);
+                  } catch (err) {
+                    setNewQr((q) => ({ ...q, saving: false, err: err.response?.data?.error || err.message }));
+                  }
+                }}>
+                  <div className="modal-header"><h3>Nova resposta rápida</h3><button type="button" className="icon-btn" onClick={() => setNewQr(null)}><X size={16} /></button></div>
+                  <label className="login-field"><span>Atalho (o que você digita depois da /)</span>
+                    <input value={newQr.code} autoFocus placeholder="ex.: boasvindas" onChange={(e) => setNewQr((q) => ({ ...q, code: e.target.value }))} />
+                  </label>
+                  <label className="login-field"><span>Texto</span>
+                    <textarea rows={4} value={newQr.content} placeholder="Olá {nome}, tudo bem?" onChange={(e) => setNewQr((q) => ({ ...q, content: e.target.value }))} />
+                  </label>
+                  <p className="cv-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>Use {"{nome}"} para o primeiro nome do cliente.</p>
+                  <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginBottom: 12 }}>
+                    <input type="checkbox" checked={!newQr.personal} onChange={(e) => setNewQr((q) => ({ ...q, personal: !e.target.checked }))} />
+                    Para toda a equipe (só o gestor; para os demais fica só para você)
+                  </label>
+                  {newQr.err && <div className="admin-feedback error" style={{ marginBottom: 12 }}>{newQr.err}</div>}
+                  <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                    <button type="button" className="pg-btn" disabled={newQr.saving} onClick={() => setNewQr(null)}>Cancelar</button>
+                    <button type="submit" className="pg-btn p" disabled={newQr.saving}>{newQr.saving ? "Salvando…" : "Salvar"}</button>
+                  </div>
+                </form>
+              </div>,
+              document.body
             )}
             {pendingFile && createPortal(
               <div className="modal-backdrop" onClick={() => setPendingFile(null)}>
@@ -1194,6 +1238,10 @@ export default function ChatWindow({
               <div className="attach-wrap desk-only">
                 <button type="button" className="composer-icon-btn" title="Emojis" disabled={offline || recording} onClick={() => setEmojiOpen((v) => !v)}>
                   <Smile size={18} />
+                </button>
+                <button type="button" className="composer-icon-btn" title="Nova resposta rápida (usa o texto digitado)" disabled={recording}
+                  onClick={() => setNewQr({ code: "", content: /^\/\S*$/.test(text) ? "" : text, personal: true })}>
+                  <Zap size={17} />
                 </button>
                 {emojiOpen && (
                   <div className="emoji-picker" onMouseLeave={() => setEmojiOpen(false)}>
