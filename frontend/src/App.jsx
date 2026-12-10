@@ -354,6 +354,14 @@ export default function App() {
     };
   }, [session, profile, refreshConversations, refreshOneConversation]);
 
+  const unreadTotal = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
+  // Contador na aba do navegador: "(3) Helora" e bolinha vermelha no ícone
+  useEffect(() => {
+    try { window.dispatchEvent(new CustomEvent("helora:unread", { detail: unreadTotal })); } catch {}
+    const base = document.title.replace(/^\(\d+\+?\)\s*/, "");
+    document.title = unreadTotal > 0 ? `(${unreadTotal > 99 ? "99+" : unreadTotal}) ${base}` : base;
+  }, [unreadTotal]);
+
   // ---------- Telas de carregamento / login ----------
   if (session === undefined) {
     return <div className="auth-loading">Carregando...</div>;
@@ -440,13 +448,6 @@ export default function App() {
       }, 0);
     }
   }
-  const unreadTotal = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
-  // Contador na aba do navegador: "(3) Helora" e bolinha vermelha no ícone
-  useEffect(() => {
-    try { window.dispatchEvent(new CustomEvent("helora:unread", { detail: unreadTotal })); } catch {}
-    const base = document.title.replace(/^\(\d+\+?\)\s*/, "");
-    document.title = unreadTotal > 0 ? `(${unreadTotal > 99 ? "99+" : unreadTotal}) ${base}` : base;
-  }, [unreadTotal]);
   const canEditFooter = profile.role === "owner" || profile.isSuperAdmin;
   const handleAvatarUpdated = (avatarUrl) => setProfile((p) => ({ ...p, avatarUrl }));
 
