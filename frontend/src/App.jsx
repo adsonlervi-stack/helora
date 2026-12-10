@@ -258,7 +258,16 @@ export default function App() {
       setQr(s.qr);
       setWhatsappChannelId(s.channelId);
     });
-    getAccount().then((a) => setFooterNote(a?.footer_note || null)).catch(console.error);
+    getAccount().then((a) => {
+      setFooterNote(a?.footer_note || null);
+      // Cada empresa roda no servidor dela (o WhatsApp fica conectado lá). Quem entrou pelo endereço
+      // errado é levado ao certo (ex.: empresa do servidor 2 → app2.heloracrm.com.br). O super admin não é levado.
+      const mine = String(import.meta.env.VITE_SERVER_ID || "1");
+      const target = String(a?.server_id || "1").replace(/^main$/, "1");
+      if (target !== mine && !profile?.isSuperAdmin && /^\d+$/.test(target) && /(^|\.)heloracrm\.com\.br$/.test(window.location.hostname)) {
+        window.location.replace(`https://app${target}.heloracrm.com.br${window.location.pathname}`);
+      }
+    }).catch(console.error);
 
     const statusChannel = supabase
       .channel("channel_status_changes")
