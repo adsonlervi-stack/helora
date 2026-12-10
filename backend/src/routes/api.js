@@ -2022,15 +2022,19 @@ router.get("/labels", async (req, res) => {
 
 router.post("/labels", async (req, res) => {
   const { title, color } = req.body;
-  if (!title) return res.status(400).json({ error: "title é obrigatório" });
-  res.json(await createLabel({ accountId: req.accountId, title, color }));
+  if (!title) return res.status(400).json({ error: "Dê um nome para a etiqueta." });
+  try {
+    res.json(await createLabel({ accountId: req.accountId, title, color }));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
 });
 
 router.patch("/labels/:id", async (req, res) => {
   try {
     res.json(await updateLabel(req.accountId, req.params.id, req.body || {}));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
