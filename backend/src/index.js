@@ -96,7 +96,7 @@ app.use("/public", cors(), publicDocs);
 app.use("/public/v1", cors(), express.json({ limit: "2mb" }), publicRoutes);
 app.use(
   cors({
-    origin: (origin, cb) => cb(null, !origin || FRONTEND_ORIGINS.includes(origin))
+    origin: (origin, cb) => cb(null, !origin || FRONTEND_ORIGINS.includes(origin) || /^https:\/\/(app\d+|admin)\.heloracrm\.com\.br$/.test(origin) || /^https:\/\/admin-production-[a-z0-9]+\.up\.railway\.app$/.test(origin))
   })
 );
 // Registra chamadas lentas (mais de 1,5 s) para achar o que deixa o sistema devagar.
@@ -143,7 +143,7 @@ app.post("/auth/forgot", async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.json(ok);
   // Volta para o mesmo domínio em que a pessoa pediu (o Helora tem vários domínios)
   const origin = String(req.get("origin") || "").replace(/\/$/, "");
-  const base = FRONTEND_ORIGINS.includes(origin) ? origin : FRONTEND_ORIGINS[0];
+  const base = FRONTEND_ORIGINS.includes(origin) || /^https:\/\/(app\d+|admin)\.heloracrm\.com\.br$/.test(origin) ? origin : FRONTEND_ORIGINS[0];
   try {
     const { data, error } = await supabase.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: `${base}/?reset=1` } });
     if (error || !data?.properties?.hashed_token) {
