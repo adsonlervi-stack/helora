@@ -2135,13 +2135,18 @@ export async function getFlow(accountId, id) {
   return data ? mapFlow(data) : null;
 }
 
+/**
+ * Fluxo que responde num canal. O fluxo é por canal:
+ * - canal com fluxo escolhido: usa esse fluxo, se ele estiver ativo (inativo = robô parado nesse canal);
+ * - canal sem fluxo escolhido: usa um fluxo ativo que não está em nenhum outro canal (o "padrão").
+ *   Se a empresa só tem um fluxo ativo, ele vale para todos (comportamento de antes).
+ */
 export async function getActiveFlow(accountId, channelId = null) {
-  // Canal com fluxo próprio escolhido: usa ele.
   if (channelId) {
     const { data: ch, error: chErr } = await supabase.from("channels").select("flow_id").eq("id", channelId).maybeSingle();
     if (!chErr && ch?.flow_id) {
       const { data: f } = await supabase.from("flows").select("*").eq("account_id", accountId).eq("id", ch.flow_id).maybeSingle();
-      if (f) return mapFlow(f);
+      if (f) return f.active ? mapFlow(f) : null;
     }
   }
   const { data, error } = await supabase
@@ -2149,14 +2154,17 @@ export async function getActiveFlow(accountId, channelId = null) {
     .select("*")
     .eq("account_id", accountId)
     .eq("active", true)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order("updated_at", { ascending: false });
   if (error) {
     if (/relation .*flows/i.test(error.message)) return null; // migration 014 ainda não rodou
     throw error;
   }
-  return data ? mapFlow(data) : null;
+  if (!data?.length) return null;
+  if (data.length === 1) return mapFlow(data[0]);
+  const { data: used } = await supabase.from("channels").select("flow_id").eq("account_id", accountId).not("flow_id", "is", null);
+  const taken = new Set((used || []).map((c) => c.flow_id));
+  const free = data.find((f) => !taken.has(f.id));
+  return free ? mapFlow(free) : null;
 }
 
 export async function createFlow(accountId, { name, description, graph }) {
@@ -2184,11 +2192,8 @@ export async function updateFlow(accountId, id, { name, description, graph }) {
   return mapFlow(data);
 }
 
-/** Ativa um fluxo e desativa os outros da empresa (só um responde por vez). */
+/** Liga ou desliga um fluxo. Vários podem ficar ativos: cada canal usa o seu. */
 export async function setFlowActive(accountId, id, active) {
-  if (active) {
-    await supabase.from("flows").update({ active: false }).eq("account_id", accountId).neq("id", id);
-  }
   const { data, error } = await supabase.from("flows").update({ active }).eq("account_id", accountId).eq("id", id).select().single();
   if (error) throw error;
   return mapFlow(data);
