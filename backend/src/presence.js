@@ -45,27 +45,23 @@ export async function saveAwayConfig(accountId, cfg) {
 
 export const DEFAULT_AWAY = "Olá! No momento estou ausente, mas já já retorno e continuo o seu atendimento. 🙂";
 
-/** Texto de ausência para a conversa, ou null se alguém responsável está online / nada configurado. */
+/**
+ * Texto de ausência para a conversa, ou null se quem cuida dela está no horário / nada configurado.
+ * Segue à risca o horário definido (do atendente, ou do setor): não olha mais se a pessoa mexeu no Helora.
+ */
 export async function awayTextFor(accountId, conversation) {
-  if (Date.now() - STARTED < SEEN_MS) return null;
   const cfg = await getAwayConfig(accountId);
   const agent = conversation.assignedAgentId;
   if (agent) {
     const u = cfg.users[agent];
-    // Ausente = fora do próprio horário (se definiu um) ou sem mexer no Helora há 15 min
-    if (!u?.enabled) return null;
-    const inHours = !u.hours?.enabled || isOpenNow(u.hours);
-    if (inHours && isOnline(agent, idleOf(cfg, agent))) return null;
-    return versions(u);
+    if (!u?.enabled || !u.hours?.enabled) return null;
+    return isOpenNow(u.hours) ? null : versions(u);
   }
   const dep = conversation.departmentId;
   if (dep) {
     const d = cfg.departments[dep];
-    if (!d?.enabled) return null;
-    const inHours = !d.hours?.enabled || isOpenNow(d.hours);
-    const { data } = await supabase.from("profile_departments").select("profile_id").eq("department_id", dep);
-    if (inHours && (data || []).some((r) => isOnline(r.profile_id, idleOf(cfg, r.profile_id)))) return null;
-    return versions(d);
+    if (!d?.enabled || !d.hours?.enabled) return null;
+    return isOpenNow(d.hours) ? null : versions(d);
   }
   return null;
 }
