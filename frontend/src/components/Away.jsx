@@ -49,13 +49,7 @@ export function AwayForm({ kind, id, onSaved }) {
   };
   return (
     <div className="away-form">
-      {kind === "users" && (
-        <div className="away-line"><div><b>Ficar ausente depois de</b><small>Tempo sem mexer no Helora (mouse ou teclado) para aparecer como ausente.</small></div>
-          <select className="away-select" value={v.idleMinutes || 15} onChange={(e) => setV({ ...v, idleMinutes: Number(e.target.value) })}>
-            {[5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutos` : `${m / 60} hora${m > 60 ? "s" : ""}`}</option>)}
-          </select></div>
-      )}
-      <div className="away-line"><div><b>Mensagem de ausência</b><small>{kind === "users" ? `Vai para o cliente quando esta pessoa está fora do horário dela ou ${v.idleMinutes || 15} min sem mexer no Helora.` : kind === "channels" ? "Vai para quem escrever para este número fora do horário abaixo. Vale só para este canal; sem horário aqui, vale o horário da empresa." : "Vai quando a conversa está no setor, sem atendente, e ninguém do setor está disponível."}</small></div><Switch checked={!!v.enabled} onChange={(x) => setV({ ...v, enabled: x })} /></div>
+      <div className="away-line"><div><b>Mensagem de ausência</b><small>{kind === "users" ? "Vai para o cliente quando a conversa está com esta pessoa e ela está fora do horário dela (definido abaixo)." : kind === "channels" ? "Vai para quem escrever para este número fora do horário abaixo. Vale só para este canal; sem horário aqui, vale o horário da empresa." : "Vai quando a conversa está no setor, sem atendente, fora do horário do setor (definido abaixo)."}</small></div><Switch checked={!!v.enabled} onChange={(x) => setV({ ...v, enabled: x })} /></div>
       {v.enabled && <>
         <div className="away-versions">
           <small className="muted">Escreva até 3 versões. O Helora sorteia uma a cada envio, para o WhatsApp não ver sempre o mesmo texto como spam.</small>
