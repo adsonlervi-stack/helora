@@ -4,6 +4,8 @@ import { getLabels, createLabelApi } from "../api.js";
 
 const PRESET_COLORS = ["#2b82ea", "#1f9d6b", "#dd8a1f", "#d94f4f", "#6e7a7a", "#6228d7"];
 
+const alertSafe = (err) => console.warn("[Etiqueta]", err?.response?.data?.error || err?.message);
+
 export default function LabelPicker({ conversation, onToggleLabel }) {
   const [open, setOpen] = useState(false);
   const [allLabels, setAllLabels] = useState([]);
@@ -28,7 +30,12 @@ export default function LabelPicker({ conversation, onToggleLabel }) {
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
-    const label = await createLabelApi(newTitle.trim(), newColor);
+    const name = newTitle.trim();
+    // Já existe (mesmo nome, maiúsculas ou minúsculas): só aplica a que existe
+    const same = allLabels.find((l) => l.title.toLowerCase() === name.toLowerCase());
+    if (same) { setNewTitle(""); if (!activeIds.has(same.id)) onToggleLabel(same, true); return; }
+    let label;
+    try { label = await createLabelApi(name, newColor); } catch (err) { alertSafe(err); return; }
     setAllLabels((prev) => [...prev, label].sort((a, b) => a.title.localeCompare(b.title)));
     setNewTitle("");
     onToggleLabel(label, true);

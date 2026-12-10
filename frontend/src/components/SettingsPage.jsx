@@ -443,84 +443,113 @@ function CannedResponsesTab({ canManage }) {
   );
 }
 
-const PRESET_COLORS = ["#2b82ea", "#1f9d6b", "#dd8a1f", "#d94f4f", "#6e7a7a", "#6228d7"];
+// Paleta de cores das etiquetas (6 tons × 5 famílias) + cor livre
+const PRESET_COLORS = [
+  "#2b82ea", "#0a84ff", "#5ac8fa", "#64d2ff", "#1e5aa8", "#0b3d91",
+  "#1f9d6b", "#34c759", "#30d158", "#00a884", "#0f766e", "#65a30d",
+  "#dd8a1f", "#ff9f0a", "#ffcc00", "#f59e0b", "#b45309", "#a16207",
+  "#d94f4f", "#ff3b30", "#ff2d55", "#e11d48", "#be185d", "#9f1239",
+  "#6228d7", "#af52de", "#bf5af2", "#5e5ce6", "#8e8e93", "#3a3a3c"
+];
 
 function LabelsTab() {
   const [labels, setLabels] = useState([]);
-  const [title, setTitle] = useState("");
-  const [color, setColor] = useState(PRESET_COLORS[0]);
+  const [q, setQ] = useState("");
+  const [edit, setEdit] = useState(null); // { id?, title, color }
+  const [err, setErr] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const load = () => getLabels().then(setLabels).catch(console.error);
   useEffect(() => {
     load();
   }, []);
 
-  const handleAdd = async (e) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    await createLabelApi(title.trim(), color);
-    setTitle("");
+  const save = async () => {
+    const title = String(edit?.title || "").trim();
+    if (!title) return setErr("Dê um nome para a etiqueta.");
+    setSaving(true);
+    setErr(null);
+    try {
+      if (edit.id) await updateLabelApi(edit.id, { title, color: edit.color });
+      else await createLabelApi(title, edit.color);
+      setEdit(null);
+      load();
+    } catch (e) {
+      setErr(e.response?.data?.error || e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (l) => {
+    if (!(await askConfirm(`Apagar a etiqueta "${l.title}"? Ela sai de todas as conversas.`))) return;
+    await removeLabel(l.id);
     load();
   };
 
-  const handleDelete = async (id) => {
-    await removeLabel(id);
-    load();
-  };
+  const term = q.trim().toLowerCase();
+  const shown = labels.filter((l) => !term || l.title.toLowerCase().includes(term));
 
   return (
-    <div className="card">
-      <div className="card-title">Etiquetas</div>
-      <div className="card-subtitle">
-        Organize e filtre as conversas por assunto.
+    <div className="card lb-page">
+      <div className="lb-head">
+        <div>
+          <div className="card-title">Etiquetas</div>
+          <div className="card-subtitle">Organize e filtre as conversas por assunto. O nome fica do jeito que você escrever.</div>
+        </div>
+        <Button onClick={() => { setErr(null); setEdit({ title: "", color: PRESET_COLORS[0] }); }}><Plus size={15} /> Nova etiqueta</Button>
       </div>
 
-      <form className="reply-form" onSubmit={handleAdd}>
-        <input
-          className="response"
-          placeholder="Nome da etiqueta..."
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <div className="label-color-row">
-          {PRESET_COLORS.map((c) => (
-            <button
-              type="button"
-              key={c}
-              className={`label-color-dot ${color === c ? "selected" : ""}`}
-              style={{ background: c }}
-              onClick={() => setColor(c)}
-            />
-          ))}
-        </div>
-        <button type="submit">Adicionar</button>
-      </form>
+      {labels.length > 6 && (
+        <div className="pg-search" style={{ margin: "4px 0 12px" }}><Search size={15} /><input placeholder="Buscar etiqueta" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      )}
 
-      <div>
-        {labels.map((l) => (
-          <div className="reply-item" key={l.id}>
-            <span className="label-chip" style={{ "--chip-color": l.color }}>
-              {l.title}
-            </span>
-            <span className="reply-response" />
-            <button className="reply-delete" title="Editar" onClick={async () => {
-              const t = await askPrompt("Novo nome da etiqueta:", l.title);
-              if (t === null) return;
-              const c = await askPrompt("Cor (opcional, ex: #2b82ea):", l.color) || l.color;
-              await updateLabelApi(l.id, { title: t.trim() || l.title, color: c });
-              load();
-            }}><Pencil size={15} /></button>
-            <button className="reply-delete" onClick={() => handleDelete(l.id)}>
-              <Trash2 size={16} />
-            </button>
+      <div className="lb-list">
+        {shown.map((l) => (
+          <div className="lb-row" key={l.id}>
+            <span className="lb-dot" style={{ background: l.color }} />
+            <span className="label-chip" style={{ "--chip-color": l.color }}>{l.title}</span>
+            <span className="lb-sp" />
+            <button className="cv-icon-btn" title="Editar" onClick={() => { setErr(null); setEdit({ id: l.id, title: l.title, color: l.color || PRESET_COLORS[0] }); }}><Pencil size={15} /></button>
+            <button className="cv-icon-btn" title="Apagar" onClick={() => handleDelete(l)}><Trash2 size={15} /></button>
           </div>
         ))}
-        {labels.length === 0 && (
-          <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "8px 0" }}>
-            Nenhuma etiqueta cadastrada ainda.
-          </div>
-        )}
+        {labels.length === 0 && <div className="lb-empty">Nenhuma etiqueta ainda. Clique em <strong>Nova etiqueta</strong> para criar a primeira.</div>}
+        {labels.length > 0 && shown.length === 0 && <div className="lb-empty">Nenhuma etiqueta com esse nome.</div>}
       </div>
+
+      {edit && (
+        <Sheet
+          title={edit.id ? "Editar etiqueta" : "Nova etiqueta"}
+          subtitle="Escolha o nome e a cor."
+          onClose={() => !saving && setEdit(null)}
+          width={520}
+          footer={<><Button variant="secondary" onClick={() => setEdit(null)} disabled={saving}>Cancelar</Button><Button onClick={save} disabled={saving}>{saving ? "Salvando…" : edit.id ? "Salvar" : "Criar etiqueta"}</Button></>}
+        >
+          {err && <div className="admin-feedback error" style={{ marginBottom: 12 }}>{err}</div>}
+          <Group>
+            <Row label="Nome">
+              <input value={edit.title} autoFocus maxLength={40} placeholder="Ex.: Cliente VIP" onChange={(e) => setEdit((x) => ({ ...x, title: e.target.value }))} onKeyDown={(e) => e.key === "Enter" && save()} />
+            </Row>
+          </Group>
+          <Group title="Cor">
+            <div className="lb-palette">
+              {PRESET_COLORS.map((c) => (
+                <button type="button" key={c} title={c} className={`lb-swatch ${edit.color?.toLowerCase() === c ? "on" : ""}`} style={{ background: c }} onClick={() => setEdit((x) => ({ ...x, color: c }))} />
+              ))}
+              <label className={`lb-swatch lb-custom ${!PRESET_COLORS.includes(edit.color?.toLowerCase()) ? "on" : ""}`} title="Outra cor" style={{ background: !PRESET_COLORS.includes(edit.color?.toLowerCase()) ? edit.color : undefined }}>
+                <input type="color" value={edit.color || "#2b82ea"} onChange={(e) => setEdit((x) => ({ ...x, color: e.target.value }))} />
+                {PRESET_COLORS.includes(edit.color?.toLowerCase()) && <Plus size={14} />}
+              </label>
+            </div>
+          </Group>
+          <Group title="Prévia">
+            <div style={{ padding: "12px 14px" }}>
+              <span className="label-chip" style={{ "--chip-color": edit.color }}>{edit.title.trim() || "Nome da etiqueta"}</span>
+            </div>
+          </Group>
+        </Sheet>
+      )}
     </div>
   );
 }
