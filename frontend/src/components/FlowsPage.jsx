@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Workflow, Plus, Pencil, Copy, Trash2, Search, Upload } from "lucide-react";
-import { getFlows, createFlowApi, saveFlowApi, setFlowActiveApi, deleteFlowApi, getDepartments } from "../api.js";
+import { getFlows, createFlowApi, saveFlowApi, setFlowActiveApi, deleteFlowApi, getDepartments, getChannels } from "../api.js";
 import { parseFlowFile, applyQueueMap } from "../flowImport.js";
 import PromptsPage from "./PromptsPage.jsx";
 import FlowEditor from "./FlowEditor.jsx";
@@ -16,8 +16,12 @@ export default function FlowsPage({ canEdit }) {
   const [error, setError] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);
   const [imp, setImp] = useState(null); // { name, graph, queues, warnings, map, departments, saving }
+  const [channels, setChannels] = useState([]);
 
-  const load = () => getFlows().then(setFlows).catch((e) => setError(e.response?.data?.error || e.message));
+  const load = () => {
+    getChannels().then((l) => setChannels(Array.isArray(l) ? l : [])).catch(() => {});
+    return getFlows().then(setFlows).catch((e) => setError(e.response?.data?.error || e.message));
+  };
   useEffect(() => {
     if (!openId) load();
   }, [openId]);
@@ -110,7 +114,7 @@ export default function FlowsPage({ canEdit }) {
         {canEdit && <button className="pg-btn" onClick={pickFile} title="Trazer um fluxo exportado de outra plataforma (.json)"><Upload size={15} /> Importar fluxo</button>}
         {canEdit && <button className="pg-btn p" onClick={() => create()}><Plus size={15} /> Novo fluxo</button>}
       </div>
-      <p className="pg-desc">Monte o roteiro do bot arrastando blocos. Só um fluxo fica ativo por vez e ele responde todo cliente novo.</p>
+      <p className="pg-desc">Monte o roteiro do bot arrastando blocos. O fluxo é por canal: escolha o fluxo de cada número em Canais. Vários fluxos podem ficar ativos ao mesmo tempo.</p>
 
       {error && <div className="admin-feedback error" style={{ margin: "12px 0" }}>{error}</div>}
 
@@ -163,6 +167,10 @@ export default function FlowsPage({ canEdit }) {
               <strong>{f.name}</strong>
               <span>
                 {f.graph?.nodes?.length || 0} {(f.graph?.nodes?.length || 0) === 1 ? "bloco" : "blocos"} · v{f.version} · atualizado em {when(f.updatedAt)}
+                {(() => {
+                  const used = channels.filter((c) => c.flowId === f.id).map((c) => c.name);
+                  return used.length ? ` · Canais: ${used.join(", ")}` : f.active ? " · Padrão (canais sem fluxo escolhido)" : "";
+                })()}
               </span>
             </div>
             <button className={`pill-btn ${f.active ? "on" : ""}`} onClick={() => canEdit && toggle(f)} disabled={!canEdit}>

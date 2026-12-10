@@ -223,7 +223,7 @@ function NewChannelModal({ departments, flows, initial, preset, onClose, onCreat
         </Row>
         <Row label="Fluxo do robô">
           <select value={flowId} onChange={(e) => setFlowId(e.target.value)}>
-            <option value="">Fluxo ativo da empresa</option>
+            <option value="">Fluxo padrão (ativo sem canal)</option>
             {flows.map((f) => <option key={f.id} value={f.id}>{f.name}{f.active ? " (ativo)" : ""}</option>)}
           </select>
         </Row>
@@ -373,7 +373,7 @@ export default function ChannelsPage() {
                 <span className={`ch2-ico ${c.platform}`}><Ico size={18} /></span>
                 <div className="ch3-id">
                   <strong title={c.name}>{c.name || PLATFORM_LABELS[c.platform]}</strong>
-                  <small>{c.phone ? `+${c.phone}` : typeLabel(c)} · {c.departmentName || "Sem setor"} · {flows.find((f) => f.id === c.flowId)?.name || "Fluxo da empresa"}</small>
+                  <small>{c.phone ? `+${c.phone}` : typeLabel(c)} · {c.departmentName || "Sem setor"} · {flows.find((f) => f.id === c.flowId)?.name || "Fluxo padrão"}</small>
                 </div>
                 {wa ? (on ? <span className="ch3-pill ok"><i />Conectado</span>
                   : c.status === "connecting" ? <span className="ch3-pill warn"><i />Aguardando QR Code</span>
