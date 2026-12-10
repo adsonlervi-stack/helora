@@ -806,6 +806,8 @@ export default function ChatWindow({
   const [showTransfer, setShowTransfer] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [menuId, setMenuId] = useState(null);
+  const [floatDay, setFloatDay] = useState(null); // data fixa no topo enquanto rola (uma só, como no WhatsApp)
+  const floatTimer = useRef(null);
   const [replyTo, setReplyTo] = useState(null);
   const [forwarding, setForwarding] = useState(null);
   const [special, setSpecial] = useState(null); // "contact" | "location"
@@ -857,6 +859,17 @@ export default function ChatWindow({
   }, [messages]);
   const onListScroll = async (e) => {
     const el = e.currentTarget;
+    // Data do trecho que está no topo da tela: o último separador que já passou do topo
+    try {
+      const top = el.getBoundingClientRect().top;
+      let label = null;
+      for (const sep of el.querySelectorAll(".msg-day-sep")) {
+        if (sep.getBoundingClientRect().top - top <= 4) label = sep.textContent; else break;
+      }
+      setFloatDay(label);
+      clearTimeout(floatTimer.current);
+      floatTimer.current = setTimeout(() => setFloatDay(null), 1600);
+    } catch {}
     if (!hasMore || !onLoadOlder || el.scrollTop > 120) return;
     keepPos.current = el.scrollHeight - el.scrollTop;
     const ok = await onLoadOlder();
@@ -867,6 +880,7 @@ export default function ChatWindow({
   useEffect(() => {
     setReplyTo(null);
     setMenuId(null);
+    setFloatDay(null);
   }, [conversation?.id]);
 
   // Fecha o menu da mensagem ao clicar fora
@@ -1141,6 +1155,7 @@ export default function ChatWindow({
 
       <div className="chat-body">
         <div className="chat-column">
+          {floatDay && <div className="msg-day-float"><span>{floatDay}</span></div>}
           <div className="message-list" ref={listRef} onScroll={onListScroll}>
             {hasMore && <div className="msg-older">Role para cima para ver mensagens anteriores</div>}
             {!hasMore && conversation.platform === "whatsapp" && <OlderFromWhatsApp conversationId={conversation.id} onLoaded={onReloadMessages} />}

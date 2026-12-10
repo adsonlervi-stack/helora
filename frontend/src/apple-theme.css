@@ -4758,3 +4758,10 @@ body .nc-right textarea { height: 240px !important; min-height: 240px !important
 
 /* Painel do cliente rola inteiro: nenhum bloco pode ser espremido (o de etiquetas ficava cortado) */
 .client-body > * { flex-shrink: 0; }
+
+/* Datas na conversa: ficam no lugar; uma única data flutuante no topo enquanto rola (não empilha mais) */
+body .msg-day-sep { position: static !important; }
+.chat-column { position: relative; }
+.msg-day-float { position: absolute; top: 10px; left: 0; right: 0; display: flex; justify-content: center; z-index: 6; pointer-events: none; animation: hlFade .15s ease; }
+.msg-day-float span { font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: 8px; background: var(--surface, #fff); color: var(--text-muted, #54656f); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+html[data-theme="dark"] .msg-day-float span { background: #1f2c33; color: #aebac1; }
