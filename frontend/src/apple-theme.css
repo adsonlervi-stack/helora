@@ -4640,7 +4640,7 @@ body .message-list .bubble-row.out + .bubble-row.in { margin-top: 8px; }
 .cv-active-filters button { border: 0; background: none; color: #0071e3; font: inherit; font-size: 12px; cursor: pointer; padding: 2px 4px; }
 
 /* ===== Caixas de texto: tamanho confortável por padrão (sem precisar puxar o canto) ===== */
-body textarea:not([rows="1"]) { min-height: 104px; resize: vertical; line-height: 1.45; }
+body textarea:not([rows="1"]) { min-height: 104px; resize: none !important; line-height: 1.45; }
 body textarea[rows="2"] { min-height: 76px; }
 body textarea[rows="5"], body textarea[rows="6"] { min-height: 140px; }
 body textarea[rows="7"], body textarea[rows="8"], body textarea[rows="9"] { min-height: 180px; }
@@ -4678,3 +4678,34 @@ body .page.cfg-home { max-width: 1320px; margin: 0 auto; padding: 26px 28px 90px
 [data-theme="dark"] .cfg-card-ic { background: #262a33; color: #c9cfda; }
 [data-theme="dark"] .cfg-sec-h { color: #c9cfda; border-color: #2c313b; }
 [data-theme="dark"] .cfg-sec-h em { background: #262a33; color: #9aa3b2; }
+
+/* Confirmação azul: ganha da regra que pinta todo o rodapé da mensagem de cinza */
+body .bubble .bubble-meta .tick.read, body .bubble.out .bubble-meta .tick.read, body .bubble.out .bubble-meta .tick.read * { color: #34b7f1 !important; }
+
+/* Caixas de texto travadas no tamanho padrão (não dá para puxar o canto) */
+body .nc-right textarea { height: 240px !important; min-height: 240px !important; resize: none !important; }
+
+/* Tela sem conversa aberta */
+.cw-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 24px; background: linear-gradient(180deg, #eef5fe 0%, #e6f0fc 100%); }
+.cw-empty-art { animation: cwFloat 3.2s ease-in-out infinite; margin-bottom: 14px; }
+.cw-empty-logo { height: 40px; width: auto; margin-bottom: 26px; opacity: .95; }
+.cw-empty h2 { margin: 0 0 10px; font-size: 30px; font-weight: 700; color: #5b6576; letter-spacing: -.01em; }
+.cw-empty p { margin: 0; max-width: 460px; font-size: 16px; line-height: 1.55; color: #6b7383; }
+@keyframes cwFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+[data-theme="dark"] .cw-empty { background: #14171d; }
+[data-theme="dark"] .cw-empty h2 { color: #d5dae3; }
+[data-theme="dark"] .cw-empty p { color: #9aa3b2; }
+
+/* Etiquetas no perfil do contato */
+.pl2-box { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.pl2-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pl2-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border-radius: 999px; font-size: 13px; font-weight: 500; color: #1d1d1f; background: color-mix(in srgb, var(--tag, #8e8e93) 14%, #fff); border: 1px solid color-mix(in srgb, var(--tag, #8e8e93) 35%, #fff); max-width: 100%; }
+.pl2-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--tag, #8e8e93); flex: none; }
+.pl2-chip button { width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: #6b7383; font-size: 15px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.pl2-chip button:hover { background: rgba(0,0,0,.08); color: #d94f4f; }
+.pl2-empty { font-size: 13px; color: #8e8e93; }
+.lp-add-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px dashed #b9c4d4; background: #fff; color: #0071e3; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.lp-add-btn:hover, .lp-add-btn.on { border-style: solid; border-color: #0071e3; background: #f0f7ff; }
+.pl2-box .label-picker { align-self: flex-start; }
+[data-theme="dark"] .pl2-chip { color: #f2f4f8; background: color-mix(in srgb, var(--tag, #8e8e93) 22%, #1c1f26); border-color: color-mix(in srgb, var(--tag, #8e8e93) 45%, #1c1f26); }
+[data-theme="dark"] .lp-add-btn { background: #1c1f26; border-color: #3a404c; }

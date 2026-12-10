@@ -165,11 +165,20 @@ export default function ClientPanel({ conversation, departments = [], team = [],
             </Group>
             <AuditButton conversationId={conversation.id} />
             <div className="ap-group-title" style={{ marginTop: 18 }}>Etiquetas</div>
-            <div className="panel-labels">
-              {(conversation.labels || []).map((l) => (
-                <span key={l.id} className="cv-tag" style={{ "--tag": l.color }}>{l.title}</span>
-              ))}
-              <LabelPicker conversation={conversation} onToggleLabel={onToggleLabel} />
+            <div className="ap-group-box pl2-box">
+              {(conversation.labels || []).length > 0 ? (
+                <div className="pl2-chips">
+                  {(conversation.labels || []).map((l) => (
+                    <span key={l.id} className="pl2-chip" style={{ "--tag": l.color }}>
+                      <i />{l.title}
+                      <button type="button" title="Tirar etiqueta" onClick={() => onToggleLabel(l, false)}>×</button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="pl2-empty">Nenhuma etiqueta nesta conversa</div>
+              )}
+              <LabelPicker conversation={conversation} onToggleLabel={onToggleLabel} buttonText="Adicionar etiqueta" />
             </div>
           </>
         )}
