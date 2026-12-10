@@ -3086,7 +3086,7 @@ export async function logConversationEvent(accountId, conversationId, kind, text
 // ---------- Mesclar conversas duplicadas do mesmo contato ----------
 // Acontece quando a mesma pessoa veio uma vez pelo número e outra pelo ID interno "@lid"
 // (ou com/sem o nono dígito). Junta tudo na conversa mais recente e apaga a cópia vazia.
-const MERGE_TABLES = ["messages", "notes", "csat_responses", "deals", "scheduled_messages", "tasks", "crm_leads", "message_audit"];
+const MERGE_TABLES = ["messages", "notes", "csat_responses", "deals", "scheduled_messages", "tasks", "crm_leads"]; // message_audit é registro fixo: fica como está
 const canonPhone = (p) => {
   const d = onlyDigits(p);
   if (/^55\d{2}\d{8}$/.test(d) && /^[6-9]/.test(d.slice(4))) return d.slice(0, 4) + "9" + d.slice(4); // celular sem o 9
