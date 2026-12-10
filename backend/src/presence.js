@@ -54,8 +54,8 @@ export async function awayTextFor(accountId, conversation) {
   const agent = conversation.assignedAgentId;
   if (agent) {
     const u = cfg.users[agent];
-    if (!u?.enabled || !u.hours?.enabled) return null;
-    return isOpenNow(u.hours) ? null : versions(u);
+    // Atendente com horário próprio: vale o dele. Sem horário próprio: herda o do setor (abaixo).
+    if (u?.hours?.enabled) return !u.enabled || isOpenNow(u.hours) ? null : versions(u);
   }
   const dep = conversation.departmentId;
   if (dep) {
