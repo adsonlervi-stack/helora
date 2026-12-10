@@ -72,7 +72,20 @@ function normalize(text = "") {
 //  · por número, no máximo 30 automáticas a cada 10 minutos;
 //  · até 3 versões da mensagem, sorteadas, para não sair sempre o mesmo texto.
 const AUTO_GAP = 12 * 3600 * 1000;
+// Trava na hora (em memória): o cliente manda 3 mensagens no mesmo segundo e as 3 chegam aqui
+// juntas, antes de a primeira gravar que já respondeu. Só a primeira pega a vez.
+const autoClaims = new Map(); // conversationId -> quando pegou a vez
+setInterval(() => { const now = Date.now(); for (const [k, t] of autoClaims) if (now - t > AUTO_GAP) autoClaims.delete(k); }, 30 * 60e3).unref?.();
 async function canAuto(accountId, conversation) {
+  const claimedAt = autoClaims.get(conversation.id);
+  if (claimedAt && Date.now() - claimedAt < AUTO_GAP) return false;
+  const mine = Date.now();
+  autoClaims.set(conversation.id, mine);
+  const ok = await canAutoCheck(accountId, conversation).catch(() => false);
+  if (!ok && autoClaims.get(conversation.id) === mine) autoClaims.delete(conversation.id);
+  return ok;
+}
+async function canAutoCheck(accountId, conversation) {
   const v = conversation.flowVars || {};
   const lastAuto = Math.max(...["__autoAt", "__oohAt", "__awayAt"].map((k) => (v[k] ? new Date(v[k]).getTime() : 0)));
   if (Date.now() - lastAuto < AUTO_GAP) return false;
