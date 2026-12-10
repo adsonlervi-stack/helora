@@ -286,7 +286,7 @@ async function handleIncomingInner(accountId, conversation, rawText, send) {
   if (attendantId && quotaOk) {
     try {
       const reply = await runChannelAttendant({ accountId, conversation, promptId: attendantId });
-      if (reply && send) { await send(reply); return null; }
+      if (reply && send) { await send(reply, { ai: true }); return null; }
       return reply;
     } catch (err) {
       console.error("[Atendente IA] erro:", err.message);

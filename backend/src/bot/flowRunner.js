@@ -332,7 +332,7 @@ export async function runGraph(ctx) {
       r = { text: "", port: "human" };
     }
     track(waitingNode.id, "reply", r.port || undefined);
-    if (r.text) await send(r.text);
+    if (r.text) await send(r.text, { ai: true });
     if (!r.port) {
       vars.__aiTurns = turns;
       return { handled: true, state: { botNodeId: waitingNode.id, flowVars: vars }, log };
@@ -452,7 +452,7 @@ export async function runGraph(ctx) {
         console.error("[IA] falhou:", err.message);
         r = { text: "", port: "human" };
       }
-      if (r.text) await send(r.text);
+      if (r.text) await send(r.text, { ai: true });
       if (!r.port) {
         vars.__aiTurns = 1;
         return { handled: true, state: { botNodeId: node.id, flowVars: vars }, log };
