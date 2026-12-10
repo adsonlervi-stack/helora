@@ -39,7 +39,8 @@ import {
   markConversationAsGroup,
   updateMessageStatusByWaId,
   markDeletedByWaId,
-  getCloudChannel
+  getCloudChannel,
+  mergeDuplicateConversations
 } from "../config/db.js";
 import { cloudSendText, cloudSendMediaLink, cloudSendLocation, cloudSendContact, cloudReact } from "../meta/cloudClient.js";
 import { toWebp } from "../imageTools.js";
@@ -615,6 +616,8 @@ export async function fixLidConversations(channelId, accountId) {
     await supabase.from("conversations").update(patch).eq("id", c.id).then(() => fixed++, () => {});
   }
   if (fixed) console.log(`[Histórico] ${channelId}: ${fixed} conversa(s) com @lid corrigidas para o número`);
+  // Mesma pessoa em duas conversas (@lid e número): junta antes de pôr os nomes
+  await mergeDuplicateConversations(accountId, channelId).catch((e) => console.error("[Mesclar]", e?.message));
   await applyContactNames(accountId, channelId).catch(() => {});
   return fixed;
 }
