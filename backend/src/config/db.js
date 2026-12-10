@@ -137,8 +137,10 @@ export async function listActiveAccountIds() {
   return data.map((a) => a.id);
 }
 
-export async function createAccount({ name, maxUsers, maxWhatsappChannels, allowCloudApi }) {
+export async function createAccount({ name, maxUsers, maxWhatsappChannels, allowCloudApi, serverId }) {
   const row = { name };
+  // Servidor da empresa (1 = app1, 2 = app2…). Sem isso toda empresa nascia no servidor 1.
+  if (serverId != null && serverId !== "") row.server_id = String(parseInt(String(serverId).replace(/\D/g, ""), 10) || 1);
   if (maxUsers != null) row.max_users = Math.max(1, parseInt(maxUsers, 10) || 1);
   if (maxWhatsappChannels != null) row.max_whatsapp_channels = Math.max(0, parseInt(maxWhatsappChannels, 10) || 0);
   if (allowCloudApi != null) row.allow_cloud_api = !!allowCloudApi;
@@ -1477,7 +1479,7 @@ export async function getOverviewStats(accountId, filters = {}) {
 // ============================================================
 
 /** Cria o login no Supabase Auth (com senha) ou manda convite por e-mail. */
-export async function createAuthUser({ email, password }) {
+export async function createAuthUser({ email, password, redirectTo }) {
   if (password) {
     const { data, error } = await supabase.auth.admin.createUser({
       email,
@@ -1487,7 +1489,8 @@ export async function createAuthUser({ email, password }) {
     if (error) throw error;
     return data.user;
   }
-  const { data, error } = await supabase.auth.admin.inviteUserByEmail(email);
+  // O convite abre no endereço da empresa (app1, app2…), não no padrão do Supabase
+  const { data, error } = await supabase.auth.admin.inviteUserByEmail(email, redirectTo ? { redirectTo } : undefined);
   if (error) throw error;
   return data.user;
 }
