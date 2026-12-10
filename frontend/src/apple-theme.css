@@ -4726,3 +4726,32 @@ body .nc-right textarea { height: 240px !important; min-height: 240px !important
 [data-theme="dark"] .label-picker-menu.floating .label-chip-toggle { color: #f2f4f8; }
 [data-theme="dark"] .label-picker-menu.floating .label-chip-toggle:hover { background: #262a33 !important; }
 [data-theme="dark"] .label-picker-menu.floating .lp-search { background: #14171d; border-color: #2c313b; color: #f2f4f8; }
+
+/* Perfil do contato: "Esta conversa" alinhado (valores todos na mesma borda direita) */
+.client-body .ap-group-box .ap-row { min-height: 48px; padding: 6px 14px; }
+.client-body .ap-row-control select { direction: ltr !important; text-align: right; text-align-last: right; padding: 6px 20px 6px 0 !important; max-width: 210px !important; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa3b2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 2px center !important; font-weight: 500; }
+.client-body .priority-picker { display: flex; justify-content: flex-end; }
+.client-body .priority-btn { margin-right: 0; }
+.ap-row-btn { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer !important; color: inherit; }
+.ap-row-btn:hover { background: #f5f7fa; }
+.ap-row-btn .ap-row-label { display: inline-flex; align-items: center; gap: 8px; }
+.ap-row-btn .ap-row-label svg { color: #0071e3; }
+.ap-row-btn .ap-row-control { align-items: center; gap: 4px; color: #9aa3b2; }
+.ap-row-hint { font-size: 13px; color: #8e8e93; }
+/* Etiquetas no perfil */
+.pl2-box { padding: 12px 14px 14px !important; gap: 12px !important; }
+.pl2-head { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #6e6e73; }
+.pl2-head svg { color: #0071e3; }
+.pl2-box .pl2-empty { display: none; }
+.pl2-box .label-picker { align-self: stretch !important; }
+.pl2-box .lp-add-btn { width: 100%; justify-content: center; height: 38px; }
+[data-theme="dark"] .ap-row-btn:hover { background: #262a33; }
+
+/* Menu de etiquetas: as linhas não podem encolher (estavam ficando espremidas umas sobre as outras) */
+.label-picker-menu.floating { max-height: min(440px, calc(100vh - 24px)) !important; overflow: hidden !important; padding: 14px !important; width: 300px; box-sizing: border-box; }
+.label-picker-menu.floating > * { flex: none; }
+.label-picker-menu.floating .label-picker-list { flex: 1 1 auto !important; min-height: 0; max-height: 240px; }
+.label-picker-menu.floating .label-chip-toggle { flex: none !important; height: 34px !important; min-height: 34px; line-height: 34px; }
+.label-picker-menu.floating .label-picker-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8e8e93; }
+.label-picker-menu.floating .lp-search { height: 36px; }
+.label-picker-menu.floating .label-picker-form input { width: 100%; box-sizing: border-box; height: 36px; }
