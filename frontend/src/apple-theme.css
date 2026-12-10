@@ -4755,3 +4755,6 @@ body .nc-right textarea { height: 240px !important; min-height: 240px !important
 .label-picker-menu.floating .label-picker-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8e8e93; }
 .label-picker-menu.floating .lp-search { height: 36px; }
 .label-picker-menu.floating .label-picker-form input { width: 100%; box-sizing: border-box; height: 36px; }
+
+/* Painel do cliente rola inteiro: nenhum bloco pode ser espremido (o de etiquetas ficava cortado) */
+.client-body > * { flex-shrink: 0; }
