@@ -1,6 +1,6 @@
 import { askConfirm } from "../dialogs.js";
 import { AwayButton } from "./Away.jsx";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, Smartphone, QrCode, Pencil, Workflow, ChevronDown, ChevronRight, Wifi, WifiOff, RotateCw, Power, Users, Clock, Instagram, Facebook, Mail, MessageCircle , History, Phone , Shield } from "lucide-react";
 import {
   getChannels,
@@ -327,9 +327,9 @@ export default function ChannelsPage() {
   };
   const restart = async (c) => { await resetWhatsAppApi(c.id).catch(() => {}); load(); };
   const importHistory = async (c) => {
-    const ok = await askConfirm(`Importar as conversas dos últimos 90 dias de "${c.name}"?\n\nO WhatsApp só envia o histórico na hora de conectar, então o número vai ser desconectado e aparece um QR Code novo. Leia o QR com o mesmo celular. As mensagens antigas entram sem notificar ninguém e sem acionar o bot ou a IA. Fotos e áudios antigos aparecem só como aviso.`);
+    const ok = await askConfirm(`Importar as mensagens dos últimos 15 dias de "${c.name}"?\n\nO número continua conectado. O Helora pede ao celular o histórico de cada conversa, aos poucos, e as mensagens antigas entram sem notificar ninguém e sem acionar o bot ou a IA. Pode levar alguns minutos. Fotos e áudios antigos aparecem só como aviso.\n\nMantenha o celular ligado e com internet durante a importação.`);
     if (!ok) return;
-    try { await historyImportApi(c.id, { days: 90, reconnect: true }); setQrChannel(c); load(); } catch (e) { alert(e?.response?.data?.error || e.message); }
+    try { await historyImportApi(c.id, {}); load(); } catch (e) { alert(e?.response?.data?.error || e.message); }
   };
 
   return (
@@ -434,14 +434,17 @@ function HistoryButton({ channel, onImport }) {
     let alive = true;
     const tick = () => historyStatusApi(channel.id).then((r) => alive && setSt(r)).catch(() => {});
     tick();
-    const t = setInterval(tick, 8000);
+    // Só fica perguntando enquanto a importação está em andamento
+    const t = setInterval(() => { if (!stRef.current || stRef.current.status === "running" || stRef.current.status === "pending") tick(); }, 8000);
     return () => { alive = false; clearInterval(t); };
   }, [channel.id]);
+  const stRef = useRef(null);
+  stRef.current = st;
   const label = !st ? "Importar histórico" :
-    st.status === "pending" ? "Aguardando leitura do QR" :
-    st.status === "running" ? `Importando… ${st.imported || 0} msgs` :
+    st.status === "pending" ? "Histórico: aguardando conectar" :
+    st.status === "running" ? `Importando… ${st.done || 0}/${st.total || "?"} conversas · ${st.imported || 0} msgs` :
     st.status === "done" ? `Histórico: ${st.imported || 0} msgs` : "Importar histórico";
-  return <button className="ch2-btn ghost" title="Trazer as conversas dos últimos 90 dias" onClick={onImport}><History size={14} /> {label}</button>;
+  return <button className="ch2-btn ghost" title="Trazer as mensagens dos últimos 15 dias (o número continua conectado)" onClick={onImport}><History size={14} /> {label}</button>;
 }
 
 /** Conectar Messenger e Instagram entrando com o Facebook, sem colar token. */

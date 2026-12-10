@@ -82,7 +82,11 @@ export function summary(node, ctx = {}) {
     case "message": return d.text || "Escreva a mensagem…";
     case "question": return (d.text || "Escreva a pergunta…") + (d.variable ? `  → {${d.variable}}` : "");
     case "options": return d.text || "Texto do menu…";
-    case "hours": return `${(d.days || []).map((x) => DAYS[x]).join(", ") || "Nenhum dia"} · ${d.start || "08:00"}–${d.end || "18:00"}`;
+    case "hours": {
+      const pause = d.breakStart && d.breakEnd ? ` (pausa ${d.breakStart}–${d.breakEnd})` : "";
+      const hol = d.holidays?.length ? ` · ${d.holidays.length} feriado(s)` : "";
+      return `${(d.days || []).map((x) => DAYS[x]).join(", ") || "Nenhum dia"} · ${d.start || "08:00"}–${d.end || "18:00"}${pause}${hol}`;
+    }
     case "condition": return d.variable ? `Se {${d.variable}} ${OPERATORS[d.operator] || ""} ${d.value || ""}` : "Defina a condição…";
     case "wait": return `Espera ${d.seconds || 0}s`;
     case "action": {

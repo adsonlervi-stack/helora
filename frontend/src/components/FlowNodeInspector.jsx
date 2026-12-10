@@ -122,6 +122,19 @@ export default function NodeInspector({ node, ctx, onChange, disabled, stats }) 
             <Field label="Fecha às"><input type="time" value={d.end || "18:00"} onChange={set("end")} disabled={disabled} /></Field>
           </div>
           </Section>
+          <Section title="Pausa (opcional)" footer="Ex.: almoço. Durante a pausa segue pela saída “Fechado”. Deixe em branco se não houver.">
+          <div className="fe-two">
+            <Field label="Pausa de"><input type="time" value={d.breakStart || ""} onChange={set("breakStart")} disabled={disabled} /></Field>
+            <Field label="Volta às"><input type="time" value={d.breakEnd || ""} onChange={set("breakEnd")} disabled={disabled} /></Field>
+          </div>
+          </Section>
+          <Section title="Feriados (opcional)" footer="Dia/mês separados por vírgula, ex.: 25/12, 01/01. Nesses dias segue pela saída “Fechado”.">
+            <Field label="Feriados">
+              <input key={node.id} defaultValue={(d.holidays || []).map((h) => h.split("-").reverse().join("/")).join(", ")} disabled={disabled}
+                placeholder="25/12, 01/01"
+                onBlur={(e) => onChange({ holidays: e.target.value.split(",").map((x) => x.trim()).filter(Boolean).map((x) => { const [dd, mm] = x.split("/"); return dd && mm ? `${mm.padStart(2, "0")}-${dd.padStart(2, "0")}` : null; }).filter(Boolean) })} />
+            </Field>
+          </Section>
         </>
       )}
 

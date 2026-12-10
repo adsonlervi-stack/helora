@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Workflow, Plus, Pencil, Copy, Trash2, Search } from "lucide-react";
-import { getFlows, createFlowApi, setFlowActiveApi, deleteFlowApi } from "../api.js";
+import { Workflow, Plus, Pencil, Copy, Trash2, Search, Upload } from "lucide-react";
+import { getFlows, createFlowApi, saveFlowApi, setFlowActiveApi, deleteFlowApi, getDepartments } from "../api.js";
+import { parseFlowFile, applyQueueMap } from "../flowImport.js";
 import PromptsPage from "./PromptsPage.jsx";
 import FlowEditor from "./FlowEditor.jsx";
 
@@ -14,6 +15,7 @@ export default function FlowsPage({ canEdit }) {
   const [filter, setFilter] = useState("all");
   const [error, setError] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);
+  const [imp, setImp] = useState(null); // { name, graph, queues, warnings, map, departments, saving }
 
   const load = () => getFlows().then(setFlows).catch((e) => setError(e.response?.data?.error || e.message));
   useEffect(() => {
@@ -35,6 +37,46 @@ export default function FlowsPage({ canEdit }) {
       const f = await createFlowApi({ name: src ? `${src.name} (cópia)` : "Novo fluxo", duplicateFrom });
       setOpenId(f.id);
     } catch (e) {
+      setError(e.response?.data?.error || e.message);
+    }
+  };
+
+  // Importar fluxo de outra plataforma (ou de outro Helora) a partir do .json exportado
+  const pickFile = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = parseFlowFile(JSON.parse(await file.text()));
+        const departments = await getDepartments().catch(() => []);
+        // Já sugere o setor de mesmo nome do caminho do menu (ex.: fila do "Comercial" → setor Comercial)
+        const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const map = {};
+        for (const q of parsed.queues) {
+          const dep = departments.find((d) => q.hint.split(", ").some((h) => norm(d.name) === norm(h)));
+          if (dep) map[q.id] = dep.id;
+        }
+        setImp({ ...parsed, map, departments });
+      } catch (e) {
+        setError(e.message.includes("JSON") ? "Este arquivo não é um .json válido." : e.message);
+      }
+    };
+    input.click();
+  };
+
+  const doImport = async () => {
+    setImp((x) => ({ ...x, saving: true }));
+    try {
+      const graph = applyQueueMap(imp.graph, imp.map, imp.departments);
+      const f = await createFlowApi({ name: imp.name || "Fluxo importado" });
+      await saveFlowApi(f.id, { graph, name: imp.name || "Fluxo importado" });
+      setImp(null);
+      setOpenId(f.id);
+    } catch (e) {
+      setImp((x) => ({ ...x, saving: false }));
       setError(e.response?.data?.error || e.message);
     }
   };
@@ -65,11 +107,53 @@ export default function FlowsPage({ canEdit }) {
         </div>
         <span className="pg-sp" />
         <div className="pg-search"><Search size={15} /><input placeholder="Buscar fluxo" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        {canEdit && <button className="pg-btn" onClick={pickFile} title="Trazer um fluxo exportado de outra plataforma (.json)"><Upload size={15} /> Importar fluxo</button>}
         {canEdit && <button className="pg-btn p" onClick={() => create()}><Plus size={15} /> Novo fluxo</button>}
       </div>
       <p className="pg-desc">Monte o roteiro do bot arrastando blocos. Só um fluxo fica ativo por vez e ele responde todo cliente novo.</p>
 
       {error && <div className="admin-feedback error" style={{ margin: "12px 0" }}>{error}</div>}
+
+      {imp && (
+        <div className="modal-backdrop" onClick={() => !imp.saving && setImp(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560, width: "92%", textAlign: "left" }}>
+            <h3 style={{ marginTop: 0 }}>Importar fluxo</h3>
+            <label className="fe-field" style={{ display: "block", marginBottom: 12 }}>
+              <span style={{ display: "block", fontSize: 12, opacity: 0.7, marginBottom: 4 }}>Nome</span>
+              <input style={{ width: "100%" }} value={imp.name} onChange={(e) => setImp((x) => ({ ...x, name: e.target.value }))} />
+            </label>
+            <p style={{ fontSize: 13, opacity: 0.8, margin: "0 0 12px" }}>
+              {imp.graph.nodes.length} blocos e {imp.graph.edges.length} ligações. O fluxo entra <strong>inativo</strong>: confira no editor e ative quando quiser.
+            </p>
+            {imp.queues.length > 0 && (
+              <>
+                <strong style={{ fontSize: 13 }}>Para qual setor do Helora vai cada fila?</strong>
+                <div style={{ display: "grid", gap: 8, margin: "8px 0 12px" }}>
+                  {imp.queues.map((q) => (
+                    <div key={q.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <span style={{ flex: 1, fontSize: 13 }}>Fila {q.id}{q.hint ? <span style={{ opacity: 0.6 }}> · {q.hint}</span> : null}</span>
+                      <select value={imp.map[q.id] || ""} onChange={(e) => setImp((x) => ({ ...x, map: { ...x.map, [q.id]: e.target.value } }))}>
+                        <option value="">Atendimento humano (sem setor)</option>
+                        {imp.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {imp.warnings.length > 0 && (
+              <div className="admin-feedback" style={{ fontSize: 12, margin: "0 0 12px" }}>
+                <strong>Revise depois de importar:</strong>
+                <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{imp.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button className="pg-btn" disabled={imp.saving} onClick={() => setImp(null)}>Cancelar</button>
+              <button className="pg-btn p" disabled={imp.saving} onClick={doImport}>{imp.saving ? "Importando…" : "Importar"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="ct-table fl-table">
         {list.map((f) => (
