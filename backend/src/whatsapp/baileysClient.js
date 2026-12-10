@@ -40,7 +40,8 @@ import {
   updateMessageStatusByWaId,
   markDeletedByWaId,
   getCloudChannel,
-  mergeDuplicateConversations
+  mergeDuplicateConversations,
+  dedupeContacts
 } from "../config/db.js";
 import { cloudSendText, cloudSendMediaLink, cloudSendLocation, cloudSendContact, cloudReact } from "../meta/cloudClient.js";
 import { toWebp } from "../imageTools.js";
@@ -618,6 +619,8 @@ export async function fixLidConversations(channelId, accountId) {
   if (fixed) console.log(`[Histórico] ${channelId}: ${fixed} conversa(s) com @lid corrigidas para o número`);
   // Mesma pessoa em duas conversas (@lid e número): junta antes de pôr os nomes
   await mergeDuplicateConversations(accountId, channelId).catch((e) => console.error("[Mesclar]", e?.message));
+  await dedupeContacts(accountId).catch((e) => console.error("[Contatos]", e?.message));
+  await fixHistoryDates(accountId, channelId).catch((e) => console.error("[Histórico] datas:", e?.message));
   await applyContactNames(accountId, channelId).catch(() => {});
   return fixed;
 }
@@ -668,6 +671,30 @@ function scheduleContactNames(accountId, channelId, ms = 20000) {
     nameTimers.delete(channelId);
     applyContactNames(accountId, channelId).catch((e) => console.error("[Contatos] nomes:", e?.message));
   }, ms));
+}
+
+/**
+ * Conserta a data da conversa quando ela ficou com a hora da importação do histórico
+ * em vez da hora da última mensagem de verdade.
+ */
+const lastFixDone = new Set();
+export async function fixHistoryDates(accountId, channelId) {
+  if (lastFixDone.has(channelId)) return 0;
+  lastFixDone.add(channelId);
+  const since = new Date(Date.now() - 4 * 86400000).toISOString();
+  const { data: convs } = await supabase.from("conversations").select("id, last_message_at")
+    .eq("account_id", accountId).eq("channel_id", channelId).gte("last_message_at", since).limit(600);
+  let fixed = 0;
+  for (const c of convs || []) {
+    const { data: m } = await supabase.from("messages").select("timestamp, text")
+      .eq("conversation_id", c.id).order("timestamp", { ascending: false }).limit(1).maybeSingle();
+    if (!m?.timestamp) continue;
+    if (new Date(c.last_message_at) - new Date(m.timestamp) < 5 * 60000) continue;
+    await supabase.from("conversations").update({ last_message_at: m.timestamp, last_message_preview: String(m.text || "").slice(0, 120) })
+      .eq("id", c.id).then(() => fixed++, () => {});
+  }
+  if (fixed) console.log(`[Histórico] ${channelId}: ${fixed} conversa(s) com a data da última mensagem corrigida`);
+  return fixed;
 }
 
 /** Grava mensagens antigas vindas da sincronização do WhatsApp. */
@@ -743,7 +770,8 @@ async function importHistoryMessages(sock, accountId, channelId, messages, { day
       // Recuperadas de uma queda (últimos 2 dias, conversa já existente): o cliente escreveu e ninguém viu, então contam como não lidas
       const recentIn = rows.filter((r) => r.direction === "in" && Date.now() - new Date(r.timestamp).getTime() < 2 * 86400000).length;
       if (before && recentIn) patch.unread = (cur?.unread || 0) + recentIn;
-      if (!cur?.last_message_at || new Date(cur.last_message_at) < new Date(last.timestamp)) {
+      // Conversa sem mensagens antes: a data é a da última mensagem real, não a hora da importação
+      if (!before || !cur?.last_message_at || new Date(cur.last_message_at) < new Date(last.timestamp)) {
         patch.last_message_at = last.timestamp;
         patch.last_message_preview = String(last.text).slice(0, 120);
       }
