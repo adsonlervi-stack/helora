@@ -1,7 +1,7 @@
 import { listAutoReplies, updateConversation, addCsatResponse, getBotFlow, getActiveFlow, getAccountSettings, getContactRouting } from "../config/db.js";
 import { isOpenNow, DEFAULT_OOH_MESSAGE } from "./businessHours.js";
 import { runFlow } from "./flowEngine.js";
-import { runActiveFlow, runChannelAttendant } from "./flowRunner.js";
+import { runActiveFlow, runChannelAttendant, stripSignature } from "./flowRunner.js";
 import { supabase as attDb } from "../config/db.js";
 
 // Atendente IA ligado no canal (cache de 30s)
@@ -40,9 +40,8 @@ export const CSAT_PROMPT_TEXT =
   "Antes de encerrar: de 1 a 5, como você avalia esse atendimento? (responda só com o número)";
 
 function normalize(text = "") {
-  return String(text || "")
-    // ignora a assinatura do atendente ("*Nome:*" na 1ª linha) e a formatação do WhatsApp
-    .replace(/^\s*\*[^*\n]{1,60}:\*\s*\n+/, "")
+  return stripSignature(text)
+    // ignora a assinatura do atendente e a formatação do WhatsApp
     .replace(/[*_~`]/g, "")
     .toLowerCase()
     .normalize("NFD")
@@ -113,7 +112,7 @@ const AUTOMATED_PATTERNS = [
   /n[aã]o (responda|respondemos|recebe(mos)?) (a )?(esta|essa|as )?mensage/i,
   /n[aã]o monitorad[oa]/i
 ];
-const normLoop = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 300);
+const normLoop = (t) => stripSignature(t).toLowerCase().replace(/\s+/g, " ").trim().slice(0, 300);
 
 function botLoopReason(conversation, rawText) {
   const now = Date.now();
@@ -124,11 +123,11 @@ function botLoopReason(conversation, rawText) {
   const repeats = st.ins.filter((m) => m.text && m.text === text).length;
   st.ins.push({ t: now, text });
   // Chegou poucos segundos depois de uma resposta nossa, várias vezes seguidas = resposta de máquina
-  if (st.lastBotAt && now - st.lastBotAt < 4000) st.fastStreak += 1; else st.fastStreak = 0;
+  if (st.lastBotAt && now - st.lastBotAt < 2500) st.fastStreak += 1; else st.fastStreak = 0;
 
   if (text && AUTOMATED_PATTERNS.some((re) => re.test(text))) return "mensagem automática do outro lado";
   if (text.length > 15 && repeats >= 2) return "mesma mensagem repetida";
-  if (st.fastStreak >= 3) return "respostas instantâneas seguidas";
+  if (st.fastStreak >= 4) return "respostas instantâneas seguidas";
   if (st.ins.length >= 10 && now - st.ins[st.ins.length - 10].t < 2 * 60e3) return "muitas mensagens em sequência";
   return null;
 }
@@ -169,8 +168,9 @@ async function handleIncomingInner(accountId, conversation, rawText, send) {
   if (conversation.awaitingCsat) {
     const askedAt = conversation.flowVars?.__csatAt ? new Date(conversation.flowVars.__csatAt).getTime() : 0;
     const expired = askedAt && Date.now() - askedAt > 5 * 60 * 1000;
-    const rating = parseInt(rawText.trim(), 10);
-    if (!expired && Number.isInteger(rating) && rating >= 1 && rating <= 5 && rawText.trim().length <= 2) {
+    const csatText = stripSignature(rawText).trim();
+    const rating = parseInt(csatText, 10);
+    if (!expired && Number.isInteger(rating) && rating >= 1 && rating <= 5 && csatText.length <= 2) {
       await addCsatResponse({ accountId, conversationId: conversation.id, rating });
       await updateConversation(accountId, conversation.id, { awaitingCsat: false });
       return CSAT_THANKS_TEXT;

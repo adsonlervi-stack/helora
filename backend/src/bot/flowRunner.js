@@ -190,10 +190,19 @@ async function httpCall(d, vars) {
 const MAX_STEPS = 40;
 const MAX_WAIT_SECONDS = 600; // esperas maiores que 10 min são encurtadas
 
-export function normalize(text = "") {
+/**
+ * Tira a assinatura do atendente que vem no começo da mensagem
+ * ("*Nome:*", "*Nome*:" ou "Nome:" sozinho na 1ª linha, seguido de quebra de linha).
+ */
+export function stripSignature(text = "") {
   return String(text || "")
-    // ignora a assinatura do atendente ("*Nome:*" na 1ª linha) e a formatação do WhatsApp
-    .replace(/^\s*\*[^*\n]{1,60}:\*\s*\n+/, "")
+    .replace(/^\s*\*[^*\n]{1,60}(?::\*|\*\s*:)[ \t]*\n+/, "")
+    .replace(/^\s*[^\n:*]{2,40}:[ \t]*\n\s*\n+/, "");
+}
+
+export function normalize(text = "") {
+  return stripSignature(text)
+    // ignora a formatação do WhatsApp
     .replace(/[*_~`]/g, "")
     .toLowerCase()
     .normalize("NFD")
@@ -264,8 +273,11 @@ function matchOption(node, rawText) {
   const text = normalize(rawText);
   const payload = /^opt:(\d+)$/.exec(String(rawText || "").trim());
   if (payload) return options[Number(payload[1]) - 1];
-  const num = parseInt(text, 10);
-  if (Number.isInteger(num) && num >= 1 && num <= options.length && String(num) === text) return options[num - 1];
+  // Número da opção: "1", "1.", "1)", "1 - comercial", "opção 1", emoji 1️⃣
+  const digits = text.replace(/[\u20e3\ufe0f]/g, "");
+  const m = /^(?:op[cç]?[aã]?o\s*)?(\d{1,2})\s*(?:[.)\-:]|$|\s)/.exec(digits);
+  const num = m ? parseInt(m[1], 10) : NaN;
+  if (Number.isInteger(num) && num >= 1 && num <= options.length) return options[num - 1];
   return options.find((o) => {
     const label = normalize(o.label);
     return label && (text === label || text.includes(label));
@@ -283,7 +295,8 @@ export function optionsText(node, vars) {
  * Retorna { handled, state: { botNodeId, flowVars, mode, ended }, log: [texts] }
  */
 export async function runGraph(ctx) {
-  const { accountId, conversation, flow, text, dryRun = false } = ctx;
+  const { accountId, conversation, flow, dryRun = false } = ctx;
+  const text = stripSignature(ctx.text).trim() || String(ctx.text || "").trim();
   const graph = flow.graph || { nodes: [], edges: [] };
   const vars = { ...(conversation.flowVars || {}) };
   vars.telefone = vars.telefone || String(conversation.externalId || "").split("@")[0];
@@ -353,8 +366,12 @@ export async function runGraph(ctx) {
           currentId = invalidTarget;
         } else {
           vars.__retries = retries;
-          await send(waitingNode.data?.invalidText || "Opção inválida. Responda com o número da opção:");
-          await sendOptions(waitingNode);
+          // Uma mensagem só: o aviso + a lista numerada (sem repetir a saudação inteira)
+          const list = (waitingNode.data?.options || []).map((o, i) => `${i + 1} - ${interpolate(o.label || "", vars)}`).join("\n");
+          await send([waitingNode.data?.invalidText || "Opção inválida. Responda com o número da opção:", list].filter(Boolean).join("\n\n"), {
+            choices: (waitingNode.data?.options || []).map((o, i) => ({ id: `opt:${i + 1}`, label: interpolate(o.label || "", vars) })),
+            intro: interpolate(waitingNode.data?.invalidText || "Opção inválida. Responda com o número da opção:", vars)
+          });
           return { handled: true, state: { botNodeId: waitingNode.id, flowVars: vars }, log };
         }
       } else {
