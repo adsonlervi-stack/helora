@@ -1828,39 +1828,67 @@ export async function deleteContact(accountId, id) {
  * Grava/atualiza vários contatos de uma vez sem sobrescrever o nome que a
  * empresa editou no painel. list: [{ phone, name, pushName }]
  */
-export async function upsertContacts(accountId, channelId, list, source = "whatsapp") {
-  const clean = new Map();
+// Mesmo número escrito de jeitos diferentes: com/sem 55 e com/sem o nono dígito.
+const brNine = (d) => (/^55\d{2}[6-9]\d{7}$/.test(d) ? d.slice(0, 4) + "9" + d.slice(4) : d);
+export const contactKey = (p) => {
+  let d = onlyDigits(p);
+  if ((d.length === 10 || d.length === 11) && /^[1-9]{2}/.test(d)) d = "55" + d;
+  return brNine(d);
+};
+const phoneVariants = (p) => {
+  const d = onlyDigits(p);
+  const out = new Set([d]);
+  if ((d.length === 10 || d.length === 11) && /^[1-9]{2}/.test(d)) out.add("55" + d);
+  for (const v of [...out]) {
+    if (/^55\d{2}9\d{8}$/.test(v)) out.add(v.slice(0, 4) + v.slice(5));
+    if (/^55\d{2}[6-9]\d{7}$/.test(v)) out.add(v.slice(0, 4) + "9" + v.slice(4));
+    if (v.startsWith("55") && v.length >= 12) out.add(v.slice(2));
+  }
+  return [...out];
+};
+const contactLocks = new Map();
+
+/** Salva contatos sem duplicar: um contato por número, mesmo que chegue escrito diferente. */
+export function upsertContacts(accountId, channelId, list, source = "whatsapp") {
+  // Um lote por vez por empresa: dois lotes ao mesmo tempo criavam o mesmo contato duas vezes.
+  const prev = contactLocks.get(accountId) || Promise.resolve();
+  const run = prev.catch(() => {}).then(() => upsertContactsOnce(accountId, channelId, list, source));
+  contactLocks.set(accountId, run);
+  run.finally(() => { if (contactLocks.get(accountId) === run) contactLocks.delete(accountId); }).catch(() => {});
+  return run;
+}
+
+async function upsertContactsOnce(accountId, channelId, list, source) {
+  const clean = new Map(); // chave canônica -> contato
   for (const c of list || []) {
     const phone = onlyDigits(c.phone);
     if (phone.length < 10 || phone.length > 15) continue;
-    const prev = clean.get(phone) || {};
-    clean.set(phone, { phone, name: c.name || prev.name || null, pushName: c.pushName || prev.pushName || null });
+    const key = contactKey(phone);
+    const prev = clean.get(key) || {};
+    clean.set(key, {
+      phone: prev.phone && prev.phone.length >= phone.length ? prev.phone : phone,
+      name: c.name || prev.name || null,
+      pushName: c.pushName || prev.pushName || null
+    });
   }
   if (!clean.size) return { created: 0, updated: 0 };
 
-  // Brasil: 55 + DDD + 9 + 8 dígitos e 55 + DDD + 8 dígitos são o mesmo número.
-  const brTwin = (p) =>
-    /^55\d{2}9\d{8}$/.test(p) ? p.slice(0, 4) + p.slice(5) : /^55\d{2}\d{8}$/.test(p) ? p.slice(0, 4) + "9" + p.slice(4) : null;
-  const phones = [...new Set([...clean.keys()].flatMap((p) => [p, brTwin(p)].filter(Boolean)))];
-  const existing = new Map();
-  for (let i = 0; i < phones.length; i += 500) {
+  const phones = [...new Set([...clean.values()].flatMap((c) => phoneVariants(c.phone)))];
+  const existing = new Map(); // chave canônica -> linha
+  for (let i = 0; i < phones.length; i += 400) {
     const { data, error } = await supabase
       .from("contacts")
       .select("id, phone, name, push_name")
       .eq("account_id", accountId)
-      .in("phone", phones.slice(i, i + 500));
+      .in("phone", phones.slice(i, i + 400));
     if (error) throw error;
-    data.forEach((r) => {
-      existing.set(r.phone, r);
-      const twin = brTwin(r.phone);
-      if (twin && !existing.has(twin)) existing.set(twin, r);
-    });
+    (data || []).forEach((r) => { const k = contactKey(r.phone); if (!existing.has(k)) existing.set(k, r); });
   }
 
   const inserts = [];
   let updated = 0;
-  for (const c of clean.values()) {
-    const ex = existing.get(c.phone);
+  for (const [key, c] of clean) {
+    const ex = existing.get(key);
     if (!ex) {
       inserts.push({ account_id: accountId, channel_id: channelId || null, phone: c.phone, name: c.name, push_name: c.pushName, source });
     } else if ((!ex.name && c.name) || (c.pushName && c.pushName !== ex.push_name)) {
@@ -1878,6 +1906,52 @@ export async function upsertContacts(accountId, channelId, list, source = "whats
     if (error) throw error;
   }
   return { created: inserts.length, updated };
+}
+
+/**
+ * Junta contatos repetidos da agenda (mesmo número com/sem 55 ou nono dígito).
+ * Fica o contato manual ou com nome (o mais antigo no empate); os dados que faltam vêm dos outros.
+ */
+export async function dedupeContacts(accountId) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from("contacts")
+      .select("id, phone, name, push_name, email, notes, source, created_at")
+      .eq("account_id", accountId).order("created_at", { ascending: true }).range(from, from + 999);
+    if (error) return 0;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  const groups = new Map();
+  for (const r of rows) {
+    const k = contactKey(r.phone);
+    if (!/^\d{10,15}$/.test(k)) continue;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  let removed = 0;
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const score = (r) => (r.source === "manual" ? 4 : 0) + (r.name ? 2 : 0) + (r.email || r.notes ? 1 : 0);
+    const keep = [...list].sort((a, b) => score(b) - score(a) || new Date(a.created_at) - new Date(b.created_at))[0];
+    const others = list.filter((r) => r.id !== keep.id);
+    const patch = {};
+    for (const f of ["name", "push_name", "email", "notes"]) {
+      if (!keep[f]) { const v = others.find((o) => o[f])?.[f]; if (v) patch[f] = v; }
+    }
+    const { error } = await supabase.from("contacts").delete().in("id", others.map((o) => o.id));
+    if (error) { console.error("[Contatos] juntar:", error.message); continue; }
+    removed += others.length;
+    // Guarda o número no formato completo (com 55 e o nono dígito, quando é celular do Brasil)
+    const best = list.map((r) => onlyDigits(r.phone)).sort((a, b) => b.length - a.length)[0];
+    if (best && best !== keep.phone && contactKey(best) === best) patch.phone = best;
+    if (Object.keys(patch).length) {
+      patch.updated_at = new Date().toISOString();
+      await supabase.from("contacts").update(patch).eq("id", keep.id).then(() => {}, () => {});
+    }
+  }
+  if (removed) console.log(`[Contatos] ${accountId}: ${removed} contato(s) repetido(s) juntados`);
+  return removed;
 }
 
 export async function setConversationAvatar(conversationId, avatarUrl) {
