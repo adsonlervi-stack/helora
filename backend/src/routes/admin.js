@@ -175,7 +175,7 @@ router.get("/users", async (req, res) => {
 // "Entrar" nela e cadastrar os usuários por dentro (Configurações → Equipe).
 // Com senha, o dono já entra direto; sem senha, recebe convite por e-mail.
 router.post("/accounts", async (req, res) => {
-  const { name, ownerEmail, ownerName, ownerPassword, maxUsers, maxWhatsappChannels, allowCloudApi } = req.body || {};
+  const { name, ownerEmail, ownerName, ownerPassword, maxUsers, maxWhatsappChannels, allowCloudApi, serverId } = req.body || {};
   if (!name?.trim()) return res.status(400).json({ error: "Informe o nome da empresa." });
   if (!(parseInt(maxUsers, 10) >= 1)) return res.status(400).json({ error: "Informe a quantidade de usuários da empresa." });
   if (!(parseInt(maxWhatsappChannels, 10) >= 0) || maxWhatsappChannels === "" || maxWhatsappChannels == null)
@@ -188,7 +188,8 @@ router.post("/accounts", async (req, res) => {
   let ownerUser = null;
   if (ownerEmail?.trim()) {
     try {
-      ownerUser = await createAuthUser({ email: ownerEmail.trim().toLowerCase(), password: ownerPassword });
+      const srv = String(parseInt(String(serverId || "1").replace(/\D/g, ""), 10) || 1);
+      ownerUser = await createAuthUser({ email: ownerEmail.trim().toLowerCase(), password: ownerPassword, redirectTo: `https://app${srv}.heloracrm.com.br` });
     } catch (err) {
       const msg = /already|registered|exists/i.test(err.message)
         ? "Já existe um usuário com esse e-mail."
@@ -197,7 +198,7 @@ router.post("/accounts", async (req, res) => {
     }
   }
 
-  const account = await createAccount({ name: name.trim(), maxUsers, maxWhatsappChannels, allowCloudApi: !!allowCloudApi });
+  const account = await createAccount({ name: name.trim(), maxUsers, maxWhatsappChannels, allowCloudApi: !!allowCloudApi, serverId });
 
   if (ownerUser) {
     await createProfile({
@@ -213,8 +214,30 @@ router.post("/accounts", async (req, res) => {
   // alguém clicar em "Conectar" (não fica gerando QR sem ninguém olhando).
   await createChannel({ accountId: account.id, platform: "whatsapp", name: "Principal" });
 
-  if (ownerUser && ownerEmail) mailWelcomeCompany({ to: ownerEmail.trim().toLowerCase(), name: ownerName, company: account.name, password: !!ownerPassword });
+  // Endereço da empresa conforme o servidor dela (app1, app2…)
+  const appLink = `https://app${String(account.server_id || "1").replace(/^main$/, "1")}.heloracrm.com.br`;
+  if (ownerUser && ownerEmail) mailWelcomeCompany({ to: ownerEmail.trim().toLowerCase(), name: ownerName, company: account.name, password: !!ownerPassword, link: appLink });
   res.status(201).json({ account, ownerEmail: ownerEmail || null, invited: !!ownerUser && !ownerPassword });
+});
+
+// Novo gestor numa empresa que já existe (ex.: o gestor saiu, ou o suporte precisa de um acesso lá dentro).
+// O administrador não entra nas empresas: quem precisa ver algo usa um usuário da própria empresa.
+router.post("/accounts/:id/owner", async (req, res) => {
+  const { name, email, password } = req.body || {};
+  if (!email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return res.status(400).json({ error: "Informe um e-mail válido." });
+  if (password && String(password).length < 6) return res.status(400).json({ error: "A senha precisa ter pelo menos 6 caracteres." });
+  const { data: acc } = await supabase.from("accounts").select("id, name, server_id").eq("id", req.params.id).maybeSingle();
+  if (!acc) return res.status(404).json({ error: "Empresa não encontrada." });
+  const appLink = `https://app${String(acc.server_id || "1").replace(/^main$/, "1")}.heloracrm.com.br`;
+  let user;
+  try {
+    user = await createAuthUser({ email: email.trim().toLowerCase(), password: password || undefined, redirectTo: appLink });
+  } catch (err) {
+    return res.status(400).json({ error: /already|registered|exists/i.test(err.message) ? "Já existe um usuário com esse e-mail." : err.message });
+  }
+  await createProfile({ userId: user.id, accountId: acc.id, role: "owner", name: name?.trim() || email.trim(), isSuperAdmin: false });
+  mailWelcomeCompany({ to: email.trim().toLowerCase(), name, company: acc.name, password: !!password, link: appLink });
+  res.status(201).json({ ok: true, invited: !password, link: appLink });
 });
 
 // Suspender / reativar / renomear empresa.
@@ -533,7 +556,7 @@ router.post("/masters", async (req, res) => {
     const { name, email, password, level } = req.body || {};
     if (!email?.trim() || !name?.trim()) return res.status(400).json({ error: "Informe nome e e-mail." });
     if (password && String(password).length < 6) return res.status(400).json({ error: "A senha precisa ter pelo menos 6 caracteres." });
-    const user = await createAuthUser({ email: email.trim().toLowerCase(), password: password || undefined });
+    const user = await createAuthUser({ email: email.trim().toLowerCase(), password: password || undefined, redirectTo: "https://admin.heloracrm.com.br" });
     const { data: me } = await supabase.from("profiles").select("account_id").eq("id", req.userId).maybeSingle();
     await createProfile({ userId: user.id, accountId: me?.account_id, role: "owner", name: name.trim(), isSuperAdmin: true });
     await supabase.from("profiles").update({ admin_level: level === "support" ? "support" : "master" }).eq("id", user.id);

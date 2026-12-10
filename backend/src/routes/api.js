@@ -478,7 +478,7 @@ router.post("/team", requireOwner, async (req, res) => {
     return res.status(403).json({ error: `Seu plano permite ${billing.account.maxUsers} usuário(s). Fale com a Helora para aumentar.` });
   }
   try {
-    const user = await createAuthUser({ email: email.trim().toLowerCase(), password });
+    const user = await createAuthUser({ email: email.trim().toLowerCase(), password, redirectTo: `https://app${String(process.env.SERVER_ID || "1").replace(/^main$/, "1")}.heloracrm.com.br` });
     await createProfile({
       userId: user.id,
       accountId: req.accountId,
