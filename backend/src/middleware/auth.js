@@ -1,6 +1,8 @@
 import { supabase, getProfileDepartmentIds } from "../config/db.js";
 import { onAuthDataChanged } from "../config/authCacheBus.js";
 
+const SERVER_ID = String(process.env.SERVER_ID || "1").replace(/^main$/, "1");
+
 /**
  * Verifica o token do Supabase Auth enviado pelo frontend
  * (Authorization: Bearer <token>) e descobre a conta (account_id) do
@@ -19,7 +21,7 @@ const accCache = new Map();
 const cachedAccount = async (id) => {
   const hit = accCache.get(id);
   if (hit && hit.exp > Date.now()) return hit.v;
-  const { data } = await supabase.from("accounts").select("id, status, blocked_reason").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("accounts").select("id, status, blocked_reason, server_id").eq("id", id).maybeSingle();
   accCache.set(id, { v: data || null, exp: Date.now() + AUTH_TTL });
   return data || null;
 };
@@ -86,21 +88,17 @@ async function finishAuth(req, res, next, user, profile, depts) {
   req.userName = profile.name || (userData.user.email || "").split("@")[0] || "Atendente";
   req.actingAsAccount = false;
 
-  // Super admin "entrando" numa empresa: o painel manda o cabeçalho
-  // X-Account-Id e, SÓ para super admin, o backend passa a operar
-  // dentro daquela conta com poderes de gestor.
-  const actAs = req.headers["x-account-id"];
-  if (profile.is_super_admin && actAs && actAs !== profile.account_id) {
-    const target = await cachedAccount(actAs);
-    if (!target) return res.status(404).json({ error: "Empresa não encontrada." });
-    req.accountId = target.id;
-    req.role = "owner";
-    req.actingAsAccount = true;
-  }
+  // O administrador da Helora NÃO entra nas empresas (só administra pelo admin.heloracrm.com.br).
+  // O antigo "entrar na empresa" (cabeçalho X-Account-Id) foi desligado de propósito:
+  // quando o suporte precisar ver algo, usa um usuário criado dentro da própria empresa.
 
-  // Empresa suspensa: ninguém dela entra (o super admin continua entrando).
   if (!profile.is_super_admin) {
     const acc = await cachedAccount(profile.account_id);
+    // Cada empresa só existe no servidor dela (app1, app2…). No endereço errado: "não encontrada".
+    const accServer = String(acc?.server_id || "1").replace(/^main$/, "1");
+    if (acc && accServer !== SERVER_ID) {
+      return res.status(403).json({ error: "Empresa não encontrada neste endereço.", wrongServer: true });
+    }
     if (acc?.status === "suspended") {
       // Bloqueio por falta de pagamento: deixa abrir só o Financeiro (para pagar o PIX) e o perfil.
       const path = req.path || "";
