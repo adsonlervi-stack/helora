@@ -66,6 +66,7 @@ function mapConversation(row) {
     isNew: row.is_new,
     botNodeId: row.bot_node_id,
     lastMessagePreview: row.last_message_preview || null,
+    lastDirection: row.last_direction || null,
     flowId: row.flow_id || null,
     isGroup: !!row.is_group,
     flowVars: row.flow_vars || {},
@@ -120,6 +121,7 @@ function toSnakeCasePatch(patch) {
   return out;
 }
 
+let lastDirectionOk = true;
 const CONVERSATION_SELECT =
   "*, conversation_labels(labels(*)), departments(name), assigned_profile:profiles!conversations_assigned_agent_id_fkey(name), channels(name)";
 
@@ -1042,7 +1044,14 @@ export async function addMessage({
       .maybeSingle();
     patch.unread = (conv?.unread || 0) + 1;
   }
-  const { error: convErr } = await supabase.from("conversations").update(patch).eq("id", conversationId);
+  // Quem falou por último (cliente ou empresa): filtro "Somente não respondidos"
+  if (patch.last_message_at && lastDirectionOk) patch.last_direction = direction;
+  let { error: convErr } = await supabase.from("conversations").update(patch).eq("id", conversationId);
+  if (convErr && /last_direction/.test(convErr.message)) {
+    lastDirectionOk = false; // coluna ainda não criada: segue sem ela
+    delete patch.last_direction;
+    ({ error: convErr } = await supabase.from("conversations").update(patch).eq("id", conversationId));
+  }
   if (convErr && /last_message_preview/.test(convErr.message)) {
     // Banco ainda sem a migration 013: grava sem a prévia.
     delete patch.last_message_preview;
@@ -2699,6 +2708,18 @@ export async function markDeletedByWaId(accountId, whatsappMessageId, by) {
     .update({ deleted_at: new Date().toISOString(), deleted_by: by || null })
     .eq("account_id", accountId)
     .eq("whatsapp_message_id", whatsappMessageId);
+}
+
+/** Mensagem editada pelo cliente: troca o texto e guarda o original (só a 1ª versão). */
+export async function markEditedByWaId(accountId, whatsappMessageId, newText) {
+  if (!whatsappMessageId) return;
+  const { data } = await supabase.from("messages").select("id, text, extra").eq("account_id", accountId).eq("whatsapp_message_id", whatsappMessageId).limit(3);
+  for (const m of data || []) {
+    if (m.text === newText) continue;
+    const extra = { ...(m.extra || {}), edited: true, editedAt: new Date().toISOString() };
+    if (extra.originalText === undefined) extra.originalText = m.text || "";
+    await supabase.from("messages").update({ text: newText, extra }).eq("id", m.id).then(() => {}, () => {});
+  }
 }
 
 /** Conversas (com telefone) que têm alguma das etiquetas — usado em campanhas. */
