@@ -531,6 +531,7 @@ function startOnDemandImport(channelId, accountId, cfg) {
         console.log(`[Histórico] ${channelId}: nenhuma conversa no Helora ainda; aguardando nova leitura do QR`);
         return;
       }
+      await fixLidConversations(channelId, accountId).catch(() => {});
       await save({ status: "done", finishedAt: new Date().toISOString() });
       console.log(`[Histórico] ${channelId}: concluído, ${job.imported} mensagens em ${job.conversations} conversa(s)`);
     })
@@ -561,8 +562,64 @@ const HIST_TEXT = (inner) => {
   return t;
 };
 
+// ---------- Número real em vez do ID interno "@lid" ----------
+const cleanJid = (j) => String(j || "").replace(/:\d+@/, "@");
+const isLid = (j) => /@lid$/.test(String(j || ""));
+const isPn = (j) => /@s\.whatsapp\.net$/.test(String(j || ""));
+
+/** Pares @lid -> número que o WhatsApp manda junto do histórico (conversas e contatos). */
+function collectLidPairs(chats, contacts) {
+  const pairs = new Map();
+  for (const it of [...(chats || []), ...(contacts || [])]) {
+    if (!it || typeof it !== "object") continue;
+    const vals = [it.id, it.jid, it.lid, it.lidJid, it.pnJid, it.phoneNumber, it.pn].filter((v) => typeof v === "string").map(cleanJid);
+    const lid = vals.find(isLid);
+    let pn = vals.find(isPn);
+    if (!pn && typeof it.phoneNumber === "string" && /^\d{8,15}$/.test(it.phoneNumber)) pn = `${it.phoneNumber}@s.whatsapp.net`;
+    if (lid && pn) pairs.set(lid, pn);
+  }
+  return pairs;
+}
+
+/** Descobre o número (@s.whatsapp.net) de uma conversa que veio só com @lid. */
+async function resolvePnJid(sock, jid, { msg = null, pairs = null } = {}) {
+  const fromMsg = [msg?.key?.senderPn, msg?.key?.remoteJidAlt, jid].map(cleanJid).find(isPn);
+  if (fromMsg) return fromMsg;
+  const lid = [jid, msg?.key?.remoteJidAlt, msg?.key?.senderLid].map(cleanJid).find(isLid);
+  if (!lid) return "";
+  if (pairs?.get(lid)) return pairs.get(lid);
+  try {
+    const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(lid);
+    if (pn) return cleanJid(pn);
+  } catch {}
+  return "";
+}
+
+/**
+ * Conserta conversas que ficaram com o código "@lid" no lugar do número
+ * (ex.: importadas antes desta correção): descobre o número e corrige telefone e nome.
+ */
+export async function fixLidConversations(channelId, accountId) {
+  const sock = connections.get(channelId)?.sock;
+  if (!sock || connections.get(channelId)?.status !== "connected") return 0;
+  const { data: convs } = await supabase.from("conversations").select("id, external_id, name, phone")
+    .eq("account_id", accountId).eq("channel_id", channelId).eq("platform", "whatsapp")
+    .like("external_id", "%@lid").is("phone", null).limit(1000);
+  let fixed = 0;
+  for (const c of convs || []) {
+    const pnJid = await resolvePnJid(sock, c.external_id);
+    const phone = pnJid.split("@")[0];
+    if (!/^\d{10,15}$/.test(phone)) continue;
+    const patch = { phone };
+    if (!c.name || c.name.includes("@") || /^\+?[\d\s()-]+$/.test(c.name)) patch.name = `+${phone}`;
+    await supabase.from("conversations").update(patch).eq("id", c.id).then(() => fixed++, () => {});
+  }
+  if (fixed) console.log(`[Histórico] ${channelId}: ${fixed} conversa(s) com @lid corrigidas para o número`);
+  return fixed;
+}
+
 /** Grava mensagens antigas vindas da sincronização do WhatsApp. */
-async function importHistoryMessages(sock, accountId, channelId, messages, { days = 90 } = {}) {
+async function importHistoryMessages(sock, accountId, channelId, messages, { days = 90, pairs = null } = {}) {
   for (const m of messages || []) unwrapMessage(m);
   const since = Date.now() - days * 86400000;
   const byJid = new Map();
@@ -583,15 +640,24 @@ async function importHistoryMessages(sock, accountId, channelId, messages, { day
     try {
       const isGroup = jid.endsWith("@g.us");
       const first = list[0].msg;
-      const pnJid = [first.key.remoteJidAlt, jid].find((j) => j && /@s\.whatsapp\.net$/.test(j)) || "";
+      // Número real: o histórico às vezes traz só o ID interno "@lid" — pergunta ao WhatsApp o número
+      const pnJid = isGroup ? "" : await resolvePnJid(sock, jid, { msg: first, pairs });
+      const lidJid = isGroup ? "" : [jid, first.key.remoteJidAlt].map(cleanJid).find(isLid) || "";
       const phone = pnJid.split("@")[0].split(":")[0];
+      const okPhone = /^\d{10,15}$/.test(phone);
       const pushName = list.find((x) => !x.msg.key.fromMe && x.msg.pushName)?.msg.pushName;
-      const name = isGroup ? (await groupSubject(sock, jid).catch(() => null)) || jid : pushName || (/^\d{10,15}$/.test(phone) ? `+${phone}` : jid);
+      const name = isGroup ? (await groupSubject(sock, jid).catch(() => null)) || jid : pushName || (okPhone ? `+${phone}` : "Contato do WhatsApp");
       const conversation = await findOrCreateConversation({
         accountId, platform: "whatsapp", externalId: jid,
-        altExternalIds: isGroup ? [] : [pnJid].filter((j) => j && j !== jid),
-        phone: !isGroup && /^\d{10,15}$/.test(phone) ? phone : null, name, channelId
+        altExternalIds: isGroup ? [] : [pnJid, lidJid].filter((j) => j && j !== jid),
+        phone: !isGroup && okPhone ? phone : null, name, channelId
       });
+      // Conversa que já existia com o código @lid: corrige número e nome
+      if (!isGroup && okPhone && (!conversation.phone || String(conversation.name || "").includes("@"))) {
+        const fix = { phone };
+        if (!conversation.name || String(conversation.name).includes("@")) fix.name = pushName || `+${phone}`;
+        await supabase.from("conversations").update(fix).eq("id", conversation.id).then(() => {}, () => {});
+      }
       if (isGroup) await markConversationAsGroup(conversation.id, name).catch(() => {});
       const ids = list.map((x) => x.msg.key.id);
       const { data: existing } = await supabase.from("messages").select("whatsapp_message_id").eq("account_id", accountId).in("whatsapp_message_id", ids);
@@ -778,7 +844,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   };
   on("contacts.upsert", saveContacts);
   on("contacts.update", (list) => saveContacts(list.filter((c) => c.name || c.notify)));
-  on("messaging-history.set", async ({ contacts, messages, syncType, isLatest, progress }) => {
+  on("messaging-history.set", async ({ contacts, chats, messages, syncType, isLatest, progress }) => {
     saveContacts(contacts);
     try {
       const onDemand = syncType === 6; // pedido ao celular (importação ou "Carregar mensagens antigas")
@@ -787,7 +853,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       const importing = !!job || (cfg && (cfg.status === "pending" || cfg.status === "running"));
       if (!onDemand && !importing) return;
       // Importação: 15 dias. "Carregar mensagens antigas" dentro da conversa: até 90 dias.
-      const r = await importHistoryMessages(sock, accountId, channelId, messages, { days: importing ? HISTORY_DAYS : 90 });
+      const r = await importHistoryMessages(sock, accountId, channelId, messages, { days: importing ? HISTORY_DAYS : 90, pairs: collectLidPairs(chats, contacts) });
       if (job) { job.imported += r.imported; job.conversations += r.conversations; }
       else if (cfg && importing && r.imported) {
         // Histórico que o WhatsApp manda sozinho ao ler o QR: só soma (quem encerra é a importação conversa por conversa)
@@ -852,6 +918,8 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       waUp(channelId, conn.phone ? `+${conn.phone}` : channelId);
       console.log(`[WhatsApp] Dispositivo ${channelId} conectado (${conn.phone}).`);
       resumeHistoryImport(channelId, accountId).catch(() => {});
+      // Conserta conversas que ficaram com o código @lid no lugar do número
+      setTimeout(() => fixLidConversations(channelId, accountId).catch(() => {}), 60000);
       // O mesmo número não pode ficar em dois canais: cada mensagem chegava duas vezes (duplicava,
       // o robô respondia em dobro e a criação de conversa batia uma na outra). Fica o canal mais antigo.
       blockDuplicateNumber(channelId, conn).catch((e) => console.warn("[WhatsApp] checagem de número repetido:", e.message));
