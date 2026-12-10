@@ -740,7 +740,7 @@ export async function getChannelStatus(channelId) {
 const convCreating = new Map();
 export function findOrCreateConversation(args) {
   invalidateConversations(args.accountId);
-  const key = `${args.accountId}|${args.platform}|${args.externalId}`;
+  const key = `${args.accountId}|${args.platform}|${args.channelId || "-"}|${args.externalId}`;
   const prev = convCreating.get(key) || Promise.resolve();
   const run = prev.catch(() => {}).then(() => findOrCreateConversationOnce(args));
   convCreating.set(key, run);
@@ -749,6 +749,9 @@ export function findOrCreateConversation(args) {
 }
 async function findOrCreateConversationOnce({ accountId, platform, externalId, name, channelId, altExternalIds = [], phone = null }) {
   const ids = [externalId, ...altExternalIds].filter(Boolean);
+  // A busca pelo número fica no mesmo número da empresa (canal): a mesma pessoa falando com o SJ
+  // e com a Fábrica não pode cair na conversa do outro número (fluxo e equipe errados).
+  const sameChannel = (q) => (channelId ? q.or(`channel_id.eq.${channelId},channel_id.is.null`) : q);
   const { data: found, error: findError } = await supabase
     .from("conversations")
     .select(CONVERSATION_SELECT)
@@ -762,17 +765,26 @@ async function findOrCreateConversationOnce({ accountId, platform, externalId, n
   // Também procura pelo número real guardado (conversas abertas pelo painel) e fica com a mais recente,
   // para a resposta do cliente não cair numa conversa antiga do mesmo contato.
   if (phone) {
-    const { data: byPhone } = await supabase
+    const { data: byPhone } = await sameChannel(supabase
       .from("conversations")
       .select(CONVERSATION_SELECT)
       .eq("account_id", accountId)
       .eq("platform", platform)
       .eq("phone", phone)
-      .eq("is_group", false)
+      .eq("is_group", false))
       .order("last_message_at", { ascending: false, nullsFirst: false })
       .limit(1);
     const p = byPhone?.[0];
     if (p && (!existing || new Date(p.last_message_at || 0) > new Date(existing.last_message_at || 0))) existing = p;
+  }
+  // Achou pelo mesmo ID do WhatsApp, mas em outro número da empresa: a conversa passa para o número
+  // em que o cliente escreveu agora (a resposta sai por ele e o fluxo é o dele), recomeçando o robô.
+  if (existing && channelId && existing.channel_id && existing.channel_id !== channelId) {
+    const move = { channel_id: channelId };
+    if (existing.bot_node_id || existing.mode === "bot") Object.assign(move, { bot_node_id: null, flow_vars: {} });
+    await supabase.from("conversations").update(move).eq("id", existing.id).then(() => {}, () => {});
+    Object.assign(existing, move);
+    invalidateConversations(accountId);
   }
   if (existing) return mapConversation(existing);
 
