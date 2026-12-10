@@ -16,7 +16,7 @@ import {
   Pencil,
   Plus,
   KeyRound,
-  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon } from "lucide-react";
+  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon, Database, Headphones, ShoppingCart, SlidersHorizontal, Settings as SettingsIcon } from "lucide-react";
 import { SpecialHoursTab } from "./Away.jsx";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
 import KeywordRoutesTab from "./KeywordRoutesTab.jsx";
@@ -65,59 +65,73 @@ import BusinessHoursEditor from "./BusinessHoursEditor.jsx";
 import { SOUNDS, NOTIFY_EVENTS, getNotifyPrefs, setNotifyPrefs, playSound, enableNotify, notifyEnabled, mascotSoundsOn, setMascotSounds, playMascot } from "../notifications.js";
 
 const CARDS = [
-  { key: "aiagents", label: "Atendentes IA", desc: "IA que responde sozinha em cada canal", icon: Bot, ownerOnly: true },
+  { key: "aiagents", group: "adv", label: "Atendentes IA", desc: "IA que responde sozinha em cada canal", icon: Bot, ownerOnly: true },
   {
     key: "attendance",
-    label: "Atendimento",
+    group: "cad",
+    label: "Horário e avaliação",
     desc: "Horário de atendimento e pesquisa de satisfação (nota de 1 a 5 ao fechar)",
     icon: Clock3,
     ownerOnly: true
   },
   {
     key: "notify",
+    group: "atd",
     label: "Notificações e sons",
     desc: "O que avisa e qual som toca para cada tipo",
     icon: Bell
   },
   {
     key: "auto",
+    group: "atd",
     label: "Respostas automáticas",
     desc: "Palavra-chave → resposta pronta do bot",
     icon: MessageSquareText
   },
   {
     key: "canned",
-    label: "Respostas prontas",
-    desc: "Atalhos de texto pro atendente usar no chat",
+    group: "atd",
+    label: "Mensagens rápidas",
+    desc: "Respostas prontas suas e da equipe para usar no chat",
     icon: MessagesSquare
   },
-  { key: "perms", label: "Abas do atendente", desc: "O que o atendente pode ver no menu", icon: ShieldCheck },
-  { key: "goals", label: "Metas", desc: "Metas de vendas em valor e quantidade, medidas pelo CRM", icon: Target, ownerOnly: true },
-  { key: "access", label: "Log de acessos", desc: "Quem entrou no sistema, quando e de onde (IP)", icon: History },
-  { key: "labels", label: "Etiquetas", desc: "Categorize as conversas por cor", icon: Tag },
-  { key: "departments", label: "Setores", desc: "Times/filas de atendimento", icon: Building2 },
+  { key: "perms", group: "cad", label: "Abas do atendente", desc: "O que o atendente pode ver no menu", icon: ShieldCheck },
+  { key: "goals", group: "vnd", label: "Meta de vendas", desc: "Metas de vendas em valor e quantidade, medidas pelo CRM", icon: Target, ownerOnly: true },
+  { key: "access", group: "adv", label: "Log de acessos", desc: "Quem entrou no sistema, quando e de onde (IP)", icon: History },
+  { key: "labels", group: "atd", label: "Etiquetas", desc: "Configurar as etiquetas das conversas", icon: Tag },
+  { key: "departments", group: "cad", label: "Setores", desc: "Cadastro de setores e filas de atendimento", icon: Building2 },
   {
     key: "team",
-    label: "Equipe & Permissões",
-    desc: "Quem faz parte de cada setor",
+    group: "cad",
+    label: "Usuários e equipe",
+    desc: "Cadastrar usuários, permissões e setores de cada um",
     icon: Users
   },
   {
     key: "scheduled",
+    group: "atd",
     label: "Mensagens agendadas",
     desc: "Programe um envio para data/hora futura",
     icon: CalendarClock
   },
-  { key: "keywords", label: "Palavras-chave", desc: "Cliente digita um nome ou palavra e cai no atendente ou setor certo", icon: KeyRound, ownerOnly: true },
-  { key: "special", label: "Horário especial", desc: "Fechar canais num período fora do normal", icon: CalendarClock },
+  { key: "keywords", group: "atd", label: "Palavras-chave", desc: "Cliente digita um nome ou palavra e cai no atendente ou setor certo", icon: KeyRound, ownerOnly: true },
+  { key: "special", group: "cad", label: "Horário especial e feriados", desc: "Fechar canais num dia ou período fora do normal", icon: CalendarClock },
   {
     key: "devices",
-    label: "Dispositivos",
-    desc: "WhatsApp, Messenger e Instagram conectados",
+    group: "cad",
+    label: "Canais",
+    desc: "Gerenciar WhatsApp, Messenger e Instagram",
     icon: Smartphone,
     external: true
   },
-  { key: "api", label: "API e integrações", desc: "Chave, webhooks e documentação da API", icon: Plug, ownerOnly: true }
+  { key: "api", group: "adv", label: "API e integrações", desc: "Chave, webhooks e documentação da API", icon: Plug, ownerOnly: true }
+];
+
+const CFG_GROUPS = [
+  { key: "cad", label: "Cadastros", icon: Database, order: ["devices", "departments", "team", "perms", "attendance", "special"] },
+  { key: "atd", label: "Atendimento", icon: Headphones, order: ["canned", "auto", "labels", "keywords", "scheduled", "notify"] },
+  { key: "vnd", label: "Vendas", icon: ShoppingCart, order: ["goals"] },
+  { key: "adv", label: "Avançado", icon: SlidersHorizontal, order: ["aiagents", "api", "access"] }
 ];
 
 const CFG_SLUGS = { aiagents: "atendentes-ia", attendance: "atendimento", notify: "notificacoes", auto: "respostas-automaticas", canned: "respostas-rapidas", perms: "abas-do-atendente", goals: "metas", access: "log-de-acessos", labels: "etiquetas", departments: "setores", team: "equipe", scheduled: "mensagens-agendadas", special: "horario-especial", keywords: "palavras-chave", devices: "dispositivos", api: "api" };
@@ -136,28 +150,41 @@ export default function SettingsPage({ onGoToChannels, canManage = false, apiEna
   }, []);
 
   if (tab === null) {
+    const q = cfgQ.trim().toLowerCase();
+    const visible = CARDS.filter((c) => (!c.ownerOnly || canManage) && (c.key !== "api" || apiEnabled) && (!q || (c.label + " " + c.desc).toLowerCase().includes(q)));
+    const total = CARDS.filter((c) => (!c.ownerOnly || canManage) && (c.key !== "api" || apiEnabled)).length;
     return (
-      <div className="page">
-        <div className="pg-top">
-          <h1>Configurações</h1>
+      <div className="page cfg-home">
+        <div className="cfg-head">
+          <div className="cfg-head-ic"><SettingsIcon size={22} /></div>
+          <div className="cfg-head-tx">
+            <h1>Configurações</h1>
+            <p>Gerencie todas as configurações da sua conta e canais</p>
+          </div>
           <span className="pg-sp" />
-          <div className="pg-search"><Search size={15} /><input placeholder="Buscar configuração" value={cfgQ} onChange={(e) => setCfgQ(e.target.value)} /></div>
+          <div className="cfg-search"><Search size={17} /><input placeholder="Buscar configuração" value={cfgQ} onChange={(e) => setCfgQ(e.target.value)} /></div>
+          <span className="cfg-total" title="Configurações disponíveis"><SlidersHorizontal size={15} />{total}</span>
         </div>
-        <div className="settings-grid set2-grid">
-          {CARDS.filter((c) => (!c.ownerOnly || canManage) && (c.key !== "api" || apiEnabled) && (!cfgQ || (c.label + " " + c.desc).toLowerCase().includes(cfgQ.toLowerCase()))).map(({ key, label, desc, icon: Icon, external }) => (
-            <button
-              key={key}
-              className="settings-card"
-              onClick={() => (external ? onGoToChannels?.() : setTab(key))}
-            >
-              <div className="settings-card-icon">
-                <Icon size={20} />
+        {CFG_GROUPS.map((g) => {
+          const items = g.order.map((k) => visible.find((c) => c.key === k)).filter(Boolean);
+          if (!items.length) return null;
+          const GIcon = g.icon;
+          return (
+            <section key={g.key} className="cfg-sec">
+              <div className="cfg-sec-h"><GIcon size={19} /><span>{g.label}</span><em>{items.length}</em></div>
+              <div className="cfg-grid">
+                {items.map(({ key, label, desc, icon: Icon, external }) => (
+                  <button key={key} className="cfg-card" onClick={() => (external ? onGoToChannels?.() : setTab(key))}>
+                    <span className="cfg-card-ic"><Icon size={20} /></span>
+                    <span className="cfg-card-tx"><b>{label}</b><small>{desc}</small></span>
+                    <ChevronRight size={18} className="cfg-card-go" />
+                  </button>
+                ))}
               </div>
-              <div><div className="settings-card-label">{label}</div>
-              <div className="settings-card-desc">{desc}</div></div>
-            </button>
-          ))}
-        </div>
+            </section>
+          );
+        })}
+        {!visible.length && <div className="cfg-empty">Nenhuma configuração encontrada para “{cfgQ}”.</div>}
       </div>
     );
   }
