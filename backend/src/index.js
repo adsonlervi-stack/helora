@@ -206,9 +206,12 @@ for (const key of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
   if (!process.env[key]) console.error(`[Config] Variável ${key} não definida — o backend não vai funcionar.`);
 }
 
-startSupportWatcher();
-setTimeout(refreshInstagramTokens, 120000); setInterval(refreshInstagramTokens, 24 * 60 * 60 * 1000);
-import("./routes/crm.js").then(({ runPolicyJobs }) => { setTimeout(runPolicyJobs, 90 * 1000); setInterval(runPolicyJobs, 6 * 60 * 60 * 1000); }).catch(() => {});
+// Tarefas gerais (valem para todas as empresas): rodam só no servidor principal (RUN_JOBS != 0)
+if (process.env.RUN_JOBS !== "0") {
+  startSupportWatcher();
+  setTimeout(refreshInstagramTokens, 120000); setInterval(refreshInstagramTokens, 24 * 60 * 60 * 1000);
+  import("./routes/crm.js").then(({ runPolicyJobs }) => { setTimeout(runPolicyJobs, 90 * 1000); setInterval(runPolicyJobs, 6 * 60 * 60 * 1000); }).catch(() => {});
+}
 // Último tratador: qualquer erro de rota responde 500 com mensagem, sem derrubar o servidor.
 app.use((err, req, res, _next) => {
   console.error(`[Rota] ${req.method} ${req.originalUrl}:`, err?.stack || err?.message || JSON.stringify(err));
@@ -246,6 +249,8 @@ startCampaignDispatcher();
 
 // Lembretes por data do CRM (ex.: "faltam 3 dias para a viagem")
 startCrmReminders();
-startMailSync();
-startBrainLearning();
+if (process.env.RUN_JOBS !== "0") {
+  startMailSync();
+  startBrainLearning();
+}
 startMeetingReminders();

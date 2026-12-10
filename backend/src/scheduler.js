@@ -1,3 +1,4 @@
+import { isMyAccount } from "./serverScope.js";
 import {
   getDueScheduledMessages,
   markScheduledMessageSent,
@@ -61,6 +62,7 @@ async function dispatchDueMessages() {
   }
 
   for (const row of due) {
+    if (!(await isMyAccount(row.account_id))) continue; // empresa de outro servidor
     const conversation = row.conversations;
     if (!conversation) {
       await markScheduledMessageFailed(row.id, "Conversa vinculada não existe mais.");

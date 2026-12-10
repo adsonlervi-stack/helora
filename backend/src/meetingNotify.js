@@ -1,3 +1,4 @@
+import { isMyAccount } from "./serverScope.js";
 // Reunião agendada no CRM → avisa o cliente (WhatsApp e/ou e-mail com convite .ics) e manda lembretes.
 import { supabase } from "./config/db.js";
 import { leadConversation } from "./routes/crm.js";
@@ -85,6 +86,7 @@ export async function runMeetingReminders() {
     for (const ev of data || []) {
       const n = ev.notify || {};
       if (!n.reminders || !ev.lead_id) continue;
+      if (!(await isMyAccount(ev.account_id))) continue; // empresa de outro servidor
       const mins = (new Date(ev.starts_at).getTime() - now) / 60000;
       const key = mins <= 75 ? "r1h" : mins <= 25 * 60 && mins >= 20 * 60 ? "r24h" : null;
       if (!key || n[key]) continue;

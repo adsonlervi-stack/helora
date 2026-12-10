@@ -1,3 +1,4 @@
+import { isMyAccount } from "./serverScope.js";
 /**
  * Executor de campanhas (disparo em massa).
  * - Uma mensagem por vez, com intervalo aleatório entre min_delay e max_delay segundos.
@@ -137,7 +138,7 @@ export function startCampaignDispatcher() {
   const tick = async () => {
     try {
       for (const c of await listRunnableCampaigns()) {
-        if (!running.has(c.id)) runCampaign(c);
+        if (!running.has(c.id) && (await isMyAccount(c.accountId))) runCampaign(c);
       }
     } catch (err) {
       console.error("[Campanhas] erro no despachante:", err.message);
