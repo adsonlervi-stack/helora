@@ -111,6 +111,7 @@ export default function App() {
   const [showConnectModal, setShowConnectModal] = useState(false);
   const [conversations, setConversations] = useState([]);
   const conversationsRef = useRef([]);
+  const assignSeenRef = useRef(new Map());
   useEffect(() => {
     conversationsRef.current = conversations;
   }, [conversations]);
@@ -318,8 +319,17 @@ export default function App() {
       .channel("conversations_assign")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations" }, (payload) => {
         const n = payload.new || {};
+        if (profile.accountId && n.account_id && n.account_id !== profile.accountId) return;
         const before = conversationsRef.current.find((c) => c.id === n.id);
-        if (n.assigned_agent_id === session.user.id && before && before.assignedAgentId !== session.user.id) {
+        // Último responsável já visto desta conversa: a lista só é atualizada quando chega
+        // mensagem, então sem isto cada UPDATE (nova mensagem, etiqueta…) repetia o aviso.
+        const seen = assignSeenRef.current;
+        const prev = seen.has(n.id) ? seen.get(n.id) : before?.assignedAgentId ?? null;
+        const now = n.assigned_agent_id ?? null;
+        seen.set(n.id, now);
+        if (prev === now) return;
+        refreshOneConversation(n.id);
+        if (now === session.user.id && before) {
           notifyEvent("transfer", "Conversa para você", n.name || "Atendimento transferido", () => {
             setSection("conversations");
             setPendingConversationId(n.id);
