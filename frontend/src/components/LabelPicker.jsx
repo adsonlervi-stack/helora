@@ -12,6 +12,7 @@ export default function LabelPicker({ conversation, onToggleLabel, buttonText })
   const [allLabels, setAllLabels] = useState([]);
   const [newTitle, setNewTitle] = useState("");
   const [newColor, setNewColor] = useState(PRESET_COLORS[0]);
+  const [q, setQ] = useState("");
   const boxRef = useRef(null);
   const menuRef = useRef(null);
   const [pos, setPos] = useState(null);
@@ -36,7 +37,7 @@ export default function LabelPicker({ conversation, onToggleLabel, buttonText })
   }, [open]);
 
   useEffect(() => {
-    if (open) getLabels().then(setAllLabels).catch(console.error);
+    if (open) { setQ(""); getLabels().then(setAllLabels).catch(console.error); }
   }, [open]);
 
   useEffect(() => {
@@ -79,8 +80,11 @@ export default function LabelPicker({ conversation, onToggleLabel, buttonText })
       {open && pos && createPortal(
         <div className="label-picker-menu floating" ref={menuRef} style={{ position: "fixed", zIndex: 4000, width: 300, maxHeight: 380, overflowY: "auto", right: "auto", ...pos }}>
           <div className="label-picker-title">Etiquetas</div>
+          {allLabels.length > 6 && (
+            <input className="lp-search" placeholder="Buscar etiqueta…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          )}
           <div className="label-picker-list">
-            {allLabels.map((label) => (
+            {allLabels.filter((l) => !q || l.title.toLowerCase().includes(q.toLowerCase())).map((label) => (
               <button
                 key={label.id}
                 className={`label-chip-toggle ${activeIds.has(label.id) ? "active" : ""}`}
