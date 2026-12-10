@@ -3082,3 +3082,80 @@ export async function logConversationEvent(accountId, conversationId, kind, text
     return null;
   }
 }
+
+// ---------- Mesclar conversas duplicadas do mesmo contato ----------
+// Acontece quando a mesma pessoa veio uma vez pelo número e outra pelo ID interno "@lid"
+// (ou com/sem o nono dígito). Junta tudo na conversa mais recente e apaga a cópia vazia.
+const MERGE_TABLES = ["messages", "notes", "csat_responses", "deals", "scheduled_messages", "tasks", "crm_leads", "message_audit"];
+const canonPhone = (p) => {
+  const d = onlyDigits(p);
+  if (/^55\d{2}\d{8}$/.test(d) && /^[6-9]/.test(d.slice(4))) return d.slice(0, 4) + "9" + d.slice(4); // celular sem o 9
+  return d;
+};
+const isAutoName = (n) => !n || String(n).includes("@") || /^\+?[\d\s().-]+$/.test(String(n)) || n === "Contato do WhatsApp";
+const missingTable = (e) => e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|Could not find the table/i.test(e.message || ""));
+
+export async function mergeDuplicateConversations(accountId, channelId = null) {
+  let q = supabase.from("conversations")
+    .select("id, external_id, phone, name, channel_id, last_message_at, assigned_agent_id, department_id, created_at")
+    .eq("account_id", accountId).eq("platform", "whatsapp").eq("is_group", false).limit(5000);
+  if (channelId) q = q.eq("channel_id", channelId);
+  const { data: convs, error } = await q;
+  if (error || !convs?.length) return 0;
+
+  const groups = new Map();
+  for (const c of convs) {
+    const raw = c.phone || (/@s\.whatsapp\.net$/.test(c.external_id || "") ? String(c.external_id).split("@")[0].split(":")[0] : "");
+    const phone = canonPhone(raw);
+    if (!/^\d{10,15}$/.test(phone)) continue;
+    const key = `${c.channel_id || "-"}|${phone}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ ...c, _phone: phone });
+  }
+
+  let merged = 0;
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => new Date(b.last_message_at || b.created_at || 0) - new Date(a.last_message_at || a.created_at || 0));
+    const keep = list[0];
+    for (const dup of list.slice(1)) {
+      try {
+        // 1) Etiquetas: copia as que faltam
+        const { data: labs } = await supabase.from("conversation_labels").select("label_id").eq("conversation_id", dup.id);
+        if (labs?.length) {
+          await supabase.from("conversation_labels")
+            .upsert(labs.map((l) => ({ account_id: accountId, conversation_id: keep.id, label_id: l.label_id })), { onConflict: "conversation_id,label_id", ignoreDuplicates: true });
+        }
+        // 2) Mensagens, notas, negócios, tarefas… passam para a conversa que fica
+        let ok = true;
+        for (const t of MERGE_TABLES) {
+          const { error: e } = await supabase.from(t).update({ conversation_id: keep.id }).eq("conversation_id", dup.id);
+          if (e && !missingTable(e)) { ok = false; console.error(`[Mesclar] ${t}:`, e.message); break; }
+        }
+        if (!ok) continue; // não apaga nada se algo falhou
+        // 3) Completa a conversa que fica com o que só a cópia tinha
+        const patch = {};
+        if (!keep.phone) patch.phone = keep._phone;
+        if (isAutoName(keep.name) && !isAutoName(dup.name)) patch.name = dup.name;
+        if (!keep.assigned_agent_id && dup.assigned_agent_id) patch.assigned_agent_id = dup.assigned_agent_id;
+        if (!keep.department_id && dup.department_id) patch.department_id = dup.department_id;
+        if (Object.keys(patch).length) {
+          await supabase.from("conversations").update(patch).eq("id", keep.id);
+          Object.assign(keep, patch);
+        }
+        // 4) Confere que a cópia ficou sem mensagens antes de apagar
+        const { count } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("conversation_id", dup.id);
+        if (count) continue;
+        await supabase.from("conversations").delete().eq("id", dup.id);
+        merged++;
+      } catch (e) {
+        console.error("[Mesclar] erro:", e?.message);
+      }
+    }
+  }
+  if (merged) {
+    invalidateConversations(accountId);
+    console.log(`[Mesclar] ${accountId}: ${merged} conversa(s) duplicada(s) juntadas`);
+  }
+  return merged;
+}
