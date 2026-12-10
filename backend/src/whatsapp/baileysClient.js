@@ -615,7 +615,56 @@ export async function fixLidConversations(channelId, accountId) {
     await supabase.from("conversations").update(patch).eq("id", c.id).then(() => fixed++, () => {});
   }
   if (fixed) console.log(`[Histórico] ${channelId}: ${fixed} conversa(s) com @lid corrigidas para o número`);
+  await applyContactNames(accountId, channelId).catch(() => {});
   return fixed;
+}
+
+// ---------- Nome da agenda do celular nas conversas ----------
+const looksAuto = (n) => !n || String(n).includes("@") || /^\+?[\d\s().-]+$/.test(String(n)) || n === "Contato do WhatsApp";
+const brTwinPhone = (p) =>
+  /^55\d{2}9\d{8}$/.test(p) ? p.slice(0, 4) + p.slice(5) : /^55\d{2}\d{8}$/.test(p) ? p.slice(0, 4) + "9" + p.slice(4) : null;
+const nameTimers = new Map();
+
+/**
+ * Põe nas conversas o nome salvo na agenda do celular (tabela contacts).
+ * Só troca nome automático: número, código @lid ou o nome do perfil do WhatsApp.
+ * Nome que o atendente digitou à mão não é mexido.
+ */
+export async function applyContactNames(accountId, channelId = null) {
+  let q = supabase.from("conversations").select("id, name, phone")
+    .eq("account_id", accountId).eq("platform", "whatsapp").eq("is_group", false).not("phone", "is", null).limit(3000);
+  if (channelId) q = q.eq("channel_id", channelId);
+  const { data: convs, error } = await q;
+  if (error || !convs?.length) return 0;
+  const phones = [...new Set(convs.flatMap((c) => [c.phone, brTwinPhone(c.phone)].filter(Boolean)))];
+  const book = new Map();
+  for (let i = 0; i < phones.length; i += 400) {
+    const { data } = await supabase.from("contacts").select("phone, name, push_name").eq("account_id", accountId).in("phone", phones.slice(i, i + 400));
+    (data || []).forEach((r) => book.set(r.phone, r));
+  }
+  let fixed = 0;
+  for (const c of convs) {
+    const ct = book.get(c.phone) || book.get(brTwinPhone(c.phone));
+    if (!ct) continue;
+    const agenda = String(ct.name || "").trim();
+    const perfil = String(ct.push_name || "").trim();
+    let next = null;
+    if (agenda && agenda !== c.name && (looksAuto(c.name) || c.name === perfil)) next = agenda;
+    else if (!agenda && perfil && looksAuto(c.name)) next = perfil;
+    if (!next) continue;
+    await supabase.from("conversations").update({ name: next }).eq("id", c.id).then(() => fixed++, () => {});
+  }
+  if (fixed) console.log(`[Contatos] ${accountId}: ${fixed} conversa(s) com o nome da agenda`);
+  return fixed;
+}
+
+/** Agenda a aplicação dos nomes (vários lotes de contatos chegam em sequência). */
+function scheduleContactNames(accountId, channelId, ms = 20000) {
+  clearTimeout(nameTimers.get(channelId));
+  nameTimers.set(channelId, setTimeout(() => {
+    nameTimers.delete(channelId);
+    applyContactNames(accountId, channelId).catch((e) => console.error("[Contatos] nomes:", e?.message));
+  }, ms));
 }
 
 /** Grava mensagens antigas vindas da sincronização do WhatsApp. */
@@ -827,17 +876,22 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   on("creds.update", saveCreds);
 
   // ---------- Contatos: o WhatsApp manda a agenda ao vincular / sincronizar ----------
-  const toContact = (c) => {
-    const jid = c.phoneNumber || (c.id?.endsWith("@s.whatsapp.net") ? c.id : null);
+  const toContact = async (c) => {
+    if (!c || typeof c !== "object") return null;
+    let jid = c.phoneNumber || (c.id?.endsWith("@s.whatsapp.net") ? c.id : null);
+    if (jid && !String(jid).includes("@")) jid = `${jid}@s.whatsapp.net`;
+    // Contato que veio só com o ID interno @lid: descobre o número
+    if (!jid && isLid(cleanJid(c.id || c.lid))) jid = await resolvePnJid(sock, cleanJid(c.id || c.lid)).catch(() => "");
     if (!jid) return null;
-    return { phone: jid.split("@")[0].split(":")[0], name: c.name || null, pushName: c.notify || c.verifiedName || null };
+    return { phone: String(jid).split("@")[0].split(":")[0], name: c.name || null, pushName: c.notify || c.verifiedName || null };
   };
   const saveContacts = async (list) => {
-    const items = (list || []).map(toContact).filter(Boolean);
+    const items = (await Promise.all((list || []).map(toContact))).filter(Boolean);
     if (!items.length) return;
     conn.contactsSeen = (conn.contactsSeen || 0) + items.length;
     try {
       await upsertContacts(accountId, channelId, items, "whatsapp");
+      if (items.some((i) => i.name || i.pushName)) scheduleContactNames(accountId, channelId);
     } catch (err) {
       console.error(`[WhatsApp] Falha ao salvar contatos (${channelId}):`, err.message);
     }
