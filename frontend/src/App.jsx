@@ -43,6 +43,7 @@ import ConnectionsPage from "./components/ConnectionsPage.jsx";
 import { usePresence } from "./components/Away.jsx";
 import { sectionFromUrl, subIdFromUrl, pathFor, SLUGS } from "./routes.js";
 import IaHeloraPage from "./components/IaHeloraPage.jsx";
+import ChannelAlert from "./components/ChannelAlert.jsx";
 
 // Qual site é este: "admin" (admin.heloracrm.com.br, só gestão) ou "app" (app1, app2…, empresas)
 const APP_MODE = import.meta.env.VITE_APP_MODE === "admin" ? "admin" : "app";
@@ -491,6 +492,7 @@ export default function App() {
         {!["home", "channels", "campaigns", "agents", "connections", "ia", "conversations", "settings", "contacts", "help", "agenda"].includes(activeSection) && <TopBar section={activeSection} hideNotifications={isHeloraPanel} />}
 
         <div className="shell-content">
+          {!isHeloraPanel && isManager && activeSection !== "channels" && <ChannelAlert onOpen={() => setSection("channels")} />}
           <PageLoader section={activeSection} />
           {activeSection === "home" && (
             <HomePage profile={profile} conversations={conversations} onNavigate={setSection} onOpenConversation={openConversation} />

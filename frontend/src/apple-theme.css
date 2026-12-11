@@ -5203,3 +5203,17 @@ body .nc-sched-chips button.on { background: #0071e3 !important; border-color: #
 /* Motivo da última queda do número */
 .ch3-signal .ch3-drop { display: block; width: 100%; margin-top: 4px; font-size: 12px; color: #b4232c; line-height: 1.35; }
 .ch3-signal { flex-wrap: wrap; }
+
+/* Foto ampliada: baixar / abrir */
+.img-lb-actions { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 2; }
+.img-lb-actions button, .img-lb-actions a { display: inline-flex; align-items: center; gap: 7px; background: rgba(255,255,255,.95) !important; color: #1d1d1f !important; border: 0; border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.img-lb-actions button:hover, .img-lb-actions a:hover { background: #fff !important; }
+
+/* Aviso de número desconectado (topo) */
+.ch-alert { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: #fff1f0; color: #9f1d20; border: 1px solid #ffd2cf; font-size: 13.5px; }
+.ch-alert span { flex: 1; min-width: 0; }
+body .ch-alert .ch-alert-go { border: 0; background: #d70015 !important; color: #fff !important; font-weight: 600; font-size: 13px; padding: 7px 14px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+body .ch-alert .ch-alert-x { border: 0; background: transparent !important; color: #9f1d20 !important; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
+/* Nova conversa: aviso de aquecimento */
+.nc-warm { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #fff8e6; color: #8a5a00; font-size: 13px; line-height: 1.4; }
+.nc-warm.bad { background: #fff1f0; color: #b4232c; }
