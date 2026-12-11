@@ -18,6 +18,7 @@ export default function IaHeloraPage({ isManager, onGo }) {
   const [status, setStatus] = useState(null);
   useEffect(() => { integrations.list().then(setStatus).catch(() => setStatus({})); }, []);
   const noAI = status && !status.activeAI;
+  if (noAI) return <IaPromo />;
   return (
     <div className="page ih-page">
       <div className="ih-head">
@@ -34,6 +35,41 @@ export default function IaHeloraPage({ isManager, onGo }) {
       )}
       {tab === "criar" && <Studio canva={!!status?.integrations?.canva?.connected} isManager={isManager} status={status} />}
       {tab === "cerebro" && <BrainTab isManager={isManager} />}
+    </div>
+  );
+}
+
+/** Empresa sem a Helora IA no plano: em vez da tela bloqueada, mostra o que a IA faz e como contratar. */
+function IaPromo() {
+  const ask = () => { try { window.dispatchEvent(new CustomEvent("helora:support")); } catch {} };
+  const feats = [
+    [Bot, "Atende 24 horas no WhatsApp", "Responde os clientes na hora, de madrugada e no fim de semana, e passa para a equipe quando precisa."],
+    [Brain, "Aprende com a sua empresa", "Você ensina com documentos, site e respostas da equipe. Ela fala do seu jeito e com as suas regras."],
+    [Sparkles, "Cria conteúdo em segundos", "Posts, campanhas, e-mails, propostas e roteiros prontos para usar."],
+    [ImageIcon, "Gera imagens e artes", "Artes para Instagram e WhatsApp com a identidade da sua marca."],
+    [Workflow, "Monta fluxos de atendimento", "Descreva o que precisa e a IA desenha o fluxo do bot para você revisar."],
+    [MessageCircle, "Resume e sugere respostas", "Resumo da conversa e sugestão de resposta para o atendente ganhar tempo."]
+  ];
+  return (
+    <div className="page ih-page">
+      <div className="iap">
+        <div className="iap-hero">
+          <div className="iap-orb"><HeloraMascot size={84} /></div>
+          <span className="iap-tag">Helora IA</span>
+          <h1>Sua equipe com uma assistente que nunca dorme</h1>
+          <p>A Helora IA atende seus clientes, cria conteúdo e aprende com a sua empresa, dentro do mesmo painel que você já usa.</p>
+          <div className="iap-cta"><button className="iap-btn" onClick={ask}><Sparkles size={17} /> Quero a Helora IA</button><span>Fale com o nosso time e ative no seu plano.</span></div>
+        </div>
+        <div className="iap-grid">
+          {feats.map(([I, t, d]) => (
+            <div className="iap-card" key={t}><span className="iap-ic"><I size={20} /></span><b>{t}</b><small>{d}</small></div>
+          ))}
+        </div>
+        <div className="iap-band">
+          <div><b>Como funciona</b><span>1. Você contrata no seu plano · 2. Ensina a IA no Cérebro · 3. Liga o atendente IA nos canais que quiser</span></div>
+          <button className="iap-btn light" onClick={ask}>Falar com o suporte</button>
+        </div>
+      </div>
     </div>
   );
 }

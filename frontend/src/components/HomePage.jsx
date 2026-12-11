@@ -53,7 +53,7 @@ export default function HomePage({ profile, conversations = [], onNavigate, onOp
     { icon: PlusCircle, title: "Novo negócio", sub: "Adicionar ao funil", run: () => { go("crm", { acao: "novo" }); onNavigate("crm"); } },
     { icon: UserPlus, title: "Novo contato", sub: "Pessoa ou empresa", run: () => onNavigate("contacts") },
     { icon: MessageCirclePlus, title: "Nova conversa", sub: "Iniciar atendimento", run: () => (onNewConversation ? onNewConversation() : onNavigate("conversations")) },
-    { icon: Upload, title: "Importar planilha", sub: "Negócios ou contatos", run: () => { go("crm", { acao: "importar" }); onNavigate("crm"); } }
+    { icon: Upload, title: "Importar contatos", sub: "Planilha para a agenda, sem duplicar", run: () => { go("contacts", { acao: "importar" }); onNavigate("contacts"); } }
   ];
 
   return (

@@ -23,6 +23,8 @@ import KeywordRoutesTab from "./KeywordRoutesTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
 import { AwayButton, OnlineDot, presenceApi } from "./Away.jsx";
 import { Sheet, Group, Row, Button } from "./ui.jsx";
+import { QR_VARS, fillVars } from "./QuickReplies.jsx";
+import { getAllCannedResponses, updateCannedResponseApi } from "../api.js";
 import { getWebhooks, createWebhook, updateWebhook, deleteWebhook, testWebhook } from "../api.js";
 import { AccessLogList } from "./AdminPage.jsx";
 import { crm as crmApi } from "../api.js";
@@ -201,7 +203,7 @@ export default function SettingsPage({ onGoToChannels, canManage = false, apiEna
 
       {tab === "aiagents" && canManage && <Attendants isManager={canManage} />}
       {tab === "auto" && <AutoRepliesTab />}
-      {tab === "canned" && <CannedResponsesTab canManage={canManage} />}
+      {tab === "canned" && <CannedResponsesTab canManage={canManage} profile={profile} />}
       {tab === "attendance" && canManage && <AttendanceTab />}
       {tab === "notify" && <NotifyTab />}
       {tab === "labels" && <LabelsTab />}
@@ -379,88 +381,101 @@ function AttendanceTab() {
   );
 }
 
-function CannedResponsesTab({ canManage }) {
+function CannedResponsesTab({ canManage, profile }) {
   const [items, setItems] = useState([]);
-  const [personal, setPersonal] = useState(true);
+  const [team, setTeam] = useState([]);
+  const [filter, setFilter] = useState("all");
+  const [q, setQ] = useState("");
   const [err, setErr] = useState(null);
-  const [shortCode, setShortCode] = useState("");
-  const [content, setContent] = useState("");
+  const [form, setForm] = useState(null); // { id?, shortCode, content, personal }
+  const taRef = React.useRef(null);
+  const me = profile?.id;
 
-  const load = () => getCannedResponses().then(setItems).catch(console.error);
-  useEffect(() => {
-    load();
-  }, []);
+  const load = () => (canManage ? getAllCannedResponses() : getCannedResponses()).then(setItems).catch((e) => setErr(e.message));
+  useEffect(() => { load(); getTeam().then((t) => setTeam(Array.isArray(t) ? t : t?.members || [])).catch(() => {}); }, []);
+  const nameOf = (id) => team.find((m) => m.id === id)?.name || "outra pessoa";
 
-  const handleAdd = async (e) => {
+  const insertVar = (k) => {
+    const el = taRef.current; const tag = `{{${k}}}`;
+    setForm((f) => {
+      const t = f.content || ""; const st = el?.selectionStart ?? t.length; const en = el?.selectionEnd ?? t.length;
+      setTimeout(() => { if (el) { el.focus(); el.selectionStart = el.selectionEnd = st + tag.length; } }, 0);
+      return { ...f, content: t.slice(0, st) + tag + t.slice(en) };
+    });
+  };
+  const save = async (e) => {
     e.preventDefault();
-    if (!shortCode.trim() || !content.trim()) return;
+    const code = String(form.shortCode || "").trim().replace(/^\//, "");
+    if (!code || !String(form.content || "").trim()) return setErr("Preencha o atalho e o texto.");
     try {
-      await createCannedResponseApi(shortCode.trim().replace(/^\//, ""), content.trim(), personal);
-      setErr(null);
-    } catch (e2) {
-      return setErr(e2.response?.data?.error || e2.message);
-    }
-    setShortCode("");
-    setContent("");
+      if (form.id) await updateCannedResponseApi(form.id, { shortCode: code, content: form.content.trim(), personal: form.personal });
+      else await createCannedResponseApi(code, form.content.trim(), form.personal);
+      setErr(null); setForm(null); load();
+    } catch (e2) { setErr(e2.response?.data?.error || e2.message); }
+  };
+  const share = async (r) => {
+    try { await updateCannedResponseApi(r.id, { personal: false }); load(); } catch (e2) { setErr(e2.response?.data?.error || e2.message); }
+  };
+  const del = async (r) => {
+    if (!(await askConfirm(`Apagar a mensagem rápida /${r.shortCode}?`))) return;
+    try { await removeCannedResponse(r.id); } catch (e2) { setErr(e2.response?.data?.error || e2.message); }
     load();
   };
 
-  const handleDelete = async (id) => {
-    try {
-      await removeCannedResponse(id);
-    } catch (e2) {
-      setErr(e2.response?.data?.error || e2.message);
-    }
-    load();
-  };
+  const counts = { all: items.length, team: items.filter((r) => !r.personal).length, mine: items.filter((r) => r.personal && r.ownerId === me).length, others: items.filter((r) => r.personal && r.ownerId !== me).length };
+  const list = items.filter((r) => (filter === "all" || (filter === "team" && !r.personal) || (filter === "mine" && r.personal && r.ownerId === me) || (filter === "others" && r.personal && r.ownerId !== me))
+    && (!q || (r.shortCode + " " + r.content).toLowerCase().includes(q.toLowerCase())));
 
   return (
-    <div className="card">
-      <div className="card-title">Respostas prontas do atendente</div>
-      <div className="card-subtitle">
-        No chat, digite <code>/</code> e escolha a resposta.
+    <div className="qr2">
+      <div className="qr2-top">
+        <div className="qr2-search"><Search size={16} /><input placeholder="Buscar mensagem rápida" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <button className="qr2-new" onClick={() => { setErr(null); setForm({ shortCode: "", content: "", personal: false }); }}><Plus size={16} /> Nova mensagem rápida</button>
       </div>
-
-      <form className="reply-form" onSubmit={handleAdd}>
-        <input
-          className="keyword"
-          placeholder="atalho (ex: horario)"
-          value={shortCode}
-          onChange={(e) => setShortCode(e.target.value)}
-        />
-        <textarea
-          className="response"
-          rows={3}
-          spellCheck
-          lang="pt-BR"
-          placeholder="Texto completo da resposta (Enter pula linha)"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-        />
-        <button type="submit">Adicionar</button>
-      </form>
-      <label className="bh-switch" style={{ margin: "4px 0 10px" }}>
-        <input type="checkbox" checked={!personal} onChange={(e) => setPersonal(!e.target.checked)} />
-        <span>Para toda a equipe (desmarcado = só para mim)</span>
-      </label>
+      <div className="qr2-chips">
+        {[["all", "Todas"], ["team", "Da equipe"], ["mine", "Só minhas"], ...(canManage ? [["others", "Pessoais de outros"]] : [])].map(([k, l]) => (
+          <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l} <em>{counts[k]}</em></button>
+        ))}
+        <span className="qr2-tip">No chat, digite <code>/</code> e o atalho.</span>
+      </div>
       {err && <div className="admin-feedback error">{err}</div>}
 
-      <div>
-        {items.map((r) => (
-          <div className="reply-item" key={r.id}>
-            <span className="reply-keyword">/{r.shortCode}</span>
-            <span className={`canned-scope ${r.personal ? "me" : ""}`}>{r.personal ? "Só minha" : "Empresa"}</span>
-            <span className="reply-response">{r.content}</span>
-            <button className="reply-delete" onClick={() => handleDelete(r.id)}>
-              <Trash2 size={16} />
-            </button>
-          </div>
-        ))}
-        {items.length === 0 && (
-          <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "8px 0" }}>
-            Nenhuma resposta pronta cadastrada ainda.
-          </div>
-        )}
+      {form && (
+        <form className="qr2-form" onSubmit={save}>
+          <div className="qr2-form-h">{form.id ? "Editar mensagem rápida" : "Nova mensagem rápida"}</div>
+          <label className="qr2-f"><span>Atalho</span>
+            <div className="qr2-code"><b>/</b><input autoFocus placeholder="ex: horario" value={form.shortCode} onChange={(e) => setForm({ ...form, shortCode: e.target.value.replace(/\s/g, "") })} /></div>
+          </label>
+          <label className="qr2-f"><span>Mensagem</span>
+            <textarea ref={taRef} rows={6} spellCheck lang="pt-BR" placeholder="Ex.: {{saudacao}}, {{primeiro_nome}}! Nosso horário é de segunda a sexta, das 8h30 às 17h30." value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />
+          </label>
+          <div className="qr2-vars"><span>Inserir variável:</span>{QR_VARS.map((v) => <button type="button" key={v.key} title={v.hint} onClick={() => insertVar(v.key)}>{v.label}</button>)}</div>
+          {form.content && <div className="qr2-prev"><span>Pré-visualização</span><p>{fillVars(form.content, "Maria Silva", { id: "a1b2c3d4", agentName: profile?.name })}</p></div>}
+          <label className="qr2-team"><input type="checkbox" checked={!form.personal} onChange={(e) => setForm({ ...form, personal: !e.target.checked })} /> <span><b>Para toda a equipe</b><small>Desmarcado, só você vê esta mensagem.</small></span></label>
+          <div className="qr2-actions"><button type="button" className="qr2-cancel" onClick={() => setForm(null)}>Cancelar</button><button type="submit" className="qr2-save">Salvar</button></div>
+        </form>
+      )}
+
+      <div className="qr2-list">
+        {list.map((r) => {
+          const mine = r.ownerId === me;
+          const canEdit = !r.personal || mine || canManage;
+          return (
+            <div className="qr2-item" key={r.id}>
+              <div className="qr2-item-main">
+                <div className="qr2-item-h"><b>/{r.shortCode}</b>
+                  <span className={`qr2-badge ${r.personal ? "me" : ""}`}>{r.personal ? (mine ? "Só minha" : `Pessoal de ${nameOf(r.ownerId)}`) : "Equipe"}</span></div>
+                <p>{r.content}</p>
+              </div>
+              <div className="qr2-item-a">
+                {r.personal && (mine || canManage) && <button onClick={() => share(r)} title="Passa a aparecer para toda a equipe">Compartilhar com a equipe</button>}
+                {canEdit && <button onClick={() => { setErr(null); setForm({ id: r.id, shortCode: r.shortCode, content: r.content, personal: r.personal }); window.scrollTo?.({ top: 0, behavior: "smooth" }); }}><Pencil size={15} /></button>}
+                {(r.personal ? mine || canManage : canManage) && <button className="del" onClick={() => del(r)}><Trash2 size={15} /></button>}
+              </div>
+            </div>
+          );
+        })}
+        {!list.length && <div className="qr2-empty">{items.length ? "Nenhuma mensagem com esse filtro." : "Nenhuma mensagem rápida ainda. Clique em “Nova mensagem rápida”."}</div>}
       </div>
     </div>
   );

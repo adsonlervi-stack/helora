@@ -13,7 +13,36 @@ export function loadQuickReplies() {
   }).finally(() => setTimeout(() => { cache = null; }, 60000));
   return cache;
 }
-export const fillVars = (t, name) => String(t || "").replace(/\{nome\}/g, String(name || "").trim().split(/\s+/)[0] || "").replace(/\{nome_completo\}/g, name || "");
+/** Variáveis das mensagens rápidas. Aceita {nome} ou {{nome}} (e os nomes em inglês do modelo antigo). */
+export const QR_VARS = [
+  { key: "saudacao", label: "Saudação", hint: "Bom dia / Boa tarde / Boa noite" },
+  { key: "primeiro_nome", label: "Primeiro nome", hint: "Maria" },
+  { key: "nome", label: "Nome completo", hint: "Maria Silva" },
+  { key: "sobrenome", label: "Sobrenome", hint: "Silva" },
+  { key: "protocolo", label: "Protocolo", hint: "Nº do atendimento" },
+  { key: "dia", label: "Data", hint: "10/12/2026" },
+  { key: "hora", label: "Hora", hint: "14:30" },
+  { key: "atendente", label: "Seu nome", hint: "Quem envia" }
+];
+export const fillVars = (t, name, ctx = {}) => {
+  const full = String(name || "").trim();
+  const parts = full.split(/\s+/).filter(Boolean);
+  const now = new Date();
+  const h = now.getHours();
+  const v = {
+    saudacao: h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite",
+    primeiro_nome: parts[0] || "", firstname: parts[0] || "",
+    nome: full, name: full, nome_completo: full,
+    sobrenome: parts.slice(1).join(" "), lastname: parts.slice(1).join(" "),
+    protocolo: ctx.protocol || ctx.protocolo || (ctx.id ? String(ctx.id).replace(/-/g, "").slice(0, 8).toUpperCase() : ""),
+    dia: now.toLocaleDateString("pt-BR"), hora: now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+    atendente: ctx.agentName || ""
+  };
+  // compatível com o modelo antigo: {nome} era só o primeiro nome
+  return String(t || "")
+    .replace(/\{nome\}(?!\})/g, (m, off, str) => (str[off - 1] === "{" ? m : v.primeiro_nome))
+    .replace(/\{\{?\s*([a-z_]+)\s*\}?\}/gi, (m, k) => (k.toLowerCase() in v ? v[k.toLowerCase()] : m));
+};
 
 /** Lista que abre ao digitar "/" (ou pelo botão) para escolher uma resposta pronta. */
 export default function QuickReplies({ text, onPick, name, open: forceOpen, onClose }) {

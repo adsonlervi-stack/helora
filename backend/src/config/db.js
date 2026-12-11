@@ -1238,14 +1238,63 @@ export async function setConversationLabels(accountId, conversationId, labelIds)
 const mapCanned = (r) => ({ id: r.id, shortCode: r.short_code, content: r.content, personal: !!r.owner_id, ownerId: r.owner_id || null });
 
 /** Respostas da empresa + as pessoais do usuário. */
-export async function listCannedResponses(accountId, userId = null) {
+export async function listCannedResponses(accountId, userId = null, all = false) {
   const { data, error } = await supabase
     .from("canned_responses")
     .select("*")
     .eq("account_id", accountId)
     .order("short_code");
   if (error) throw error;
-  return data.filter((r) => !r.owner_id || r.owner_id === userId).map(mapCanned);
+  // all = gestor vendo a página de Configurações: enxerga também as pessoais de cada um (para poder compartilhar)
+  return data.filter((r) => all || !r.owner_id || r.owner_id === userId).map(mapCanned);
+}
+
+export async function updateCannedResponse(accountId, id, { shortCode, content, personal }, userId) {
+  const patch = {};
+  if (shortCode !== undefined) patch.short_code = String(shortCode).trim().replace(/^\//, "").toLowerCase();
+  if (content !== undefined) patch.content = content;
+  if (personal !== undefined) patch.owner_id = personal ? userId : null;
+  const { data, error } = await supabase.from("canned_responses").update(patch).eq("account_id", accountId).eq("id", id).select().single();
+  if (error) throw error;
+  return mapCanned(data);
+}
+
+/** Importa contatos de planilha sem duplicar: mesmo DDD + últimos 8 dígitos = mesmo número (com ou sem o 9). */
+export async function importContactRows(accountId, rows) {
+  const key = (d) => d.slice(2, 4) + d.slice(-8);
+  const existing = new Map();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from("contacts").select("id, phone, name").eq("account_id", accountId).range(from, from + 999);
+    if (error) throw error;
+    for (const c of data || []) { const d = onlyDigits(c.phone); if (d.length >= 10) existing.set(key(d), c); }
+    if (!data || data.length < 1000) break;
+  }
+  const out = { total: rows.length, novos: 0, jaExistiam: 0, nomesPreenchidos: 0, ignorados: 0, repetidosNaPlanilha: 0 };
+  const seen = new Set(); const toInsert = [];
+  for (const r of rows) {
+    let d = onlyDigits(r.phone);
+    if ((d.length === 10 || d.length === 11) && /^[1-9]{2}/.test(d)) d = "55" + d;
+    if (r.isGroup || !/^55\d{10,11}$/.test(d)) { out.ignorados++; continue; }
+    const k = key(d);
+    if (seen.has(k)) { out.repetidosNaPlanilha++; continue; }
+    seen.add(k);
+    let name = String(r.name || "").replace(/\s+/g, " ").trim();
+    if (onlyDigits(name) === d || onlyDigits(name) === d.slice(2)) name = "";
+    const ex = existing.get(k);
+    if (ex) {
+      out.jaExistiam++;
+      if (!ex.name && name) { await supabase.from("contacts").update({ name, updated_at: new Date().toISOString() }).eq("id", ex.id); out.nomesPreenchidos++; }
+      continue;
+    }
+    toInsert.push({ account_id: accountId, phone: d, name: name || null, email: String(r.email || "").trim() || null, source: "manual" });
+  }
+  for (let i = 0; i < toInsert.length; i += 500) {
+    const { error } = await supabase.from("contacts").insert(toInsert.slice(i, i + 500));
+    if (error) throw error;
+    out.novos += Math.min(500, toInsert.length - i);
+  }
+  if (out.novos) invalidateConversations(accountId);
+  return out;
 }
 
 export async function createCannedResponse({ accountId, shortCode, content, ownerId = null }) {
