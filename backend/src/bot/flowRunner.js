@@ -418,29 +418,29 @@ export async function runGraph(ctx) {
     } else if (node.type === "wait") {
       const secs = Math.min(MAX_WAIT_SECONDS, Math.max(0, parseInt(d.seconds, 10) || 0));
       if (!dryRun && secs > 0) await new Promise((r) => setTimeout(r, secs * 1000));
-      else if (dryRun && secs > 0) log.push(`⏱ (espera ${secs}s)`);
+      else if (dryRun && secs > 0) log.push(`(espera ${secs}s)`);
       currentId = nextOf(graph, node.id);
     } else if (node.type === "action") {
       if (d.text) await send(d.text);
       if (d.action === "transfer" || d.action === "human") {
         patch.mode = "human";
         if (d.departmentId) patch.departmentId = d.departmentId;
-        if (dryRun) log.push(`➡️ (transferido${d.departmentName ? ` para ${d.departmentName}` : " para atendimento humano"})`);
+        if (dryRun) log.push(`(transferido${d.departmentName ? ` para ${d.departmentName}` : " para atendimento humano"})`);
         return { handled: true, state: { botNodeId: null, flowVars: { ...vars, __ended: true }, ...patch }, log };
       }
       if (d.action === "assign" && d.agentId) {
         patch.assignedAgentId = d.agentId;
         patch.mode = "human";
-        if (dryRun) log.push("➡️ (atribuído ao atendente)");
+        if (dryRun) log.push("(atribuído ao atendente)");
         return { handled: true, state: { botNodeId: null, flowVars: { ...vars, __ended: true }, ...patch }, log };
       }
       if (d.action === "label" && d.labelId) {
         if (!dryRun) await addLabelToConversation(accountId, conversation.id, d.labelId);
-        else log.push("🏷 (etiqueta aplicada)");
+        else log.push("(etiqueta aplicada)");
       }
       if (d.action === "close") {
         patch.status = "resolved";
-        if (dryRun) log.push("✅ (conversa encerrada)");
+        if (dryRun) log.push("(conversa encerrada)");
         return { handled: true, state: { botNodeId: null, flowVars: {}, ...patch }, log };
       }
       currentId = nextOf(graph, node.id);
@@ -476,9 +476,9 @@ export async function runGraph(ctx) {
           }
           port = "ok";
         }
-        if (dryRun) log.push(`🌐 (consulta externa: HTTP ${r.status})`);
+        if (dryRun) log.push(`(consulta externa: HTTP ${r.status})`);
       } catch (err) {
-        if (dryRun) log.push(`🌐 (consulta externa falhou: ${err.message})`);
+        if (dryRun) log.push(`(consulta externa falhou: ${err.message})`);
         else console.warn("[Fluxo] consulta externa:", err.message);
       }
       track(node.id, "reply", port);
@@ -488,14 +488,14 @@ export async function runGraph(ctx) {
     } else if (node.type === "lookup") {
       let lead = null;
       try { lead = await findLeadByPhone(accountId, vars.telefone, d.pipelineId || null); } catch (err) { console.warn("[Fluxo] consulta CRM:", err.message); }
-      if (!lead && dryRun) log.push("🔎 (cliente não encontrado no CRM, no teste o número é fictício)");
+      if (!lead && dryRun) log.push("(cliente não encontrado no CRM, no teste o número é fictício)");
       if (lead) {
         Object.assign(vars, leadVars(lead));
         track(node.id, "reply", "found");
         if (d.text) await send(d.text);
         if (d.sendFiles) {
           for (const f of (lead.attachments || []).slice(0, 10)) {
-            if (dryRun) { log.push(`📎 ${f.name}`); continue; }
+            if (dryRun) { log.push(`(arquivo) ${f.name}`); continue; }
             try {
               const { sendMediaUrlToConversation } = await import("../messaging.js");
               const mediaType = /^image\//.test(f.type || "") ? "image" : /^video\//.test(f.type || "") ? "video" : "document";
