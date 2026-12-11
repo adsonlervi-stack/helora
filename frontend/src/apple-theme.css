@@ -5173,4 +5173,6 @@ html[data-theme="dark"] .msg-day-float span { background: #1f2c33; color: #aebac
 .sch2-btn { display: inline-flex; align-items: center; gap: 7px; border: 0; background: #0071e3; color: #fff; font-weight: 600; font-size: 14px; padding: 10px 20px; border-radius: 11px; cursor: pointer; }
 .sch2-btn:disabled { background: #b9d5f7; cursor: default; }
 .sch2-btn.ghost { background: #fff; color: #1d1d1f; border: 1px solid #e3e6ec; }
-[data-theme="dark"] .send-menu, [data-theme="dark"] .modal.sch2 { background: #1c1c1e; }
+body .modal.sch2 { background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; opacity: 1 !important; }
+body .modal.sch2 .sch2-head, body .modal.sch2 .sch2-body { background: #fff; }
+[data-theme="dark"] .send-menu, body[data-theme="dark"] .modal.sch2, [data-theme="dark"] .modal.sch2 .sch2-head, [data-theme="dark"] .modal.sch2 .sch2-body { background: #1c1c1e !important; }

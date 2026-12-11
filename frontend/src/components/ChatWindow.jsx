@@ -508,7 +508,7 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
               {presets.map((p) => <button type="button" key={p.id} className={`sch2-chip ${preset === p.id ? "on" : ""}`} onClick={() => pick(p)}>{p.label}</button>)}
               <input type="datetime-local" className={`sch2-dt ${preset === "custom" ? "on" : ""}`} value={when} onChange={(e) => { setWhen(e.target.value); setPreset("custom"); }} />
             </div>
-            <div className={`sch2-when ${past ? "bad" : ""}`}><Clock size={14} /> {past ? "Escolha um horário no futuro" : <>Será enviada <b>{fmtWhen}</b></>}</div>
+            <div className={`sch2-when ${past ? "bad" : ""}`}><Clock size={14} /> {past ? "Escolha um horário no futuro" : <span>Será enviada <b>{fmtWhen}</b></span>}</div>
           </div>
 
           <div className="sch2-sec">
