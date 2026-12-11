@@ -111,7 +111,7 @@ export default function CrmCliente({ leadId, ctx, onClose }) {
               {[...data.history, ...events.filter((e) => e.done).map((e) => ({ id: `ev-${e.id}`, at: e.startsAt, type: "event", ev: e, dealName: e.leadName, by: e.ownerName }))].sort((a, b) => new Date(b.at) - new Date(a.at)).map((h) => (
                 <div key={h.id || h.at} className="cl-h">
                   <small className="cl-h-deal">{h.dealName}</small>
-                  <div className={`cl-h-text ${h.ev ? "lp-ag-click" : ""}`} onClick={() => h.leadId && (onClose(), openLead(h.leadId))}>{h.ev ? <>{agIcon(h.ev.kind, 13)} <strong>{EV_KIND[h.ev.kind] || h.ev.kind} ✓</strong> {h.ev.notes || h.ev.title}</> : histText(h)}</div>
+                  <div className={`cl-h-text ${h.ev ? "lp-ag-click" : ""}`} onClick={() => h.leadId && (onClose(), openLead(h.leadId))}>{h.ev ? <>{agIcon(h.ev.kind, 13)} <strong>{EV_KIND[h.ev.kind] || h.ev.kind} feito</strong> {h.ev.notes || h.ev.title}</> : histText(h)}</div>
                   <small>{when(h.at)}{h.by ? ` · ${h.by}` : ""}</small>
                 </div>
               ))}

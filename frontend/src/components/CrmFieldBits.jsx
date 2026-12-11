@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
-import { ChevronDown, Check, Plus } from "lucide-react";
+import { ChevronDown, Check, Plus, Minus } from "lucide-react";
 import { crm } from "../api.js";
 import { notify } from "../dialogs.js";
 import { fmtDoc, docStatus, onlyDigits, editDoc } from "../docs.js";
@@ -160,8 +160,8 @@ export function DocumentField({ value, onChange, onCnpjData, className }) {
     <span className={`crm-doc ${className || ""}`}>
       <input value={fmtDoc(v)} onChange={(e) => onChange(fmtDoc(editDoc(v, e)))} inputMode="numeric" placeholder="CPF ou CNPJ" />
       {busy ? <span className="crm-doc-tag wait">Buscando…</span>
-        : st === "cpf" ? <span className="crm-doc-tag ok">CPF ✓</span>
-        : st === "cnpj" ? <button type="button" className="crm-doc-tag ok" title="Buscar os dados de novo na Receita" onClick={() => { lastLookup.current = ""; lookup(onlyDigits(v)); }}>CNPJ ✓</button>
+        : st === "cpf" ? <span className="crm-doc-tag ok">CPF válido</span>
+        : st === "cnpj" ? <button type="button" className="crm-doc-tag ok" title="Buscar os dados de novo na Receita" onClick={() => { lastLookup.current = ""; lookup(onlyDigits(v)); }}>CNPJ válido</button>
         : st === "invalid" ? <span className="crm-doc-tag bad">Inválido</span>
         : null}
     </span>
@@ -204,7 +204,7 @@ function AfterClose({ name, outcome, onDone }) {
   return (
     <div className="modal-overlay crm-after" onClick={() => onDone({ action: "keep" })}>
       <div className="modal-card crm-after-card" onClick={(e) => e.stopPropagation()}>
-        <div className="crm-after-ico">{outcome === "won" ? "✓" : "—"}</div>
+        <div className="crm-after-ico">{outcome === "won" ? <Check size={30} strokeWidth={2.5} /> : <Minus size={30} strokeWidth={2.5} />}</div>
         <h3>{outcome === "won" ? "Negócio fechado!" : "Negócio perdido"}</h3>
         <p>O que fazer com o card de <strong>{name}</strong>?</p>
         {!pick ? (

@@ -249,7 +249,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
                 </div>
                 <div className="cv-row">
                   <span className="cv-preview">
-                    {(c.lastMessagePreview || "").replace(/^\*([^*\n]{1,60}):\*\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1") || (c.mode === "bot" ? "Bot em atendimento" : "Atendimento humano")}
+                    {(c.lastMessagePreview || "").replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\uFE0F?\s*/u, "").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1").replace(/_([^_\n]+)_/g, "$1").replace(/~([^~\n]+)~/g, "$1") || (c.mode === "bot" ? "Bot em atendimento" : "Atendimento humano")}
                   </span>
                   {isMuted(c.id) && <BellOff size={13} className="cv-muted-ico" aria-label="Silenciada" />}
                   {c.unread > 0 && <span className={`cv-unread ${isMuted(c.id) ? "muted" : ""}`}>{c.unread}</span>}
