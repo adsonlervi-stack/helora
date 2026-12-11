@@ -115,7 +115,23 @@ const connections = new Map();
 // Último sinal recebido de cada número (qualquer pacote do WhatsApp). Fica mesmo se a conexão cair,
 // para a tela de Canais mostrar "sem sinal desde 17:23".
 const lastSignal = new Map();
+// Reenvio quando o celular do contato não consegue abrir a mensagem (chave de criptografia nova/quebrada):
+// o WhatsApp dele pede de novo e o Baileys precisa do conteúdo original (getMessage). Sem isso a mensagem
+// ficava com 1 risquinho para sempre e não aparecia nem no celular do número.
+const sentCache = new Map(); // id da mensagem -> conteúdo
+function cacheSent(m) {
+  if (!m?.key?.id || !m.message) return;
+  sentCache.set(m.key.id, m.message);
+  if (sentCache.size > 5000) sentCache.delete(sentCache.keys().next().value);
+}
+const retryCounter = (() => {
+  const m = new Map();
+  return { get: (k) => m.get(k), set: (k, v) => { m.set(k, v); if (m.size > 5000) m.delete(m.keys().next().value); }, del: (k) => m.delete(k), flushAll: () => m.clear() };
+})();
 const connectedSince = new Map();
+// Motivo da última queda de cada número, para a tela de Canais explicar o que aconteceu.
+const lastDrop = new Map();
+const noteDrop = (channelId, reason) => lastDrop.set(channelId, { reason, at: new Date().toISOString() });
 let shuttingDown = false;
 // Ao desligar (deploy novo), solta os números na hora e grava a sessão, para o processo novo assumir limpo
 async function shutdown(sig) {
@@ -169,7 +185,7 @@ function unwrapMessage(msg) {
 export function getWhatsAppStatus(channelId) {
   const conn = connections.get(channelId);
   const last = lastSignal.get(channelId) || null;
-  const signal = { lastSignalAt: last ? new Date(last).toISOString() : null, connectedSince: connectedSince.get(channelId) || null };
+  const signal = { lastSignalAt: last ? new Date(last).toISOString() : null, connectedSince: connectedSince.get(channelId) || null, lastDrop: lastDrop.get(channelId) || null };
   if (!conn) return { status: "disconnected", qr: null, pairingCode: null, phone: null, ...signal };
   // "Conectado" só vale com sinal recente; sem sinal há mais de 3 min é mostrado como instável
   const stale = conn.status === "connected" && last && Date.now() - last > 3 * 60 * 1000;
@@ -899,8 +915,24 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     markOnlineOnConnect: false,
     // Sinal de vida mais frequente: o WhatsApp encerra menos a conexão de aparelhos vinculados
     keepAliveIntervalMs: 15000,
-    connectTimeoutMs: 60000
+    connectTimeoutMs: 60000,
+    msgRetryCounterCache: retryCounter,
+    getMessage: async (key) => {
+      const hit = sentCache.get(key?.id);
+      if (hit) return hit;
+      try {
+        const row = await getMessageByWhatsAppId(accountId, key?.id);
+        if (row?.text) return { conversation: row.text };
+      } catch {}
+      return undefined;
+    }
   });
+  // Guarda o que este número envia, para poder reenviar se o contato pedir
+  try {
+    const rawSend = sock.sendMessage.bind(sock);
+    sock.sendMessage = async (...a) => { const r = await rawSend(...a); cacheSent(r); return r; };
+    sock.ev.on("messages.upsert", ({ messages }) => { for (const m of messages || []) if (m?.key?.fromMe) cacheSent(m); });
+  } catch {}
 
   const conn = {
     sock,
@@ -1081,6 +1113,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       //    próximo "Conectar" gere um QR novo sem ninguém mexer no servidor.
       if (statusCode === DisconnectReason.loggedOut) {
         console.log(`[WhatsApp] Dispositivo ${channelId}: logout pelo celular. Sessão limpa.`);
+        noteDrop(channelId, "O WhatsApp desconectou este aparelho (pelo celular ou por proteção do próprio WhatsApp). Leia o QR Code de novo.");
         waForget(channelId);
         logChannelDrop({ accountId, channelId, code: statusCode, critical: true });
         await stopWhatsAppForChannel(channelId, { wipe: true });
@@ -1110,6 +1143,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       }
       if (!paired && statusCode !== DisconnectReason.restartRequired) {
         console.log(`[WhatsApp] Dispositivo ${channelId}: QR/código expirou sem leitura.`);
+        noteDrop(channelId, "O QR Code expirou sem ninguém ler. Clique em Conectar para gerar outro.");
         waForget(channelId);
         conn.stopped = true;
         connections.delete(channelId);

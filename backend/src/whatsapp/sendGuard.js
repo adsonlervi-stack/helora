@@ -40,6 +40,15 @@ function coldLimit(ageDays) {
   if (ageDays < 21) return 70;
   return 120;
 }
+// Atendente iniciando conversa com contato que nunca falou com o número: bem travado nos primeiros dias.
+// Dia 1 a 3: só responde (é quando o WhatsApp mais desconecta número novo).
+function humanColdLimit(ageDays) {
+  if (ageDays < 3) return 0;
+  if (ageDays < 7) return 5;
+  if (ageDays < 14) return 15;
+  if (ageDays < 21) return 30;
+  return EXTRA.humanColdPerDay;
+}
 const LIMITS = {
   autoBulkPerDay: (age) => (age < 7 ? 80 : age < 21 ? 200 : 400), // auto + bulk somados
   bulkPerHour: 30,
@@ -201,8 +210,22 @@ export async function guardedSend(channelId, jid, { text = "", sock = null }, fn
     hits.push(Date.now()); c.botHits[who] = hits;
   }
   // Atendente iniciando conversa com número que nunca falou com a empresa
+  // Logo depois de ler o QR Code o aparelho ainda troca as chaves com o WhatsApp: mensagem enviada nesse
+  // intervalo é aceita mas não chega a ninguém. Segura o envio do atendente por 60 s.
+  if ((kind === "reply" || kind === "bot") && !String(jid).endsWith("@g.us")) {
+    const since = Date.now() - (connectedAt.get(channelId) || 0);
+    if (since < 60e3) {
+      if (kind === "bot") await sleep(60e3 - since);
+      else throw new GuardError(`Este número acabou de conectar. Aguarde ${Math.ceil((60e3 - since) / 1000)} segundos e envie de novo (senão a mensagem se perde).`, "just_connected_reply");
+    }
+  }
   if (kind === "reply" && !String(jid).endsWith("@g.us") && !(await isWarm(channelId, jid))) {
-    if (!(c.hs || {})[who] && c.humanCold >= EXTRA.humanColdPerDay) throw new GuardError(`Limite de ${EXTRA.humanColdPerDay} conversas iniciadas com números novos por dia atingido neste número. Continua amanhã.`, "human_cold_limit");
+    const age = await ageDays(channelId);
+    const lim = humanColdLimit(age);
+    if (!(c.hs || {})[who] && c.humanCold >= lim) {
+      if (lim === 0) throw new GuardError(`Número em aquecimento (dia ${Math.floor(age) + 1} de 21): nos 3 primeiros dias ele só responde quem chamar. Para iniciar conversa com contato novo, use outro número.`, "warmup_no_cold");
+      throw new GuardError(`Número em aquecimento (dia ${Math.floor(age) + 1} de 21): limite de ${lim} conversas novas por hoje atingido. Use outro número ou continue amanhã.`, "human_cold_limit");
+    }
   }
 
   if (isAutoBulk) {
@@ -294,7 +317,7 @@ export async function guardStatus(channelId) {
     bulkLastHour: c.bulkHour.length, bulkPerHour: LIMITS.bulkPerHour,
     pausedUntil: c.pausedUntil > Date.now() ? c.pausedUntil : null, pauseReason: c.pausedUntil > Date.now() ? c.pauseReason : "",
     optOuts24h: c.optOuts.length,
-    humanColdToday: c.humanCold, humanColdLimit: EXTRA.humanColdPerDay,
+    humanColdToday: c.humanCold, humanColdLimit: humanColdLimit(age),
     deliveredPct: (() => { const old = Object.values(c.sentIds).filter((v) => v.at < Date.now() - 2 * 3600e3); return old.length >= 5 ? Math.round((old.filter((v) => v.ok).length / old.length) * 100) : null; })()
   };
 }
