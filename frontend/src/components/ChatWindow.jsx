@@ -203,6 +203,15 @@ function wrapMenu(node, close) {
   return createPortal(<div className="msg-sheet" onClick={close}>{node}</div>, document.body);
 }
 
+/** Menu da mensagem: se não couber embaixo (última mensagem da conversa), abre para cima. */
+function placeMenu(el) {
+  if (!el || isPhone()) return;
+  el.classList.remove("up");
+  const box = el.closest(".messages, .chat-messages, .message-list") || el.parentElement?.closest("[class*='messages']");
+  const limit = box ? box.getBoundingClientRect().bottom : window.innerHeight;
+  if (el.getBoundingClientRect().bottom > limit - 8) el.classList.add("up");
+}
+
 function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onStartChat, isGroup, onDownload, onButton }) {
   if (message.author === "system" || message.extra?.type === "event") return <EventPill message={message} />;
   const deleted = !!message.deletedAt;
@@ -341,14 +350,14 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
 
         {message.reactions && message.reactions.length > 0 && (
           <div className="bubble-reactions">
-            {message.reactions.map((r, i) => (
-              <span key={i} className="bubble-reaction-chip">{r.emoji}</span>
+            {Object.entries(message.reactions.reduce((acc, r) => { if (r.emoji) acc[r.emoji] = (acc[r.emoji] || 0) + 1; return acc; }, {})).map(([emoji, n]) => (
+              <span key={emoji} className="bubble-reaction-chip">{emoji}{n > 1 ? <small> {n}</small> : null}</span>
             ))}
           </div>
         )}
 
         {menuOpen && wrapMenu(
-          <div className="msg-menu" onClick={(e) => e.stopPropagation()}>
+          <div className="msg-menu" ref={placeMenu} onClick={(e) => e.stopPropagation()}>
             <div className="msg-menu-emojis">
               {QUICK_EMOJIS.map((emoji) => (
                 <button key={emoji} type="button" onClick={() => onAction("react", message, emoji)}>{emoji}</button>
