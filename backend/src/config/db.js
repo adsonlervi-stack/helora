@@ -1038,8 +1038,8 @@ export async function addMessage({
 
   const preview =
     (text || "").trim().slice(0, 120) ||
-    { image: "📷 Foto", video: "🎥 Vídeo", audio: "🎤 Áudio", document: "📄 Documento" }[mediaType] ||
-    (extra?.type === "contact" ? "👤 Contato" : extra?.type === "location" ? "📍 Localização" : "") ||
+    { image: "Foto", video: "Vídeo", audio: "Áudio", document: "Documento" }[mediaType] ||
+    (extra?.type === "contact" ? "Contato" : extra?.type === "location" ? "Localização" : "") ||
     "";
   const patch = { last_message_at: msgRow.timestamp, last_message_preview: preview };
   if (timestamp) {
@@ -2118,7 +2118,7 @@ export async function acceptSupportThread(threadId, adminName) {
     .eq("id", threadId);
   if (error) throw error;
   const { data: t } = await supabase.from("support_threads").select("account_id").eq("id", threadId).single();
-  await insertSupportBot(threadId, t.account_id, `✅ ${adminName} da equipe Helora entrou no atendimento. Pode falar! 😊`);
+  await insertSupportBot(threadId, t.account_id, `${adminName} da equipe Helora entrou no atendimento. Pode falar! 😊`);
 }
 
 export async function getOpenSupportThread(accountId) {
