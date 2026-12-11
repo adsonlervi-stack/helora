@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HelpCircle, LogOut, Camera, UserRound, Moon, Sun, Pencil, KeyRound, Bell, Clock } from "lucide-react";
 import { supabase } from "../supabaseClient.js";
-import { uploadAvatar } from "../api.js";
+import { uploadAvatar, API_BASE } from "../api.js";
 import { pathFor } from "../routes.js";
 import Avatar from "./Avatar.jsx";
 
@@ -103,10 +103,6 @@ export default function IconRail({ items, section, onChange, unreadTotal, profil
         ))}
       </div>
 
-      <button className="nav-sidebar-item nav-sidebar-help" title={dark ? "Usar tema claro" : "Usar tema escuro"} onClick={toggleTheme}>
-        {dark ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
-        <span>{dark ? "Tema claro" : "Tema escuro"}</span>
-      </button>
 
       <button className="nav-sidebar-item nav-sidebar-help" title="Falar com o suporte" onClick={onHelp}>
         <HelpCircle size={18} strokeWidth={2} />
@@ -153,10 +149,42 @@ export default function IconRail({ items, section, onChange, unreadTotal, profil
                 <button className="um2-item" onClick={() => supabase.auth.signOut()}><LogOut size={18} /> Sair</button>
               </div>
             </div>
-            <div className="um2-foot"><span>Helora</span><small>{new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small></div>
+            <ServerStatus />
           </div>, document.body
         )}
       </div>
     </nav>
+  );
+}
+
+/** Rodapé do menu do usuário: versões e como os servidores estão agora. */
+function ServerStatus() {
+  const [st, setSt] = useState(null); // null = verificando
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      const t0 = performance.now();
+      try {
+        const r = await fetch(`${API_BASE}/status`, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+        const j = await r.json();
+        if (alive) setSt({ up: true, db: j.db !== false, version: j.version, ms: Math.round(performance.now() - t0) });
+      } catch { if (alive) setSt({ up: false }); }
+    };
+    check();
+    const a = setInterval(check, 30000), b = setInterval(() => setNow(new Date()), 1000);
+    return () => { alive = false; clearInterval(a); clearInterval(b); };
+  }, []);
+  const lvl = !st ? "wait" : !st.up ? "down" : (!st.db || st.ms > 2500) ? "slow" : "ok";
+  const msg = { wait: "Verificando servidores…", ok: "Servidor disponível!", slow: !st?.db ? "Banco de dados instável" : "Servidor lento no momento", down: "Servidor indisponível" }[lvl];
+  return (
+    <div className="um2-foot um2-status">
+      <div className="um2-ver">
+        <span>APP {typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev"}</span>
+        <span>API {st?.version || "—"}</span>
+      </div>
+      <div className={`um2-srv ${lvl}`}><i />{msg}{st?.up && st.ms != null ? <em>{st.ms} ms</em> : null}</div>
+      <small>{now.toLocaleString("pt-BR")}</small>
+    </div>
   );
 }
