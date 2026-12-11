@@ -124,6 +124,13 @@ function cacheSent(m) {
   sentCache.set(m.key.id, m.message);
   if (sentCache.size > 5000) sentCache.delete(sentCache.keys().next().value);
 }
+// Depois de ler o QR Code o número vira um "aparelho novo" com chaves novas. O celular do contato ainda
+// pode guardar a chave antiga e não conseguir abrir a mensagem (fica 1 risquinho até ele responder).
+// Na 1ª mensagem para cada contato após o pareamento, força buscar a chave atual dele antes de enviar.
+const freshPairAt = new Map(); // canal -> quando leu o QR Code
+const forcedJids = new Map();  // canal -> contatos que já tiveram a chave renovada
+// Mensagem recebida que o WhatsApp entrega duas vezes seguidas: grava uma só.
+const recentIn = new Map();
 const retryCounter = (() => {
   const m = new Map();
   return { get: (k) => m.get(k), set: (k, v) => { m.set(k, v); if (m.size > 5000) m.delete(m.keys().next().value); }, del: (k) => m.delete(k), flushAll: () => m.clear() };
@@ -930,7 +937,19 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   // Guarda o que este número envia, para poder reenviar se o contato pedir
   try {
     const rawSend = sock.sendMessage.bind(sock);
-    sock.sendMessage = async (...a) => { const r = await rawSend(...a); cacheSent(r); return r; };
+    sock.sendMessage = async (jid, ...rest) => {
+      const fp = freshPairAt.get(channelId);
+      if (fp && Date.now() - fp < 7 * 86400e3 && typeof jid === "string" && jid.endsWith("@s.whatsapp.net") && typeof sock.assertSessions === "function") {
+        const done = forcedJids.get(channelId) || new Set();
+        if (!done.has(jid)) {
+          try { await sock.assertSessions([jid], true); } catch (e) { console.warn(`[WhatsApp] ${channelId}: não renovou a chave de ${jid.split("@")[0].slice(-4)}: ${e.message}`); }
+          done.add(jid); forcedJids.set(channelId, done);
+        }
+      }
+      const r = await rawSend(jid, ...rest);
+      cacheSent(r);
+      return r;
+    };
     sock.ev.on("messages.upsert", ({ messages }) => { for (const m of messages || []) if (m?.key?.fromMe) cacheSent(m); });
   } catch {}
 
@@ -1045,6 +1064,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     const { connection, lastDisconnect, qr } = update;
     // Ignora eventos de uma conexão antiga que já foi substituída/desligada.
     if (conn.stopped || connections.get(channelId) !== conn) return;
+    if (update.isNewLogin) { freshPairAt.set(channelId, Date.now()); forcedJids.delete(channelId); }
 
     if (qr) {
       conn.qrShown = true;
@@ -1233,6 +1253,12 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
 
     for (const msg of messages) {
       if (!msg.message) continue;
+      if (!msg.key.fromMe && msg.key.id) {
+        const k = `${channelId}|${msg.key.id}`;
+        if (recentIn.has(k)) continue;
+        recentIn.set(k, Date.now());
+        if (recentIn.size > 5000) recentIn.delete(recentIn.keys().next().value);
+      }
       const tsMs = Number(msg.messageTimestamp?.low ?? msg.messageTimestamp ?? 0) * 1000 || Date.now();
       if (offline) {
         if (msg.key.fromMe || Date.now() - tsMs > 7 * 86400000) continue;
