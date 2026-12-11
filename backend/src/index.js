@@ -200,6 +200,17 @@ app.post("/public/site-lead", cors(), express.json({ limit: "20kb" }), async (re
 
 // Usado pelo healthcheck do Railway.
 app.get("/health", (req, res) => res.json({ ok: true }));
+// Status para o menu do usuário: versão da API, tempo no ar e banco respondendo.
+const BOOT = new Date(Date.now() - 3 * 3600e3);
+const API_VERSION = `v${String(BOOT.getUTCFullYear()).slice(2)}.${BOOT.getUTCMonth() + 1}.${BOOT.getUTCDate()}.${String(BOOT.getUTCHours()).padStart(2, "0")}${String(BOOT.getUTCMinutes()).padStart(2, "0")}`;
+app.get("/status", cors(), async (req, res) => {
+  let db = false;
+  try {
+    const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/`, { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY || "" }, signal: AbortSignal.timeout(4000) });
+    db = r.status < 500;
+  } catch { db = false; }
+  res.json({ ok: true, version: API_VERSION, uptime: Math.round(process.uptime()), db, now: new Date().toISOString() });
+});
 app.get("/arquivos/:bucket/*", cors(), serveFile);
 
 for (const key of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
