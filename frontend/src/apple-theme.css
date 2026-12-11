@@ -4976,3 +4976,24 @@ html[data-theme="dark"] .msg-day-float span { background: #1f2c33; color: #aebac
 [data-theme="dark"] .qrt-head, [data-theme="dark"] .qrt-table, [data-theme="dark"] .qrt-search, [data-theme="dark"] .qrt-seg, [data-theme="dark"] .qrt-menu, [data-theme="dark"] .qrl-card, [data-theme="dark"] .qrl-tabs button, [data-theme="dark"] .qre-code, [data-theme="dark"] .qre-box, [data-theme="dark"] .qre-scope button, [data-theme="dark"] .qre-vars, [data-theme="dark"] .qre-dep { background: #1c1f26; border-color: #2c313b; color: #e6e9ef; }
 [data-theme="dark"] .qrt-ht b, [data-theme="dark"] .qrt-code b, [data-theme="dark"] .qrl-t b, [data-theme="dark"] .qre-scope button b, [data-theme="dark"] .cs2 .cs-main b { color: #f2f4f8; }
 [data-theme="dark"] .qrt-tr { border-color: #2c313b; }
+
+/* Abertura esperando o clique (o navegador só libera o som depois de um clique) */
+.mi-intro.mi-wait { cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.mi-intro.mi-wait .mi-main { opacity: 1 !important; position: static; animation: cwFloat 2.4s ease-in-out infinite; }
+.mi-intro.mi-wait .mi-hi { opacity: 1 !important; animation: miPulse 1.6s ease-in-out infinite; }
+@keyframes miPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* Configurações → Notificações: estado de cada parte + teste */
+.nst { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.nst-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #e3e7ee; border-radius: 12px; background: #fff; }
+.nst-row > div { flex: 1; min-width: 0; }
+.nst-row b { display: block; font-size: 14px; color: #0f1b2d; }
+.nst-row small { font-size: 12.5px; color: #6b7383; line-height: 1.4; }
+.nst-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #e8a23a; box-shadow: 0 0 0 4px rgba(232,162,58,.15); }
+.nst-row.ok .nst-dot { background: #1f9d55; box-shadow: 0 0 0 4px rgba(31,157,85,.15); }
+.nst-row.bad .nst-dot { background: #d94f4f; box-shadow: 0 0 0 4px rgba(217,79,79,.15); }
+.nst-tip { font-size: 13px; color: #0060c0; background: #f0f7ff; border: 1px solid #cfe0f6; border-radius: 12px; padding: 10px 14px; }
+.nst-test { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.nst-test small { font-size: 12.5px; color: #3a4354; }
+[data-theme="dark"] .nst-row { background: #1c1f26; border-color: #2c313b; }
+[data-theme="dark"] .nst-row b { color: #f2f4f8; }

@@ -308,7 +308,7 @@ export default function App() {
               notifyEvent(type, conv?.isGroup ? `Grupo ${conv.name}` : `${conv?.name || "Novo cliente"}${type === "pending" ? " · na fila" : ""}`, String(m.text || " Arquivo recebido").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1"), () => {
                 setSection("conversations");
                 setPendingConversationId(m.conversation_id);
-              }, { tag: m.conversation_id });
+              }, { tag: m.conversation_id, quiet: window.__heloraOpenConv === m.conversation_id && document.visibilityState === "visible" && document.hasFocus() });
           }
         }
       )
@@ -333,7 +333,7 @@ export default function App() {
           notifyEvent("transfer", "Conversa para você", n.name || "Atendimento transferido", () => {
             setSection("conversations");
             setPendingConversationId(n.id);
-          });
+          }, { tag: `transfer-${n.id}` });
         }
       })
       .subscribe();

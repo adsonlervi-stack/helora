@@ -67,6 +67,29 @@ export function disableNotify() {
 let ctx;
 const audio = () => (ctx = ctx || new (window.AudioContext || window.webkitAudioContext)());
 
+// ---- Liberação do som ----
+// O navegador só deixa tocar som depois do primeiro clique/tecla na página (regra do Chrome/Safari).
+// Ao recarregar, o som fica "preso": guardamos o que devia tocar e tocamos no primeiro clique/tecla.
+let pendingIntroAt = 0;
+let pendingSound = null; // { name, at }
+const hasActivation = () => !!navigator.userActivation?.hasBeenActive;
+export const soundBlocked = () => { try { return audio().state === "suspended" && !hasActivation(); } catch { return false; } };
+function unlockAudio() {
+  try {
+    const c = audio();
+    const run = () => {
+      if (pendingIntroAt && Date.now() - pendingIntroAt < 15000) { pendingIntroAt = 0; playIntro(); }
+      else if (pendingSound && Date.now() - pendingSound.at < 15000) { const n = pendingSound.name; pendingSound = null; playSound(n); }
+      pendingIntroAt = 0; pendingSound = null;
+      try { window.dispatchEvent(new CustomEvent("helora:sound-unlocked")); } catch {}
+    };
+    if (c.state === "suspended") c.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
+if (typeof window !== "undefined") {
+  ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+}
+
 // 5 sons gerados na hora (sem arquivos): [frequência, início(s), duração(s), tipo]
 export const SOUNDS = {
   ping: { label: "Ping", notes: [[880, 0, 0.25], [1320, 0.12, 0.3]] },
@@ -82,7 +105,11 @@ export function playSound(name = "ping") {
   if (!snd.notes.length) return;
   try {
     const c = audio();
-    const t0 = c.currentTime;
+    if (c.state === "suspended") {
+      if (!hasActivation()) { pendingSound = { name, at: Date.now() }; return; } // toca no primeiro clique
+      c.resume().catch(() => {});
+    }
+    const t0 = c.currentTime + 0.01;
     for (const [freq, start, dur, type = "sine", glideTo] of snd.notes) {
       const osc = c.createOscillator();
       const gain = c.createGain();
@@ -126,10 +153,24 @@ export function setNotifyPrefs(prefs) {
 }
 
 /** Notifica um tipo de evento respeitando as escolhas do usuário. */
+// Várias abas do Helora abertas: só uma avisa (senão o som e o aviso saem repetidos).
+function claimOnce(key) {
+  try {
+    const k = "helora_ntf_" + key, now = Date.now();
+    const last = Number(localStorage.getItem(k) || 0);
+    if (now - last < 4000) return false;
+    localStorage.setItem(k, String(now));
+    return true;
+  } catch { return true; }
+}
+
 export function notifyEvent(type, title, body, onClick, opts = {}) {
   const p = getNotifyPrefs()[type];
   if (!p?.on) return;
+  if (!claimOnce(`${type}|${opts.tag || title}|${String(body || "").slice(0, 60)}`)) return;
   playSound(p.sound);
+  // Conversa que a pessoa está olhando agora: só o som (igual WhatsApp), sem janela de aviso.
+  if (opts.quiet) return;
   // Notificação do próprio sistema (Windows: canto inferior direito; Mac: canto superior direito), mesmo com o Helora aberto.
   // Sem permissão do navegador, mostra o aviso dentro do Helora.
   if (!notifyEnabled()) {
@@ -138,14 +179,21 @@ export function notifyEvent(type, title, body, onClick, opts = {}) {
   }
   // Sempre mostra a notificação do sistema (aparece por cima de qualquer programa, mesmo com o Helora
   // minimizado). Usa a mesma "etiqueta" do push (id da conversa): o sistema substitui em vez de duplicar.
+  const tag = opts.tag || `${type}-${title}`;
+  const show = (renotify) => {
+    try {
+      const n = new Notification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png", tag, renotify, requireInteraction: type === "transfer" || type === "pending" });
+      n.onclick = () => { window.focus(); onClick?.(); n.close(); };
+    } catch {}
+  };
+  // O push (Helora fechado/escondido) pode já ter mostrado este aviso: substitui sem tocar de novo.
   try {
-    const n = new Notification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png", tag: opts.tag || `${type}-${title}`, renotify: true, requireInteraction: type === "transfer" || type === "pending" });
-    n.onclick = () => {
-      window.focus();
-      onClick?.();
-      n.close();
-    };
+    if (navigator.serviceWorker?.getRegistration) {
+      navigator.serviceWorker.getRegistration().then((reg) => (reg ? reg.getNotifications({ tag }) : [])).then((l) => show(!(l && l.length))).catch(() => show(true));
+      return;
+    }
   } catch {}
+  show(true);
 }
 
 export function showNotification(title, body, onClick) {
@@ -213,6 +261,8 @@ export function playIntro() {
   if (!mascotSoundsOn()) return;
   try {
     const c = audio();
+    // Recarregou a página: o navegador ainda não deixa tocar. Toca no primeiro clique/tecla.
+    if (c.state === "suspended" && !hasActivation()) { pendingIntroAt = Date.now(); return; }
     if (c.state === "suspended") c.resume().catch(() => {});
     const t0 = c.currentTime + 0.02;
     const tone = (f, at, dur, type = "sine", vol = 0.09, glide) => {
@@ -237,4 +287,22 @@ export function playIntro() {
     // ticks das letras
     for (let i = 0; i < 6; i++) tone(1800 + i * 90, 1.9 + i * 0.07, 0.04, "square", 0.025);
   } catch {}
+}
+
+
+/** Estado das notificações neste aparelho (para a tela de configurações). */
+export function notifyStatus() {
+  const perm = notifySupported() ? Notification.permission : "unsupported";
+  return { perm, on: notifyEnabled(), push: pushActive(), soundBlocked: soundBlocked(), installed: isStandalone() };
+}
+
+/** Teste completo: som, aviso do sistema e contador na aba. */
+export function testNotify() {
+  playSound(getNotifyPrefs().message?.sound || "ping");
+  try { window.dispatchEvent(new CustomEvent("helora:unread-test")); } catch {}
+  if (notifyEnabled()) {
+    try { const n = new Notification("Teste do Helora", { body: "Se você está vendo isto, os avisos estão funcionando.", icon: "/icon-192.png", tag: "helora-test" }); n.onclick = () => { window.focus(); n.close(); }; return true; } catch { return false; }
+  }
+  try { window.dispatchEvent(new CustomEvent("helora:toast-notify", { detail: { type: "message", title: "Teste do Helora", body: "Os avisos do sistema estão desligados neste navegador." } })); } catch {}
+  return false;
 }
