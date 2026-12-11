@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Search, Paperclip, X, FileText, Check, MessageSquarePlus, ArrowLeft, ArrowRight, Send, CalendarClock } from "lucide-react";
-import { getContacts, startConversationApi, createScheduledMessageApi, sendMediaMessage, getDepartments, getChannels } from "../api.js";
+import { api, getContacts, startConversationApi, createScheduledMessageApi, sendMediaMessage, getDepartments, getChannels } from "../api.js";
 import { TemplateChooser, fillVars } from "./WaTemplates.jsx";
 import { waTemplates } from "../api.js";
 import Avatar from "./Avatar.jsx";
@@ -61,6 +61,13 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
   const [tplV, setTplV] = useState(null);
   useEffect(() => { getChannels().then((l) => { const w = l.filter((c) => c.platform === "whatsapp"); setChans(w); if (w.length === 1) setChannelId(w[0].id); }).catch(() => {}); }, []);
   const isCloud = chans.find((c) => c.id === channelId)?.provider === "cloud";
+  // Proteção do número: em aquecimento, mostra quanto ainda pode iniciar conversa nova hoje
+  const [guard, setGuard] = useState(null);
+  useEffect(() => {
+    setGuard(null);
+    if (!channelId || isCloud) return;
+    api.get(`/channels/${channelId}/guard`).then((r) => setGuard(r.data)).catch(() => {});
+  }, [channelId, isCloud]);
   useEffect(() => { getDepartments().then((l) => { setDepartments(l); if (l.length === 1) setDepartmentId(l[0].id); }).catch(() => {}); }, []);
 
   useEffect(() => {
@@ -181,6 +188,11 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
                   </select>
                 </label>
               </div>
+              {!isCloud && guard?.warmup && (
+                guard.humanColdLimit === 0
+                  ? <div className="nc-warm bad">Número em aquecimento (dia {guard.ageDays + 1} de 21): nos 3 primeiros dias ele só responde quem chamar. Para iniciar conversa com contato novo, escolha outro número.</div>
+                  : <div className={`nc-warm ${guard.humanColdToday >= guard.humanColdLimit ? "bad" : ""}`}>Número em aquecimento (dia {guard.ageDays + 1} de 21): hoje {guard.humanColdToday} de {guard.humanColdLimit} conversas novas. Contatos que já falaram com este número não contam.</div>
+              )}
               {isCloud ? (
                 <div className="nc-note">Este número é da API oficial: a conversa começa com um template aprovado. No próximo passo você escolhe e vê como o cliente vai receber.</div>
               ) : (

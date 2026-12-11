@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, PanelRight, Paperclip, Mic, Square, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
   RotateCcw, Users, Check, CheckCheck, Clock, AlertCircle, Forward, Reply, Copy, Trash2, Ban, UserRound, MapPin, X,
-  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough, MoreHorizontal, ChevronDown, Repeat, Pencil, Paperclip as Clip
+  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough, MoreHorizontal, ChevronDown, Repeat, Pencil, ExternalLink, Paperclip as Clip
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
@@ -167,12 +167,33 @@ function ChatImage({ src }) {
               style={{ maxWidth: "92vw", maxHeight: "86vh" }}
               onClick={(e) => e.stopPropagation()}
             />
+            <div className="img-lb-actions" onClick={(e) => e.stopPropagation()}>
+              <button type="button" onClick={() => downloadFile(src)}><FileDown size={17} /> Baixar</button>
+              <a href={src} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir em nova aba</a>
+            </div>
             <button type="button" className="avatar-lightbox-x" onClick={() => setOpen(false)} aria-label="Fechar"><X size={20} /></button>
           </div>,
           document.body
         )}
     </>
   );
+}
+
+/** Baixa o arquivo para o computador (o servidor é outro domínio, então busca e salva). */
+async function downloadFile(src, name) {
+  try {
+    const r = await fetch(src);
+    if (!r.ok) throw new Error();
+    const blob = await r.blob();
+    const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg").replace(/\+.*/, "");
+    const fileName = name || `helora-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${ext}`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch {
+    window.open(src, "_blank", "noopener");
+  }
 }
 
 // No celular o menu da mensagem abre como folha por cima de tudo (fora do quadro da conversa)
