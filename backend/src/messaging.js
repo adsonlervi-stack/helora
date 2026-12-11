@@ -66,7 +66,7 @@ export async function sendTextToConversation(
     senderName: senderName || null,
     status: "sent",
     quotedId: q?.id,
-    quotedText: q ? q.text || (q.mediaType ? "📎 Anexo" : "") : null,
+    quotedText: q ? q.text || (q.mediaType ? "Anexo" : "") : null,
     quotedAuthor: q ? (q.direction === "out" ? "Você" : conversation.name) : null,
     forwarded
   });
