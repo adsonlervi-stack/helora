@@ -64,7 +64,7 @@ import {
   setAgentTabsApi
 } from "../api.js";
 import BusinessHoursEditor from "./BusinessHoursEditor.jsx";
-import { SOUNDS, NOTIFY_EVENTS, getNotifyPrefs, setNotifyPrefs, playSound, enableNotify, notifyEnabled, mascotSoundsOn, setMascotSounds, playMascot } from "../notifications.js";
+import { SOUNDS, NOTIFY_EVENTS, getNotifyPrefs, setNotifyPrefs, playSound, enableNotify, notifyEnabled, mascotSoundsOn, setMascotSounds, playMascot, notifyStatus, testNotify } from "../notifications.js";
 
 const CARDS = [
   { key: "aiagents", group: "adv", label: "Atendentes IA", desc: "IA que responde sozinha em cada canal", icon: Bot, ownerOnly: true },
@@ -287,6 +287,41 @@ function AutoRepliesTab() {
   );
 }
 
+function NotifyStatus({ onChange }) {
+  const [st, setSt] = useState(notifyStatus);
+  const [tested, setTested] = useState(null);
+  useEffect(() => {
+    const r = () => setSt(notifyStatus());
+    window.addEventListener("helora:sound-unlocked", r);
+    const t = setInterval(r, 3000);
+    return () => { window.removeEventListener("helora:sound-unlocked", r); clearInterval(t); };
+  }, []);
+  const row = (ok, label, text, action) => (
+    <div className={`nst-row ${ok === true ? "ok" : ok === false ? "bad" : "warn"}`}>
+      <span className="nst-dot" /><div><b>{label}</b><small>{text}</small></div>{action}
+    </div>
+  );
+  return (
+    <div className="nst">
+      {row(st.perm === "granted" && st.on, "Avisos do sistema",
+        st.perm === "granted" && st.on ? "Ligados: aparecem no canto da tela mesmo com o Helora minimizado."
+          : st.perm === "denied" ? "Bloqueados no navegador. Clique no cadeado ao lado do endereço do site → Notificações → Permitir, e recarregue."
+          : st.perm === "unsupported" ? "Este navegador não tem avisos do sistema."
+          : "Desligados neste navegador.",
+        st.perm !== "denied" && !(st.perm === "granted" && st.on) && st.perm !== "unsupported"
+          ? <button className="pill-btn primary" onClick={async () => { await enableNotify(); setSt(notifyStatus()); onChange?.(); }}><Bell size={14} /> Ligar</button> : null)}
+      {row(st.push ? true : null, "Aviso com o Helora fechado", st.push ? "Ligado: chega aviso mesmo com a aba fechada (navegador aberto)." : "Liga junto com os avisos do sistema.")}
+      {row(!st.soundBlocked, "Som", st.soundBlocked ? "Aguardando o primeiro clique: o navegador só libera o som depois que você clica na página." : "Liberado.")}
+      {row(true, "Contador na aba", "O título mostra (3) e o ícone ganha a bolinha vermelha com as não lidas.")}
+      {!st.installed && <div className="nst-tip">Dica: instale o Helora como aplicativo (no Chrome, ícone de instalar na barra de endereço). Assim o som da abertura e dos avisos sai sempre, sem precisar de clique.</div>}
+      <div className="nst-test">
+        <button className="pill-btn primary" onClick={() => setTested(testNotify())}>Testar notificação completa</button>
+        {tested !== null && <small>{tested ? "Enviado: você deve ter ouvido o som, visto o aviso no canto da tela e a bolinha na aba." : "Som e bolinha testados. Os avisos do sistema estão desligados: clique em Ligar acima."}</small>}
+      </div>
+    </div>
+  );
+}
+
 function NotifyTab() {
   const [prefs, setPrefs] = useState(getNotifyPrefs);
   const [desk, setDesk] = useState(notifyEnabled());
@@ -299,11 +334,7 @@ function NotifyTab() {
     <div className="card">
       <div className="card-title">Notificações e sons</div>
       <div className="card-subtitle">Escolha os avisos e o som de cada um neste aparelho.</div>
-      {!desk && (
-        <button className="pill-btn primary" style={{ marginBottom: 12 }} onClick={async () => setDesk(await enableNotify())}>
-          <Bell size={14} /> Ativar avisos na tela (mesmo com o painel minimizado)
-        </button>
-      )}
+      <NotifyStatus onChange={() => setDesk(notifyEnabled())} />
       <div className="notify-list">
         {Object.entries(NOTIFY_EVENTS).map(([k, ev]) => (
           <div key={k} className="notify-row">
