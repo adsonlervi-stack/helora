@@ -16,14 +16,14 @@ import {
   Pencil,
   Plus,
   KeyRound,
-  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon, Database, Headphones, ShoppingCart, SlidersHorizontal, Settings as SettingsIcon } from "lucide-react";
+  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon, Database, Headphones, ShoppingCart, SlidersHorizontal, Settings as SettingsIcon, Zap, RefreshCw, MoreVertical } from "lucide-react";
 import { SpecialHoursTab } from "./Away.jsx";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
 import KeywordRoutesTab from "./KeywordRoutesTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
 import { AwayButton, OnlineDot, presenceApi } from "./Away.jsx";
 import { Sheet, Group, Row, Button } from "./ui.jsx";
-import { QR_VARS, fillVars } from "./QuickReplies.jsx";
+import { QuickReplyEditor, scopeLabel } from "./QuickReplies.jsx";
 import { getAllCannedResponses, updateCannedResponseApi } from "../api.js";
 import { getWebhooks, createWebhook, updateWebhook, deleteWebhook, testWebhook } from "../api.js";
 import { AccessLogList } from "./AdminPage.jsx";
@@ -384,99 +384,102 @@ function AttendanceTab() {
 function CannedResponsesTab({ canManage, profile }) {
   const [items, setItems] = useState([]);
   const [team, setTeam] = useState([]);
+  const [deps, setDeps] = useState([]);
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
   const [err, setErr] = useState(null);
-  const [form, setForm] = useState(null); // { id?, shortCode, content, personal }
-  const taRef = React.useRef(null);
+  const [editing, setEditing] = useState(null);
+  const [menu, setMenu] = useState(null);
   const me = profile?.id;
 
-  const load = () => (canManage ? getAllCannedResponses() : getCannedResponses()).then(setItems).catch((e) => setErr(e.message));
-  useEffect(() => { load(); getTeam().then((t) => setTeam(Array.isArray(t) ? t : t?.members || [])).catch(() => {}); }, []);
-  const nameOf = (id) => team.find((m) => m.id === id)?.name || "outra pessoa";
+  const load = () => (canManage ? getAllCannedResponses() : getCannedResponses()).then(setItems).catch((e) => setErr(e.response?.data?.error || e.message));
+  useEffect(() => {
+    load();
+    getTeam().then((t) => setTeam(Array.isArray(t) ? t : t?.members || [])).catch(() => {});
+    getDepartments().then(setDeps).catch(() => {});
+  }, []);
+  useEffect(() => { if (!menu) return; const h = () => setMenu(null); setTimeout(() => document.addEventListener("click", h, { once: true }), 0); return () => document.removeEventListener("click", h); }, [menu]);
+  const nameOf = (id) => (id === me ? "você" : team.find((m) => m.id === id)?.name || "");
+  const initials = (n) => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
 
-  const insertVar = (k) => {
-    const el = taRef.current; const tag = `{{${k}}}`;
-    setForm((f) => {
-      const t = f.content || ""; const st = el?.selectionStart ?? t.length; const en = el?.selectionEnd ?? t.length;
-      setTimeout(() => { if (el) { el.focus(); el.selectionStart = el.selectionEnd = st + tag.length; } }, 0);
-      return { ...f, content: t.slice(0, st) + tag + t.slice(en) };
-    });
-  };
-  const save = async (e) => {
-    e.preventDefault();
-    const code = String(form.shortCode || "").trim().replace(/^\//, "");
-    if (!code || !String(form.content || "").trim()) return setErr("Preencha o atalho e o texto.");
-    try {
-      if (form.id) await updateCannedResponseApi(form.id, { shortCode: code, content: form.content.trim(), personal: form.personal });
-      else await createCannedResponseApi(code, form.content.trim(), form.personal);
-      setErr(null); setForm(null); load();
-    } catch (e2) { setErr(e2.response?.data?.error || e2.message); }
-  };
-  const share = async (r) => {
-    try { await updateCannedResponseApi(r.id, { personal: false }); load(); } catch (e2) { setErr(e2.response?.data?.error || e2.message); }
+  const setScope = async (r, scope, departmentId) => {
+    try { await updateCannedResponseApi(r.id, { scope, departmentId }); load(); } catch (e) { setErr(e.response?.data?.error || e.message); }
   };
   const del = async (r) => {
     if (!(await askConfirm(`Apagar a mensagem rápida /${r.shortCode}?`))) return;
-    try { await removeCannedResponse(r.id); } catch (e2) { setErr(e2.response?.data?.error || e2.message); }
-    load();
+    try { await removeCannedResponse(r.id); load(); } catch (e) { setErr(e.response?.data?.error || e.message); }
   };
 
-  const counts = { all: items.length, team: items.filter((r) => !r.personal).length, mine: items.filter((r) => r.personal && r.ownerId === me).length, others: items.filter((r) => r.personal && r.ownerId !== me).length };
-  const list = items.filter((r) => (filter === "all" || (filter === "team" && !r.personal) || (filter === "mine" && r.personal && r.ownerId === me) || (filter === "others" && r.personal && r.ownerId !== me))
-    && (!q || (r.shortCode + " " + r.content).toLowerCase().includes(q.toLowerCase())));
+  const isMine = (r) => r.scope === "personal" && r.ownerId === me;
+  const counts = {
+    all: items.length,
+    team: items.filter((r) => r.scope === "team").length,
+    department: items.filter((r) => r.scope === "department").length,
+    mine: items.filter(isMine).length,
+    others: items.filter((r) => r.scope === "personal" && r.ownerId !== me).length
+  };
+  const list = items.filter((r) =>
+    (filter === "all" || (filter === "mine" ? isMine(r) : filter === "others" ? r.scope === "personal" && r.ownerId !== me : r.scope === filter)) &&
+    (!q || (r.shortCode + " " + r.content).toLowerCase().includes(q.toLowerCase())));
 
   return (
-    <div className="qr2">
-      <div className="qr2-top">
-        <div className="qr2-search"><Search size={16} /><input placeholder="Buscar mensagem rápida" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <button className="qr2-new" onClick={() => { setErr(null); setForm({ shortCode: "", content: "", personal: false }); }}><Plus size={16} /> Nova mensagem rápida</button>
+    <div className="qrt">
+      <div className="qrt-head">
+        <span className="qrt-ic"><Zap size={20} /></span>
+        <div className="qrt-ht"><b>Mensagens rápidas</b><small>Atalhos de resposta para usar no atendimento. Na conversa, digite <code>/</code> e o atalho.</small></div>
+        <span className="pg-sp" />
+        <span className="qrt-stat">{counts.all} no total</span>
+        {counts.others + counts.mine > 0 && <span className="qrt-stat warn">{counts.others + counts.mine} pessoais</span>}
+        <button className="qrt-refresh" title="Atualizar" onClick={load}><RefreshCw size={16} /></button>
+        <button className="qrt-add" onClick={() => setEditing({})}><Plus size={16} /> Adicionar</button>
       </div>
-      <div className="qr2-chips">
-        {[["all", "Todas"], ["team", "Da equipe"], ["mine", "Só minhas"], ...(canManage ? [["others", "Pessoais de outros"]] : [])].map(([k, l]) => (
-          <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l} <em>{counts[k]}</em></button>
-        ))}
-        <span className="qr2-tip">No chat, digite <code>/</code> e o atalho.</span>
+      <div className="qrt-bar">
+        <div className="qrt-search"><Search size={16} /><input placeholder="Buscar por atalho ou mensagem" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="qrt-seg">
+          {[["all", "Todas"], ["team", "Equipe"], ["department", "Setor"], ["mine", "Minhas"], ...(canManage && counts.others ? [["others", "De outros"]] : [])].map(([k, l]) => (
+            <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l}<em>{counts[k]}</em></button>
+          ))}
+        </div>
       </div>
       {err && <div className="admin-feedback error">{err}</div>}
 
-      {form && (
-        <form className="qr2-form" onSubmit={save}>
-          <div className="qr2-form-h">{form.id ? "Editar mensagem rápida" : "Nova mensagem rápida"}</div>
-          <label className="qr2-f"><span>Atalho</span>
-            <div className="qr2-code"><b>/</b><input autoFocus placeholder="ex: horario" value={form.shortCode} onChange={(e) => setForm({ ...form, shortCode: e.target.value.replace(/\s/g, "") })} /></div>
-          </label>
-          <label className="qr2-f"><span>Mensagem</span>
-            <textarea ref={taRef} rows={6} spellCheck lang="pt-BR" placeholder="Ex.: {{saudacao}}, {{primeiro_nome}}! Nosso horário é de segunda a sexta, das 8h30 às 17h30." value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />
-          </label>
-          <div className="qr2-vars"><span>Inserir variável:</span>{QR_VARS.map((v) => <button type="button" key={v.key} title={v.hint} onClick={() => insertVar(v.key)}>{v.label}</button>)}</div>
-          {form.content && <div className="qr2-prev"><span>Pré-visualização</span><p>{fillVars(form.content, "Maria Silva", { id: "a1b2c3d4", agentName: profile?.name })}</p></div>}
-          <label className="qr2-team"><input type="checkbox" checked={!form.personal} onChange={(e) => setForm({ ...form, personal: !e.target.checked })} /> <span><b>Para toda a equipe</b><small>Desmarcado, só você vê esta mensagem.</small></span></label>
-          <div className="qr2-actions"><button type="button" className="qr2-cancel" onClick={() => setForm(null)}>Cancelar</button><button type="submit" className="qr2-save">Salvar</button></div>
-        </form>
-      )}
-
-      <div className="qr2-list">
+      <div className="qrt-table">
+        <div className="qrt-tr qrt-th"><span>Atalho</span><span>Mensagem</span><span>Criado por</span><span>Visibilidade</span><span>Ações</span></div>
         {list.map((r) => {
-          const mine = r.ownerId === me;
-          const canEdit = !r.personal || mine || canManage;
+          const creator = nameOf(r.createdBy);
+          const canEdit = r.scope !== "personal" || isMine(r) || canManage;
+          const canDel = r.scope === "personal" ? isMine(r) || canManage : canManage || r.createdBy === me;
           return (
-            <div className="qr2-item" key={r.id}>
-              <div className="qr2-item-main">
-                <div className="qr2-item-h"><b>/{r.shortCode}</b>
-                  <span className={`qr2-badge ${r.personal ? "me" : ""}`}>{r.personal ? (mine ? "Só minha" : `Pessoal de ${nameOf(r.ownerId)}`) : "Equipe"}</span></div>
-                <p>{r.content}</p>
-              </div>
-              <div className="qr2-item-a">
-                {r.personal && (mine || canManage) && <button onClick={() => share(r)} title="Passa a aparecer para toda a equipe">Compartilhar com a equipe</button>}
-                {canEdit && <button onClick={() => { setErr(null); setForm({ id: r.id, shortCode: r.shortCode, content: r.content, personal: r.personal }); window.scrollTo?.({ top: 0, behavior: "smooth" }); }}><Pencil size={15} /></button>}
-                {(r.personal ? mine || canManage : canManage) && <button className="del" onClick={() => del(r)}><Trash2 size={15} /></button>}
-              </div>
+            <div className="qrt-tr" key={r.id}>
+              <span className="qrt-code"><i><Zap size={14} /></i><b>/{r.shortCode}</b></span>
+              <span className="qrt-msg" title={r.content}>{r.content}</span>
+              <span className="qrt-by">{creator ? <><i>{initials(creator === "você" ? profile?.name : creator)}</i>{creator === "você" ? "Você" : creator}</> : <small>—</small>}</span>
+              <span><em className={`qrt-vis ${r.scope}`}>{scopeLabel(r, deps, nameOf)}</em></span>
+              <span className="qrt-act">
+                {canEdit && <button title="Editar" onClick={() => setEditing(r)}><Pencil size={15} /></button>}
+                {(canEdit || canDel) && (
+                  <span className="qrt-more">
+                    <button title="Mais" onClick={(e) => { e.stopPropagation(); setMenu(menu === r.id ? null : r.id); }}><MoreVertical size={16} /></button>
+                    {menu === r.id && (
+                      <div className="qrt-menu" onClick={(e) => e.stopPropagation()}>
+                        {r.scope !== "team" && canEdit && <button onClick={() => { setMenu(null); setScope(r, "team"); }}><Users size={14} /> Liberar para a equipe</button>}
+                        {canEdit && deps.map((d) => (r.scope !== "department" || r.departmentId !== d.id) && (
+                          <button key={d.id} onClick={() => { setMenu(null); setScope(r, "department", d.id); }}><Building2 size={14} /> Só o setor {d.name}</button>
+                        ))}
+                        {canDel && <button className="del" onClick={() => { setMenu(null); del(r); }}><Trash2 size={14} /> Apagar</button>}
+                      </div>
+                    )}
+                  </span>
+                )}
+              </span>
             </div>
           );
         })}
-        {!list.length && <div className="qr2-empty">{items.length ? "Nenhuma mensagem com esse filtro." : "Nenhuma mensagem rápida ainda. Clique em “Nova mensagem rápida”."}</div>}
+        {!list.length && <div className="qrt-empty">{items.length ? "Nenhuma mensagem com esse filtro." : "Nenhuma mensagem rápida ainda. Clique em Adicionar."}</div>}
       </div>
+      <div className="qrt-foot">Exibindo {list.length} de {items.length}</div>
+
+      {editing && <QuickReplyEditor initial={editing} agentName={profile?.name} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
   );
 }

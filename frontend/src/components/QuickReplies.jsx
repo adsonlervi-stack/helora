@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
-import { getCannedResponses, crm } from "../api.js";
+import React, { useEffect, useRef, useState } from "react";
+import { getCannedResponses, crm, saveCannedResponseApi, getDepartments } from "../api.js";
+import { Sheet, Button } from "./ui.jsx";
+import { Users, Building2, Lock, Braces } from "lucide-react";
 
 let cache = null;
 /** Esquece a lista guardada (depois de criar uma resposta nova). */
@@ -63,5 +65,83 @@ export default function QuickReplies({ text, onPick, name, open: forceOpen, onCl
         </button>
       ))}
     </div>
+  );
+}
+
+
+/** Rótulo de visibilidade de uma mensagem rápida. */
+export const scopeLabel = (r, departments = [], nameOf = () => "") =>
+  r.scope === "department" ? `Setor: ${departments.find((d) => d.id === r.departmentId)?.name || "—"}` : r.scope === "personal" ? `Só ${nameOf(r.ownerId) || "do dono"}` : "Equipe";
+
+/**
+ * Janela para criar/editar mensagem rápida (Configurações e conversa usam a mesma).
+ * initial: { id?, shortCode, content, scope, departmentId }
+ */
+export function QuickReplyEditor({ initial = {}, onClose, onSaved, agentName = "" }) {
+  const [code, setCode] = useState(initial.shortCode || "");
+  const [content, setContent] = useState(initial.content || "");
+  const [scope, setScope] = useState(initial.scope || "team");
+  const [dep, setDep] = useState(initial.departmentId || "");
+  const [deps, setDeps] = useState([]);
+  const [varsOpen, setVarsOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState(null);
+  const ta = useRef(null);
+  useEffect(() => { getDepartments().then((l) => { setDeps(l || []); if (!dep && l?.length) setDep(l[0].id); }).catch(() => {}); }, []);
+
+  const insertVar = (k) => {
+    const tag = `{{${k}}}`; const el = ta.current;
+    const st = el?.selectionStart ?? content.length, en = el?.selectionEnd ?? content.length;
+    setContent(content.slice(0, st) + tag + content.slice(en)); setVarsOpen(false);
+    setTimeout(() => { if (el) { el.focus(); el.selectionStart = el.selectionEnd = st + tag.length; } }, 0);
+  };
+  const save = async () => {
+    const c = String(code).replace(/^\/+/, "").trim().replace(/\s+/g, "-").toLowerCase();
+    if (!c || !content.trim()) return setErr("Preencha o atalho e a mensagem.");
+    if (scope === "department" && !dep) return setErr("Escolha o setor.");
+    setSaving(true); setErr(null);
+    try {
+      const saved = await saveCannedResponseApi(initial.id, { shortCode: c, content: content.trim(), scope, departmentId: scope === "department" ? dep : null });
+      resetQuickReplies(); onSaved?.(saved);
+    } catch (e) { setErr(e.response?.data?.error || e.message); setSaving(false); }
+  };
+  return (
+    <Sheet title={initial.id ? "Editar mensagem rápida" : "Nova mensagem rápida"} subtitle="Na conversa, digite / e o atalho para usar." onClose={onClose} width={620}
+      footer={<><Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button><Button onClick={save} disabled={saving}>{saving ? "Salvando…" : "Salvar"}</Button></>}>
+      <div className="qre">
+        {err && <div className="admin-feedback error">{err}</div>}
+        <label className="qre-f"><span>Atalho</span>
+          <div className="qre-code"><b>/</b><input autoFocus value={code} placeholder="ex: horario" onChange={(e) => setCode(e.target.value.replace(/\s/g, "-"))} /></div>
+          <small>É o que o atendente digita depois da barra para achar a mensagem.</small>
+        </label>
+        <label className="qre-f"><span>Mensagem</span>
+          <div className="qre-box">
+            <textarea ref={ta} rows={7} spellCheck lang="pt-BR" value={content} placeholder="Ex.: {{saudacao}}, {{primeiro_nome}}! Tudo bem?" onChange={(e) => setContent(e.target.value)} />
+            <div className="qre-tools">
+              <button type="button" className={varsOpen ? "on" : ""} title="Inserir variável" onClick={() => setVarsOpen((v) => !v)}><Braces size={15} /> Variáveis</button>
+              {varsOpen && (
+                <div className="qre-vars">
+                  {QR_VARS.map((v) => <button type="button" key={v.key} onClick={() => insertVar(v.key)}><b>{v.label}</b><small>{v.hint}</small></button>)}
+                </div>
+              )}
+            </div>
+          </div>
+        </label>
+        {content.trim() && <div className="qre-prev"><span>Pré-visualização</span><p>{fillVars(content, "Maria Silva", { id: "a1b2c3d4", agentName })}</p></div>}
+        <div className="qre-f"><span>Quem pode usar</span>
+          <div className="qre-scope">
+            {[["team", Users, "Equipe", "Todos da empresa"], ["department", Building2, "Setor", "Só quem é do setor"], ["personal", Lock, "Só eu", "Ninguém mais vê"]].map(([k, I, l, d]) => (
+              <button type="button" key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}><I size={17} /><b>{l}</b><small>{d}</small></button>
+            ))}
+          </div>
+          {scope === "department" && (
+            <select className="qre-dep" value={dep} onChange={(e) => setDep(e.target.value)}>
+              {!deps.length && <option value="">Nenhum setor cadastrado</option>}
+              {deps.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+    </Sheet>
   );
 }

@@ -1235,25 +1235,37 @@ export async function setConversationLabels(accountId, conversationId, labelIds)
 
 // ---------- Respostas prontas do atendente (canned responses) ----------
 
-const mapCanned = (r) => ({ id: r.id, shortCode: r.short_code, content: r.content, personal: !!r.owner_id, ownerId: r.owner_id || null });
+const mapCanned = (r) => {
+  const scope = r.owner_id ? "personal" : r.department_id ? "department" : "team";
+  return { id: r.id, shortCode: r.short_code, content: r.content, scope, personal: scope === "personal", ownerId: r.owner_id || null, departmentId: r.department_id || null, createdBy: r.created_by || r.owner_id || null, createdAt: r.created_at || null };
+};
 
-/** Respostas da empresa + as pessoais do usuário. */
-export async function listCannedResponses(accountId, userId = null, all = false) {
-  const { data, error } = await supabase
-    .from("canned_responses")
-    .select("*")
-    .eq("account_id", accountId)
-    .order("short_code");
+/**
+ * Respostas que a pessoa vê: as da equipe, as dos setores dela e as pessoais dela.
+ * all = gestor na página de Configurações: vê tudo (inclusive as pessoais de cada um, para compartilhar).
+ * isManager no chat: vê também as de todos os setores (atende qualquer um).
+ */
+export async function listCannedResponses(accountId, userId = null, all = false, { isManager = false } = {}) {
+  const { data, error } = await supabase.from("canned_responses").select("*").eq("account_id", accountId).order("short_code");
   if (error) throw error;
-  // all = gestor vendo a página de Configurações: enxerga também as pessoais de cada um (para poder compartilhar)
-  return data.filter((r) => all || !r.owner_id || r.owner_id === userId).map(mapCanned);
+  if (all) return data.map(mapCanned);
+  const myDeps = isManager ? null : new Set(userId ? await getProfileDepartmentIds(userId).catch(() => []) : []);
+  return data
+    .filter((r) => (r.owner_id ? r.owner_id === userId : r.department_id ? (myDeps === null || myDeps.has(r.department_id)) : true))
+    .map(mapCanned);
 }
 
-export async function updateCannedResponse(accountId, id, { shortCode, content, personal }, userId) {
+/** scope: "team" | "department" | "personal". */
+const scopeRow = (scope, departmentId, ownerId) => ({
+  owner_id: scope === "personal" ? ownerId : null,
+  department_id: scope === "department" ? departmentId || null : null
+});
+
+export async function updateCannedResponse(accountId, id, { shortCode, content, scope, departmentId }, ownerId) {
   const patch = {};
   if (shortCode !== undefined) patch.short_code = String(shortCode).trim().replace(/^\//, "").toLowerCase();
   if (content !== undefined) patch.content = content;
-  if (personal !== undefined) patch.owner_id = personal ? userId : null;
+  if (scope) Object.assign(patch, scopeRow(scope, departmentId, ownerId));
   const { data, error } = await supabase.from("canned_responses").update(patch).eq("account_id", accountId).eq("id", id).select().single();
   if (error) throw error;
   return mapCanned(data);
@@ -1297,10 +1309,16 @@ export async function importContactRows(accountId, rows) {
   return out;
 }
 
-export async function createCannedResponse({ accountId, shortCode, content, ownerId = null }) {
-  const row = { account_id: accountId, short_code: shortCode.toLowerCase(), content };
-  if (ownerId) row.owner_id = ownerId;
-  const { data, error } = await supabase.from("canned_responses").insert(row).select().single();
+export async function createCannedResponse({ accountId, shortCode, content, ownerId = null, scope, departmentId = null, createdBy = null }) {
+  const sc = scope || (ownerId ? "personal" : "team");
+  const row = { account_id: accountId, short_code: shortCode.toLowerCase(), content, ...scopeRow(sc, departmentId, ownerId || createdBy) };
+  if (createdBy) row.created_by = createdBy;
+  let { data, error } = await supabase.from("canned_responses").insert(row).select().single();
+  if (error && /created_by|department_id/.test(error.message) && sc !== "department") {
+    // banco ainda sem a migration 045: grava sem as colunas novas
+    delete row.created_by; delete row.department_id;
+    ({ data, error } = await supabase.from("canned_responses").insert(row).select().single());
+  }
   if (error) throw error;
   return mapCanned(data);
 }
