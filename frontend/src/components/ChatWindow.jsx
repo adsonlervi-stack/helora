@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
-import QuickReplies, { fillVars, resetQuickReplies } from "./QuickReplies.jsx";
+import QuickReplies, { fillVars, resetQuickReplies, QuickReplyEditor } from "./QuickReplies.jsx";
 import { SendTemplateSheet } from "./WaTemplates.jsx";
 import { waTemplates } from "../api.js";
 import Avatar from "./Avatar.jsx";
@@ -591,55 +591,41 @@ const DRAFTS = new Map();
 const EMOJIS = "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤭 🤔 🤨 😐 😶 🙄 😏 😬 😌 😴 😎 🤓 🥳 😕 😟 😮 😲 🥺 😢 😭 😱 😡 🤯 👍 👎 👏 🙌 🙏 🤝 💪 👋 ✌️ 🤞 👌 👉 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 💯 ✅ ❌ ⚠️ 🔥 ⭐ ✨ 🎉 🎁 📌 📞 📲 💬 📄 📅 ⏰ 💰 💳 🚗 🏠 🏥 ☀️ 🌙 🌧️ ☕ 🍕 🎂".split(" ");
 
 /** Biblioteca de respostas rápidas: as minhas e as da empresa, com busca. */
-function QuickReplyLibrary({ list, currentUserId, onClose, onUse, onNew, onDeleted }) {
+function QuickReplyLibrary({ list, currentUserId, onClose, onUse, onNew, onEdit, preview }) {
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("all");
-  const [err, setErr] = useState(null);
   const term = q.trim().toLowerCase();
-  const shown = (list || []).filter((c) =>
-    (tab === "all" || (tab === "mine" ? c.personal : !c.personal)) &&
+  const n = (k) => (list || []).filter((c) => (k === "all" ? true : c.scope === k)).length;
+  const shown = (list || []).filter((c) => (tab === "all" || c.scope === tab) &&
     (!term || c.shortCode.toLowerCase().includes(term) || String(c.content || "").toLowerCase().includes(term)));
-  const mine = (list || []).filter((c) => c.personal).length;
-  const remove = async (c) => {
-    if (!(await askConfirm(`Apagar a resposta /${c.shortCode}?`))) return;
-    try {
-      await removeCannedResponse(c.id);
-      onDeleted(c.id);
-    } catch (e) {
-      setErr(e.response?.data?.error || e.message);
-    }
-  };
   return (
-    <Sheet
-      title="Respostas rápidas"
-      subtitle="Clique numa resposta para usar na conversa. Na mensagem, digite / e o atalho."
-      onClose={onClose}
-      width={560}
-      footer={<><Button variant="secondary" onClick={onClose}>Fechar</Button><Button onClick={onNew}><Plus size={14} /> Nova resposta</Button></>}
-    >
-      {err && <div className="admin-feedback error" style={{ marginBottom: 12 }}>{err}</div>}
-      <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-        <div className="pg-search" style={{ flex: 1, minWidth: 180 }}><Search size={15} /><input placeholder="Buscar resposta" value={q} autoFocus onChange={(e) => setQ(e.target.value)} /></div>
-        <div className="pg-tabs">
-          {[["all", "Todas", list?.length || 0], ["mine", "Minhas", mine], ["company", "Da empresa", (list?.length || 0) - mine]].map(([k, l, n]) => (
-            <button type="button" key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}<span>{n}</span></button>
+    <Sheet title="Mensagens rápidas" subtitle="Clique para colocar na mensagem. Atalho: digite / e o nome." onClose={onClose} width={820}>
+      <div className="qrl">
+        <div className="qrl-bar">
+          <div className="pg-search qrl-search"><Search size={15} /><input placeholder="Buscar mensagem rápida" value={q} autoFocus onChange={(e) => setQ(e.target.value)} /></div>
+          <button type="button" className="qrl-new" onClick={onNew}><Plus size={15} /> Criar mensagem rápida</button>
+        </div>
+        <div className="qrl-tabs">
+          {[["all", "Todas"], ["team", "Equipe"], ["department", "Meu setor"], ["personal", "Minhas"]].map(([k, l]) => (
+            <button type="button" key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}<em>{n(k)}</em></button>
+          ))}
+        </div>
+        <div className="qrl-list">
+          {!shown.length && <div className="qrl-empty">{list?.length ? "Nada encontrado." : "Nenhuma mensagem rápida ainda. Clique em Criar mensagem rápida."}</div>}
+          {shown.map((c) => (
+            <div key={c.id} className="qrl-card" onClick={() => onUse(c)}>
+              <div className="qrl-txt">
+                <div className="qrl-t"><b>/{c.shortCode}</b><em className={`qrt-vis ${c.scope}`}>{c.scope === "team" ? "Equipe" : c.scope === "department" ? "Setor" : "Minha"}</em></div>
+                <p>{preview(c.content)}</p>
+              </div>
+              {(c.scope !== "personal" || c.ownerId === currentUserId) && (
+                <button type="button" className="qrl-edit" title="Editar" onClick={(e) => { e.stopPropagation(); onEdit(c); }}><Pencil size={15} /></button>
+              )}
+              <span className="qrl-send" title="Usar esta mensagem"><Send size={17} /></span>
+            </div>
           ))}
         </div>
       </div>
-      <Group>
-        {!shown.length && <div style={{ padding: 16, fontSize: 13, opacity: 0.7 }}>{list?.length ? "Nada encontrado." : "Nenhuma resposta ainda. Clique em Nova resposta."}</div>}
-        {shown.map((c) => (
-          <div key={c.id} className="ap-row" style={{ cursor: "pointer", alignItems: "flex-start" }} onClick={() => onUse(c)}>
-            <span className="ap-row-label" style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
-              <strong>/{c.shortCode} <small style={{ fontWeight: 500, opacity: 0.55 }}>· {c.personal ? "Minha" : "Empresa"}</small></strong>
-              <span style={{ fontSize: 12.5, opacity: 0.7, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{String(c.content || "").slice(0, 240)}</span>
-            </span>
-            {(c.personal ? c.ownerId === currentUserId : true) && (
-              <button type="button" className="icon-btn" title="Apagar" onClick={(e) => { e.stopPropagation(); remove(c); }}><Trash2 size={15} /></button>
-            )}
-          </div>
-        ))}
-      </Group>
     </Sheet>
   );
 }
@@ -1210,7 +1196,7 @@ export default function ChatWindow({
               </div>
             )}
             {(cannedSuggestions.length > 0 || /^\/\S+$/.test(text)) && (
-              <div className="canned-suggestions" style={{ maxHeight: 300, overflowY: "auto" }}>
+              <div className="canned-suggestions cs2">
                 {cannedSuggestions.map((c) => (
                   <button
                     type="button"
@@ -1218,12 +1204,11 @@ export default function ChatWindow({
                     className="canned-suggestion-item"
                     onClick={() => applyCannedResponse(c)}
                   >
-                    <span className="canned-shortcode">/{c.shortCode}</span>
-                    <span className="canned-preview" style={{ flex: 1 }}>{c.content}</span>
-                    <span className="canned-shortcode" style={{ opacity: 0.6, fontWeight: 500 }}>{c.personal ? "Minha" : "Empresa"}</span>
+                    <span className="cs-main"><b>/{c.shortCode}</b><span>{fillVars(c.content, conversation.name, conversation)}</span></span>
+                    <em className={`qrt-vis ${c.scope || (c.personal ? "personal" : "team")}`}>{c.scope === "department" ? "Setor" : c.personal ? "Minha" : "Equipe"}</em>
                   </button>
                 ))}
-                <button type="button" className="canned-suggestion-item" onClick={() => setNewQr({ code: /^\/\S+$/.test(text) ? text.slice(1) : "", content: "", personal: true })}>
+                <button type="button" className="canned-suggestion-item" onClick={() => setNewQr({ shortCode: /^\/\S+$/.test(text) ? text.slice(1) : "", content: "", scope: "team" })}>
                   <span className="canned-shortcode"><Plus size={13} /> Nova</span>
                   <span className="canned-preview">{/^\/\S+$/.test(text) && !cannedSuggestions.length ? `Criar a resposta rápida /${text.slice(1)}` : "Criar uma resposta rápida"}</span>
                 </button>
@@ -1233,20 +1218,20 @@ export default function ChatWindow({
               <QuickReplyLibrary
                 list={cannedResponses}
                 currentUserId={currentUserId}
+                preview={(t) => fillVars(t, conversation.name, conversation)}
                 onClose={() => setQrLib(false)}
                 onUse={(c) => { applyCannedResponse(c); setQrLib(false); }}
-                onNew={() => setNewQr({ code: "", content: /^\/\S*$/.test(text) ? "" : text })}
-                onDeleted={(id) => { setCannedResponses((l) => l.filter((x) => x.id !== id)); resetQuickReplies(); }}
+                onNew={() => setNewQr({ shortCode: "", content: /^\/\S*$/.test(text) ? "" : text, scope: "team" })}
+                onEdit={(c) => setNewQr(c)}
               />
             )}
             {newQr && (
-              <NewQuickReplySheet
+              <QuickReplyEditor
                 initial={newQr}
                 onClose={() => setNewQr(null)}
-                onCreated={(created) => {
-                  setCannedResponses((l) => [...l, created].sort((a, b) => a.shortCode.localeCompare(b.shortCode)));
-                  resetQuickReplies();
-                  if (/^\/\S*$/.test(text)) setText(fillVars(created.content, conversation.name, conversation));
+                onSaved={(saved) => {
+                  setCannedResponses((l) => [...l.filter((x) => x.id !== saved.id), saved].sort((a, b) => a.shortCode.localeCompare(b.shortCode)));
+                  if (!newQr.id && /^\/\S*$/.test(text)) setText(fillVars(saved.content, conversation.name, conversation));
                   setNewQr(null);
                 }}
               />
