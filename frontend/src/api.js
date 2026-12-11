@@ -237,6 +237,9 @@ export const getCannedResponses = () => api.get("/canned-responses").then((r) =>
 export const createCannedResponseApi = (shortCode, content, personal = false) =>
   api.post("/canned-responses", { shortCode, content, personal }).then((r) => r.data);
 export const removeCannedResponse = (id) => api.delete(`/canned-responses/${id}`);
+export const getAllCannedResponses = () => api.get("/canned-responses?all=1").then((r) => r.data);
+export const updateCannedResponseApi = (id, patch) => api.patch(`/canned-responses/${id}`, patch).then((r) => r.data);
+export const importContactsSheetApi = (rows) => api.post("/contacts/import-sheet", { rows }).then((r) => r.data);
 
 // ---- Estatísticas ----
 export const getOverviewStats = (filters = {}) => {

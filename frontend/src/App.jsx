@@ -361,6 +361,12 @@ export default function App() {
     const base = document.title.replace(/^\(\d+\+?\)\s*/, "");
     document.title = unreadTotal > 0 ? `(${unreadTotal > 99 ? "99+" : unreadTotal}) ${base}` : base;
   }, [unreadTotal]);
+  // Qualquer tela pode abrir o chat com o suporte (ex.: "Quero a Helora IA")
+  useEffect(() => {
+    const on = () => setShowSupport(true);
+    window.addEventListener("helora:support", on);
+    return () => window.removeEventListener("helora:support", on);
+  }, []);
 
   // ---------- Telas de carregamento / login ----------
   if (session === undefined) {
