@@ -468,7 +468,14 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
       setErr(e2.response?.data?.error || e2.message);
     } finally { setBusy(false); }
   };
-  const fmtWhen = whenDate.toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
+  const fmtWhen = (() => {
+    if (isNaN(whenDate)) return "";
+    const hoje = new Date(), amanha = new Date(Date.now() + 864e5);
+    const same = (x, y) => x.toDateString() === y.toDateString();
+    const dia = same(whenDate, hoje) ? "hoje" : same(whenDate, amanha) ? "amanhã"
+      : whenDate.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }).toLowerCase();
+    return `${dia}, às ${whenDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+  })();
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <form className="modal sch2" onClick={(e) => e.stopPropagation()} onSubmit={save}>
