@@ -5176,3 +5176,26 @@ html[data-theme="dark"] .msg-day-float span { background: #1f2c33; color: #aebac
 body .modal.sch2 { background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; opacity: 1 !important; }
 body .modal.sch2 .sch2-head, body .modal.sch2 .sch2-body { background: #fff; }
 [data-theme="dark"] .send-menu, body[data-theme="dark"] .modal.sch2, [data-theme="dark"] .modal.sch2 .sch2-head, [data-theme="dark"] .modal.sch2 .sch2-body { background: #1c1c1e !important; }
+
+/* Setinha "enviar agora / agendar": discreta, sem herdar o botão azul */
+body .composer .send-split .send-more, body .send-split button.send-more {
+  width: 22px !important; min-width: 22px !important; height: 34px !important; flex: 0 0 22px !important;
+  background: transparent !important; color: #8a909c !important; border: 0 !important; box-shadow: none !important;
+  border-radius: 8px !important; padding: 0 !important; margin: 0 0 0 -2px !important; display: grid !important; place-items: center !important;
+}
+body .composer .send-split .send-more:hover:not(:disabled) { background: rgba(0,0,0,.06) !important; color: #1d1d1f !important; }
+body .composer .send-split .send-more:disabled { opacity: .4 !important; }
+body .send-menu button { background: none !important; box-shadow: none !important; height: auto !important; width: 100% !important; justify-content: flex-start !important; color: #0071e3 !important; }
+body .send-menu button:hover:not(:disabled) { background: #f0f5fd !important; }
+
+/* Nova conversa: enviar agora ou agendar */
+.nc-mode { display: inline-flex; background: #f1f2f5; border-radius: 10px; padding: 3px; gap: 2px; margin-top: 12px; }
+body .nc-mode button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none !important; padding: 7px 14px; border-radius: 8px; font-size: 13.5px; cursor: pointer; color: #3a3f4a; box-shadow: none; }
+body .nc-mode button.on { background: #fff !important; color: #1d1d1f; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.nc-sched { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.nc-sched-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+body .nc-sched-chips button { border: 1px solid #e3e6ec; background: #fff !important; color: #1d1d1f; font-size: 13px; padding: 7px 12px; border-radius: 999px; cursor: pointer; box-shadow: none; }
+body .nc-sched-chips button.on { background: #0071e3 !important; border-color: #0071e3; color: #fff; }
+.nc-sched-chips input { border: 1px solid #e3e6ec; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; }
+.nc-sched small { font-size: 13px; color: #3a3f4a; background: #f6f8fb; border-radius: 10px; padding: 8px 12px; }
+.nc-sched small.bad { background: #fff1f0; color: #d70015; }
