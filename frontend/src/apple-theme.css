@@ -5093,3 +5093,16 @@ html[data-theme="dark"] .msg-day-float span { background: #1f2c33; color: #aebac
 [data-theme="dark"] .fmt-preview p { color: #e6e9ef; }
 .finance-feats .fin-ck { color: #34c759; vertical-align: -2px; flex: none; }
 .crm-menu-ck { vertical-align: -2px; margin-right: 6px; color: #0071e3; }
+
+/* Status dos servidores no menu do usuário */
+.um2-status { flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.um2-ver { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.um2-ver span { background: #2f6fde; color: #fff; font-size: 12.5px; font-weight: 500; padding: 2px 9px; border-radius: 6px; letter-spacing: .2px; }
+.um2-srv { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--text, #1d1d1f); }
+.um2-srv i { width: 8px; height: 8px; border-radius: 50%; background: #9aa0a6; }
+.um2-srv.ok i { background: #34c759; box-shadow: 0 0 0 3px rgba(52,199,89,.18); }
+.um2-srv.slow i { background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255,159,10,.18); }
+.um2-srv.down i { background: #ff3b30; box-shadow: 0 0 0 3px rgba(255,59,48,.18); }
+.um2-srv.down { color: #d70015; }
+.um2-srv em { font-style: normal; font-size: 11.5px; opacity: .55; }
+.um2-status small { font-size: 12.5px; opacity: .7; font-variant-numeric: tabular-nums; }
