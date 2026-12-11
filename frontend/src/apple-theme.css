@@ -5199,3 +5199,7 @@ body .nc-sched-chips button.on { background: #0071e3 !important; border-color: #
 .nc-sched-chips input { border: 1px solid #e3e6ec; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; }
 .nc-sched small { font-size: 13px; color: #3a3f4a; background: #f6f8fb; border-radius: 10px; padding: 8px 12px; }
 .nc-sched small.bad { background: #fff1f0; color: #d70015; }
+
+/* Motivo da última queda do número */
+.ch3-signal .ch3-drop { display: block; width: 100%; margin-top: 4px; font-size: 12px; color: #b4232c; line-height: 1.35; }
+.ch3-signal { flex-wrap: wrap; }

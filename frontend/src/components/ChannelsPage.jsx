@@ -246,6 +246,7 @@ function SignalLine({ channel: c }) {
   return (
     <div className={`ch3-signal ${ok ? "ok" : "bad"}`} title={`Último sinal recebido do WhatsApp: ${full}`}>
       <i /> {ok ? `Último sinal ${rel}` : `Sem sinal desde ${at.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`}
+      {!ok && c.lastDrop?.reason && <small className="ch3-drop">{c.lastDrop.reason}</small>}
     </div>
   );
 }
