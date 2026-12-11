@@ -46,7 +46,10 @@ export default function HelpPage({ onOpenSupport }) {
     return () => window.removeEventListener("popstate", on);
   }, []);
   const article = slug ? articleBySlug(slug) : null;
-  useEffect(() => { document.title = article ? `${article.title} · Ajuda Helora` : "Central de ajuda · Helora"; }, [article]);
+  // Título da aba enquanto está na ajuda (mantém o "(3)" de não lidas); ao sair, volta para "Helora".
+  const prefix = () => (document.title.match(/^\(\d+\+?\)\s*/) || [""])[0];
+  useEffect(() => { document.title = prefix() + (article ? `${article.title} · Ajuda Helora` : "Central de ajuda · Helora"); }, [article]);
+  useEffect(() => () => { document.title = prefix() + "Helora"; }, []);
 
   return (
     <div className="hp" ref={scroller}>
