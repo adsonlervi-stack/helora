@@ -1510,7 +1510,9 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       try {
         const message = await getMessageByWhatsAppId(accountId, r.key.id);
         if (message) {
-          await addReaction(accountId, message.id, r.reaction?.text || null, "user");
+          // Reação feita pelo próprio número (Helora ou celular da empresa) volta do WhatsApp como evento:
+          // grava como da empresa, para não aparecer repetida ao lado da reação feita no Helora.
+          await addReaction(accountId, message.id, r.reaction?.text || null, r.reaction?.key?.fromMe ? "operator" : "user");
         }
       } catch (err) {
         console.error("[WhatsApp] Falha ao salvar reação:", err.message);
