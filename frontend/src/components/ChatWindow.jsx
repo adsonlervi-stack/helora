@@ -888,7 +888,6 @@ export default function ChatWindow({
   const [attachOpen, setAttachOpen] = useState(false);
   const [chanStatus, setChanStatus] = useState("connected");
   const [showSchedule, setShowSchedule] = useState(false);
-  const [sendMenu, setSendMenu] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
   const [clientTyping, setClientTyping] = useState(null); // null | "typing" | "recording"
   const typingSentAt = useRef(0);
@@ -1488,20 +1487,9 @@ export default function ChatWindow({
                 {recording ? <Send size={16} /> : <Mic size={18} />}
               </button>
 
-              <span className="send-split">
-                <button type="submit" className="composer-send" disabled={!text.trim() || offline} title="Enviar agora">
-                  <Send size={17} />
-                </button>
-                <button type="button" className="send-more" disabled={offline || recording} title="Enviar agora ou agendar" onClick={() => setSendMenu((v) => !v)}>
-                  <ChevronDown size={14} />
-                </button>
-                {sendMenu && (
-                  <div className="send-menu" onMouseLeave={() => setSendMenu(false)}>
-                    <button type="button" disabled={!text.trim()} onClick={() => { setSendMenu(false); inputRef.current?.form?.requestSubmit(); }}><Send size={16} /><span><b>Enviar agora</b><small>Vai direto para o cliente</small></span></button>
-                    <button type="button" onClick={() => { setSendMenu(false); setShowSchedule(true); }}><CalendarClock size={16} /><span><b>Agendar envio</b><small>Escolha dia e hora</small></span></button>
-                  </div>
-                )}
-              </span>
+              <button type="submit" className="composer-send" disabled={!text.trim() || offline} title="Enviar">
+                <Send size={17} />
+              </button>
             </form>
             )}
           </div>

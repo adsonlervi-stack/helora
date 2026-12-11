@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Search, Paperclip, X, FileText, Check, MessageSquarePlus, ArrowLeft, ArrowRight, Send } from "lucide-react";
-import { getContacts, startConversationApi, sendMediaMessage, getDepartments, getChannels } from "../api.js";
+import { Search, Paperclip, X, FileText, Check, MessageSquarePlus, ArrowLeft, ArrowRight, Send, CalendarClock } from "lucide-react";
+import { getContacts, startConversationApi, createScheduledMessageApi, sendMediaMessage, getDepartments, getChannels } from "../api.js";
 import { TemplateChooser, fillVars } from "./WaTemplates.jsx";
 import { waTemplates } from "../api.js";
 import Avatar from "./Avatar.jsx";
@@ -90,6 +90,28 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
     setBusy(false);
   };
   const [step, setStep] = useState(1);
+  // Enviar agora ou agendar a primeira mensagem
+  const [mode, setMode] = useState("now");
+  const pad = (n) => String(n).padStart(2, "0");
+  const toLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const [when, setWhen] = useState(() => toLocal(new Date(Date.now() + 3600e3)));
+  const whenDate = new Date(when);
+  const whenOk = whenDate.getTime() > Date.now();
+  const quick = (() => {
+    const at = (days, h) => { const x = new Date(); x.setDate(x.getDate() + days); x.setHours(h, 0, 0, 0); return x; };
+    return [["Em 1 hora", new Date(Date.now() + 3600e3)], ["Amanhã, 9h", at(1, 9)], ["Amanhã, 14h", at(1, 14)]];
+  })();
+  const schedule = async () => {
+    setBusy(true); setError(null);
+    try {
+      if (!text.trim() && !files.length) throw new Error("Escreva a mensagem que vai ser agendada.");
+      if (!whenOk) throw new Error("Escolha um horário no futuro.");
+      const conv = await startConversationApi({ phone, name, text: "", departmentId, channelId: channelId || undefined });
+      await createScheduledMessageApi({ conversationId: conv.id, text: text.trim(), sendAt: whenDate.toISOString(), sign: false, recurrence: "none" }, files[0] || null);
+      onClose();
+    } catch (err) { setError(err.response?.data?.error || err.message); }
+    setBusy(false);
+  };
   const canNext = channelId && local.length >= 8 && !(departments.length > 0 && !departmentId);
   const label = isCloud ? "Escolher template" : text.trim() || files.length ? "Iniciar e enviar" : "Abrir conversa";
   const chan = chans.find((c) => c.id === channelId);
@@ -170,6 +192,19 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
                     <div key={i} className="nc-file"><FileText size={15} /><span>{f.name}</span><button type="button" onClick={() => setFiles((c) => c.filter((_, j) => j !== i))}><X size={14} /></button></div>
                   ))}
                   <button type="button" className="nc-attach" onClick={() => fileRef.current?.click()}><Paperclip size={14} /> Anexar arquivo</button>
+                  <div className="nc-mode">
+                    <button type="button" className={mode === "now" ? "on" : ""} onClick={() => setMode("now")}><Send size={14} /> Enviar agora</button>
+                    <button type="button" className={mode === "later" ? "on" : ""} onClick={() => setMode("later")}><CalendarClock size={14} /> Agendar</button>
+                  </div>
+                  {mode === "later" && (
+                    <div className="nc-sched">
+                      <div className="nc-sched-chips">
+                        {quick.map(([l, d]) => <button type="button" key={l} className={toLocal(d) === when ? "on" : ""} onClick={() => setWhen(toLocal(d))}>{l}</button>)}
+                        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+                      </div>
+                      <small className={whenOk ? "" : "bad"}>{whenOk ? `A mensagem sai ${whenDate.toLocaleString("pt-BR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).toLowerCase()}.` : "Escolha um horário no futuro."}{files.length > 1 ? " No agendamento vai só o primeiro anexo." : ""}</small>
+                    </div>
+                  )}
                   <input ref={fileRef} type="file" multiple style={{ display: "none" }} onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; setFiles((c) => [...c, ...l].slice(0, 10)); }} />
                 </>
               )}
@@ -184,7 +219,9 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
           <button type="button" className="nc-btn" onClick={onClose}>Cancelar</button>
           {step === 1 && isCloud
             ? <button type="button" className="nc-btn p" disabled={!canNext} onClick={() => setStep(2)}>{label} <ArrowRight size={15} /></button>
-            : <button type="button" className="nc-btn p" disabled={busy || !canNext || (isCloud && !tplV)} onClick={submit}><Send size={15} /> {busy ? "Abrindo…" : isCloud ? "Enviar template" : label}</button>}
+            : !isCloud && mode === "later"
+              ? <button type="button" className="nc-btn p" disabled={busy || !canNext || !whenOk || (!text.trim() && !files.length)} onClick={schedule}><CalendarClock size={15} /> {busy ? "Agendando…" : "Agendar mensagem"}</button>
+              : <button type="button" className="nc-btn p" disabled={busy || !canNext || (isCloud && !tplV)} onClick={submit}><Send size={15} /> {busy ? "Abrindo…" : isCloud ? "Enviar template" : label}</button>}
         </div>
       </div>
     </div>
