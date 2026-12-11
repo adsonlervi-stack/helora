@@ -40,6 +40,8 @@ export default function ConversationsPage({
   onNewConversationHandled
 }) {
   const [selectedId, setSelectedId] = useState(null);
+  // Conversa aberta agora: mensagem dela não abre janela de aviso (só o som), como no WhatsApp.
+  useEffect(() => { window.__heloraOpenConv = selectedId; return () => { if (window.__heloraOpenConv === selectedId) window.__heloraOpenConv = null; }; }, [selectedId]);
   const [showNew, setShowNew] = useState(false);
   const [startContact, setStartContact] = useState(null);
 

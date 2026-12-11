@@ -8,13 +8,19 @@ self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { title: "Helora", body: event.data?.text() || "" }; }
   event.waitUntil(
-    self.registration.showNotification(d.title || "Helora", {
-      body: d.body || "",
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      tag: d.tag || undefined,
-      renotify: !!d.tag,
-      data: { url: d.url || "/" }
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (list) => {
+      // Helora aberto e visível: a própria página já avisa (som + aviso). Não repete.
+      if (list.some((c) => c.visibilityState === "visible")) return;
+      // Já existe aviso desta conversa (a página avisou primeiro): só atualiza, sem tocar de novo.
+      const existing = d.tag ? await self.registration.getNotifications({ tag: d.tag }) : [];
+      return self.registration.showNotification(d.title || "Helora", {
+        body: d.body || "",
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: d.tag || undefined,
+        renotify: !!d.tag && !existing.length,
+        data: { url: d.url || "/" }
+      });
     })
   );
 });

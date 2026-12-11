@@ -29,6 +29,13 @@
       badge = n; build();
       try { link.href = F.c; } catch (err) {}
     });
+    // Teste (Configurações → Notificações): mostra a bolinha "1" e "(1)" no título por 4 segundos
+    window.addEventListener("helora:unread-test", function () {
+      var keep = badge, title = document.title;
+      badge = keep || 1; build(); try { link.href = F.c; } catch (err) {}
+      if (!/^\(\d+\+?\)/.test(title)) document.title = "(1) " + title;
+      setTimeout(function () { badge = keep; build(); try { link.href = F.c; } catch (err) {} if (document.title === "(1) " + title) document.title = title; }, 4000);
+    });
     var link = document.querySelector('link[rel="icon"]');
     if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link); }
     link.type = "image/png"; link.href = F.c;

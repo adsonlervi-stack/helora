@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import HeloraMascot from "./HeloraMascot.jsx";
-import { playMascot, playIntro } from "../notifications.js";
+import { playMascot, playIntro, soundBlocked, mascotSoundsOn } from "../notifications.js";
 
 // Momentos do mascote: boas-vindas ao entrar (1x por dia), comemorações e telas vazias.
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
@@ -20,13 +20,27 @@ export function MascotLoading({ text = "Preparando tudo para você…" }) {
 export function MascotWelcome({ userId, name }) {
   const [show, setShow] = useState(() => !!userId);
   const [out, setOut] = useState(false);
+  // Som bloqueado (acabou de recarregar): espera um clique para tocar a abertura junto com o som.
+  const [waiting, setWaiting] = useState(() => !!userId && mascotSoundsOn() && soundBlocked());
   useEffect(() => {
     if (!show) return;
+    if (waiting) {
+      const skip = setTimeout(() => { setWaiting(false); }, 6000); // ninguém clicou: segue sem som
+      return () => clearTimeout(skip);
+    }
     playIntro();
     const a = setTimeout(() => setOut(true), 3300), b = setTimeout(() => setShow(false), 3800);
     return () => { clearTimeout(a); clearTimeout(b); };
-  }, [show]);
+  }, [show, waiting]);
   if (!show) return null;
+  if (waiting) {
+    return (
+      <div className="mi-intro mi-wait" onClick={() => setWaiting(false)} onKeyDown={() => setWaiting(false)} tabIndex={0} role="button" aria-label="Entrar no Helora">
+        <div className="mi-main"><HeloraMascot size={110} /></div>
+        <p className="mi-hi">Clique para entrar</p>
+      </div>
+    );
+  }
   const first = String(name || "").trim().split(/\s+/)[0];
   const balls = ["#4a9bff", "#1b7cff", "#7c5cff", "#22c3ee"];
   return (
