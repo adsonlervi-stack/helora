@@ -34,9 +34,11 @@ export default function LoginPage() {
       setLoading(false);
       return;
     }
+    try { localStorage.setItem("helora_intro", String(Date.now())); } catch {}
     const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (signInError) {
+      try { localStorage.removeItem("helora_intro"); } catch {}
       setError(/confirm/i.test(signInError.message) ? "Seu e-mail ainda não foi confirmado. Peça ao gestor para definir sua senha." : "E-mail ou senha inválidos.");
     }
     // Se der certo, o App.jsx escuta onAuthStateChange e troca de tela sozinho.

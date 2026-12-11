@@ -18,7 +18,15 @@ export function MascotLoading({ text = "Preparando tudo para você…" }) {
 
 /** Abertura: bolinhas caem quicando, se juntam no mascote com um brilho e o nome aparece letra a letra. Toda vez que abre. */
 export function MascotWelcome({ userId, name }) {
-  const [show, setShow] = useState(() => !!userId);
+  // Só depois de entrar com login e senha (não ao recarregar a página).
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      const t = Number(localStorage.getItem("helora_intro") || 0);
+      if (t > 0 && Date.now() - t < 120000) { localStorage.removeItem("helora_intro"); setShow(true); }
+    } catch {}
+  }, [userId]);
   const [out, setOut] = useState(false);
   // Abre sempre sozinha. Se o navegador ainda não liberou o som, ele toca no primeiro clique (playIntro cuida disso).
   useEffect(() => {
