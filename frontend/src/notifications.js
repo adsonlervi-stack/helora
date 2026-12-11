@@ -100,7 +100,7 @@ export const SOUNDS = {
   nenhum: { label: "Sem som", notes: [] }
 };
 
-export function playSound(name = "ping") {
+export function playSound(name = "ping", gainMul = 1) {
   const snd = SOUNDS[name] || SOUNDS.ping;
   if (!snd.notes.length) return;
   try {
@@ -116,7 +116,7 @@ export function playSound(name = "ping") {
       osc.type = type;
       osc.frequency.setValueAtTime(freq, t0 + start);
       if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0 + start + dur);
-      const vol = type === "square" ? 0.06 : 0.18;
+      const vol = (type === "square" ? 0.06 : 0.18) * gainMul;
       gain.gain.setValueAtTime(0.0001, t0 + start);
       gain.gain.exponentialRampToValueAtTime(vol, t0 + start + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
@@ -127,6 +127,15 @@ export function playSound(name = "ping") {
   } catch {}
 }
 export const playPing = () => playSound("ping");
+// Mensagem chegando na conversa que está aberta na tela: um "pop" baixinho, como no WhatsApp.
+let lastSoft = 0;
+export function playSoft() {
+  if (!getNotifyMaster()) return;
+  const now = Date.now();
+  if (now - lastSoft < 1200) return;
+  lastSoft = now;
+  playSound("gota", 0.35);
+}
 
 // O que notificar e com qual som. Cada usuário escolhe os seus (fica salvo no perfil dele, vale em qualquer aparelho).
 export const NOTIFY_EVENTS = {
@@ -191,9 +200,9 @@ export function notifyEvent(type, title, body, onClick, opts = {}) {
   const p = getNotifyPrefs()[type];
   if (!p?.on) return;
   if (!claimOnce(`${type}|${opts.tag || title}|${String(body || "").slice(0, 60)}`)) return;
+  // Conversa que a pessoa está olhando agora: só um som discreto (igual WhatsApp), sem janela de aviso.
+  if (opts.quiet) { playSoft(); return; }
   playSound(p.sound);
-  // Conversa que a pessoa está olhando agora: só o som (igual WhatsApp), sem janela de aviso.
-  if (opts.quiet) return;
   // Notificação do próprio sistema (Windows: canto inferior direito; Mac: canto superior direito), mesmo com o Helora aberto.
   // Sem permissão do navegador, mostra o aviso dentro do Helora.
   if (!notifyEnabled()) {

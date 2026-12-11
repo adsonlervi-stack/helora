@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, PanelRight, Paperclip, Mic, Square, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
   RotateCcw, Users, Check, CheckCheck, Clock, AlertCircle, Forward, Reply, Copy, Trash2, Ban, UserRound, MapPin, X,
-  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough
+  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough, MoreHorizontal, ChevronDown, Repeat, Paperclip as Clip
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
@@ -416,11 +416,15 @@ function ForwardModal({ message, conversations, onClose, onSend }) {
 
 function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
   const pad = (n) => String(n).padStart(2, "0");
+  const toLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const d = new Date(Date.now() + 60 * 60 * 1000);
   const [text, setText] = useState(initialText || "");
-  const [when, setWhen] = useState(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+  const [when, setWhen] = useState(toLocal(d));
+  const [preset, setPreset] = useState("1h");
   const [list, setList] = useState([]);
   const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [ok, setOk] = useState(false);
   const [sign, setSign] = useState(!!defaultSign);
   const [recurrence, setRecurrence] = useState("none");
   const [recurDay, setRecurDay] = useState(d.getDate() > 28 ? 28 : d.getDate());
@@ -428,67 +432,123 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
   const [needsAttachment, setNeedsAttachment] = useState(false);
   const [file, setFile] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const fileRef = useRef(null);
+  const presets = useMemo(() => {
+    const at = (days, h) => { const x = new Date(); x.setDate(x.getDate() + days); x.setHours(h, 0, 0, 0); return x; };
+    const nextMon = (() => { const x = new Date(); const add = ((8 - x.getDay()) % 7) || 7; return at(add, 9); })();
+    return [
+      { id: "1h", label: "Em 1 hora", date: new Date(Date.now() + 3600e3) },
+      { id: "3h", label: "Em 3 horas", date: new Date(Date.now() + 3 * 3600e3) },
+      { id: "tm9", label: "Amanhã, 9h", date: at(1, 9) },
+      { id: "tm14", label: "Amanhã, 14h", date: at(1, 14) },
+      { id: "mon", label: "Segunda, 9h", date: nextMon },
+    ];
+  }, []);
+  const pick = (p) => { setPreset(p.id); setWhen(toLocal(p.date)); };
   const load = () =>
     getScheduledMessages()
       .then((all) => setList(all.filter((m) => m.conversationId === conversation.id && ["pending", "waiting_attachment"].includes(m.status))))
       .catch(() => {});
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
+  const whenDate = new Date(when);
+  const past = !(whenDate.getTime() > Date.now());
+  const canSave = !busy && !past && (text.trim() || file || needsAttachment);
   const save = async (e) => {
     e.preventDefault();
+    if (!canSave) return;
+    setBusy(true);
     try {
       await createScheduledMessageApi({
-        conversationId: conversation.id, text: text.trim(), sendAt: new Date(when).toISOString(), sign,
+        conversationId: conversation.id, text: text.trim(), sendAt: whenDate.toISOString(), sign,
         recurrence, recurDay, recurEveryDays: recurEvery, needsAttachment: recurrence !== "none" && needsAttachment
       }, needsAttachment ? null : file);
-      setText("");
-      setFile(null);
-      setErr(null);
+      setText(""); setFile(null); setErr(null); setOk(true); setTimeout(() => setOk(false), 2500);
       load();
     } catch (e2) {
       setErr(e2.response?.data?.error || e2.message);
-    }
+    } finally { setBusy(false); }
   };
+  const fmtWhen = whenDate.toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal lg-modal" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-        <div className="modal-header"><h3>Agendar mensagem</h3><button type="button" className="icon-btn" onClick={onClose}><X size={16} /></button></div>
-        <p className="cv-muted" style={{ margin: 0 }}>Para {conversation.name}. Enviada automaticamente no dia e hora escolhidos.</p>
-        <label className="login-field"><span>Mensagem <button type="button" className="lp-link sm" onClick={() => setQrOpen((v) => !v)}>Usar resposta pronta</button></span><textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder="Escreva ou digite / para escolher uma resposta pronta" /></label>
-        <QuickReplies text={text} name={conversation.name} open={qrOpen} onClose={() => setQrOpen(false)} onPick={(t) => { setText(t); setQrOpen(false); }} />
-        <label className="login-field"><span>{recurrence === "none" ? "Enviar em" : "Primeiro envio em"}</span><input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
-        <label className="login-field"><span>Repetir</span>
-          <select value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
-            <option value="none">Não repetir (envio único)</option>
-            <option value="monthly">Todo mês, num dia fixo</option>
-            <option value="interval">A cada X dias</option>
-          </select>
-        </label>
-        {recurrence === "monthly" && <label className="login-field"><span>Dia do mês</span><input type="number" min="1" max="28" value={recurDay} onChange={(e) => setRecurDay(e.target.value)} /></label>}
-        {recurrence === "interval" && <label className="login-field"><span>Repetir a cada (dias)</span><input type="number" min="1" max="365" value={recurEvery} onChange={(e) => setRecurEvery(e.target.value)} /></label>}
-        {recurrence !== "none" && (
-          <label className="bh-switch"><input type="checkbox" checked={needsAttachment} onChange={(e) => setNeedsAttachment(e.target.checked)} /> O anexo muda a cada envio (ex.: boleto), me pedir o arquivo antes de enviar</label>
-        )}
-        {!needsAttachment && (
-          <label className="login-field"><span>Anexo (opcional)</span><input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
-        )}
-        <label className="bh-switch"><input type="checkbox" checked={sign} onChange={(e) => setSign(e.target.checked)} /> Enviar com a minha assinatura</label>
-        {err && <div className="admin-feedback error">{err}</div>}
-        <button className="connect-btn" disabled={!text.trim() && !file && !needsAttachment}>Agendar</button>
-        {list.length > 0 && (
-          <div className="sched-list">
-            <div className="fe-field-label">Agendadas nesta conversa</div>
-            {list.map((m) => (
-              <div key={m.id} className="sched-item">
-                <span><strong>{new Date(m.sendAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</strong>
-                  {m.recurrence === "monthly" ? ` · todo dia ${m.recurDay}` : m.recurrence === "interval" ? ` · a cada ${m.recurEveryDays} dias` : ""}
-                  {m.status === "waiting_attachment" ? " · aguardando anexo" : ""} · {m.text}{m.fileName ? ` · ${m.fileName}` : ""}</span>
-                <button type="button" className="icon-btn" title="Cancelar" onClick={async () => { await cancelScheduledMessageApi(m.id); load(); }}><Trash2 size={14} /></button>
-              </div>
-            ))}
+      <form className="modal sch2" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+        <div className="sch2-head">
+          <span className="sch2-ico"><CalendarClock size={20} /></span>
+          <div><h3>Agendar mensagem</h3><p>Para <b>{conversation.name}</b></p></div>
+          <button type="button" className="icon-btn" onClick={onClose} title="Fechar"><X size={16} /></button>
+        </div>
+
+        <div className="sch2-body">
+          <div className="sch2-sec">
+            <div className="sch2-lbl">Mensagem <button type="button" className="sch2-link" onClick={() => setQrOpen((v) => !v)}><Zap size={13} /> Resposta pronta</button></div>
+            <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder="Escreva a mensagem… use *negrito*, _itálico_ ou / para respostas prontas" />
+            <QuickReplies text={text} name={conversation.name} open={qrOpen} onClose={() => setQrOpen(false)} onPick={(t) => { setText(t); setQrOpen(false); }} />
+            <div className="sch2-row">
+              {!needsAttachment && (
+                <>
+                  <button type="button" className="sch2-chip ghost" onClick={() => fileRef.current?.click()}><Clip size={14} /> {file ? file.name : "Anexar arquivo"}</button>
+                  {file && <button type="button" className="sch2-x" title="Tirar anexo" onClick={() => setFile(null)}><X size={13} /></button>}
+                  <input ref={fileRef} type="file" hidden onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ""; }} />
+                </>
+              )}
+              <label className="sch2-sw"><input type="checkbox" checked={sign} onChange={(e) => setSign(e.target.checked)} /><i /> Com minha assinatura</label>
+            </div>
           </div>
-        )}
+
+          <div className="sch2-sec">
+            <div className="sch2-lbl">{recurrence === "none" ? "Quando enviar" : "Primeiro envio"}</div>
+            <div className="sch2-chips">
+              {presets.map((p) => <button type="button" key={p.id} className={`sch2-chip ${preset === p.id ? "on" : ""}`} onClick={() => pick(p)}>{p.label}</button>)}
+              <input type="datetime-local" className={`sch2-dt ${preset === "custom" ? "on" : ""}`} value={when} onChange={(e) => { setWhen(e.target.value); setPreset("custom"); }} />
+            </div>
+            <div className={`sch2-when ${past ? "bad" : ""}`}><Clock size={14} /> {past ? "Escolha um horário no futuro" : <>Será enviada <b>{fmtWhen}</b></>}</div>
+          </div>
+
+          <div className="sch2-sec">
+            <div className="sch2-lbl"><Repeat size={13} /> Repetir</div>
+            <div className="sch2-seg">
+              {[["none", "Só uma vez"], ["monthly", "Todo mês"], ["interval", "A cada X dias"]].map(([v, l]) => (
+                <button type="button" key={v} className={recurrence === v ? "on" : ""} onClick={() => setRecurrence(v)}>{l}</button>
+              ))}
+            </div>
+            {recurrence === "monthly" && <div className="sch2-inline">No dia <input type="number" min="1" max="28" value={recurDay} onChange={(e) => setRecurDay(e.target.value)} /> de cada mês</div>}
+            {recurrence === "interval" && <div className="sch2-inline">A cada <input type="number" min="1" max="365" value={recurEvery} onChange={(e) => setRecurEvery(e.target.value)} /> dias</div>}
+            {recurrence !== "none" && (
+              <label className="sch2-sw block"><input type="checkbox" checked={needsAttachment} onChange={(e) => setNeedsAttachment(e.target.checked)} /><i /> O anexo muda a cada envio (ex.: boleto) — me pedir o arquivo antes</label>
+            )}
+          </div>
+
+          {list.length > 0 && (
+            <div className="sch2-sec">
+              <div className="sch2-lbl">Já agendadas nesta conversa <span className="sch2-count">{list.length}</span></div>
+              <div className="sch2-list">
+                {list.map((m) => (
+                  <div key={m.id} className="sch2-item">
+                    <div className="sch2-date">
+                      <b>{new Date(m.sendAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</b>
+                      <small>{new Date(m.sendAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small>
+                    </div>
+                    <div className="sch2-txt">
+                      <span>{m.text || m.fileName || "Anexo"}</span>
+                      <small>
+                        {m.recurrence === "monthly" ? `Todo dia ${m.recurDay}` : m.recurrence === "interval" ? `A cada ${m.recurEveryDays} dias` : "Envio único"}
+                        {m.status === "waiting_attachment" ? " · aguardando anexo" : ""}{m.fileName && m.text ? ` · ${m.fileName}` : ""}
+                      </small>
+                    </div>
+                    <button type="button" className="icon-btn" title="Cancelar agendamento" onClick={async () => { await cancelScheduledMessageApi(m.id); load(); }}><Trash2 size={14} /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {err && <div className="admin-feedback error" style={{ margin: "0 22px" }}>{err}</div>}
+        <div className="sch2-foot">
+          {ok ? <span className="sch2-ok"><Check size={15} /> Agendada</span> : <span />}
+          <button type="button" className="sch2-btn ghost" onClick={onClose}>Fechar</button>
+          <button type="submit" className="sch2-btn" disabled={!canSave}><CalendarClock size={15} /> {busy ? "Agendando…" : "Agendar"}</button>
+        </div>
       </form>
     </div>
   , document.body);
@@ -821,6 +881,7 @@ export default function ChatWindow({
   const [attachOpen, setAttachOpen] = useState(false);
   const [chanStatus, setChanStatus] = useState("connected");
   const [showSchedule, setShowSchedule] = useState(false);
+  const [sendMenu, setSendMenu] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
   const [clientTyping, setClientTyping] = useState(null); // null | "typing" | "recording"
   const typingSentAt = useRef(0);
@@ -1310,11 +1371,11 @@ export default function ChatWindow({
                 <button
                   type="button"
                   className="composer-icon-btn"
-                  title="Anexar"
+                  title="Mais opções"
                   disabled={offline}
                   onClick={() => setAttachOpen((v) => !v)}
                 >
-                  <span className="desk-only"><Paperclip size={18} /></span>
+                  <span className="desk-only"><MoreHorizontal size={19} /></span>
                   <span className="mob-only"><Plus size={20} /></span>
                 </button>
                 {showStickers && (
@@ -1363,11 +1424,6 @@ export default function ChatWindow({
                   onClick={() => setQrLib(true)}>
                   <Zap size={17} />
                 </button>
-                <span className="fmt-group">
-                  <button type="button" className="composer-icon-btn fmt" title="Negrito (Ctrl+B)" disabled={offline || recording} onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSel("*")}><Bold size={16} /></button>
-                  <button type="button" className="composer-icon-btn fmt" title="Itálico (Ctrl+I)" disabled={offline || recording} onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSel("_")}><Italic size={16} /></button>
-                  <button type="button" className="composer-icon-btn fmt" title="Riscado (Ctrl+Shift+X)" disabled={offline || recording} onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSel("~")}><Strikethrough size={16} /></button>
-                </span>
                 {emojiOpen && (
                   <div className="emoji-picker" onMouseLeave={() => setEmojiOpen(false)}>
                     {EMOJIS.map((e) => <button type="button" key={e} onClick={() => insertEmoji(e)}>{e}</button>)}
@@ -1425,9 +1481,20 @@ export default function ChatWindow({
                 {recording ? <Send size={16} /> : <Mic size={18} />}
               </button>
 
-              <button type="submit" className="composer-send" disabled={!text.trim() || offline} title="Enviar">
-                <Send size={17} />
-              </button>
+              <span className="send-split">
+                <button type="submit" className="composer-send" disabled={!text.trim() || offline} title="Enviar agora">
+                  <Send size={17} />
+                </button>
+                <button type="button" className="send-more" disabled={offline || recording} title="Enviar agora ou agendar" onClick={() => setSendMenu((v) => !v)}>
+                  <ChevronDown size={14} />
+                </button>
+                {sendMenu && (
+                  <div className="send-menu" onMouseLeave={() => setSendMenu(false)}>
+                    <button type="button" disabled={!text.trim()} onClick={() => { setSendMenu(false); inputRef.current?.form?.requestSubmit(); }}><Send size={16} /><span><b>Enviar agora</b><small>Vai direto para o cliente</small></span></button>
+                    <button type="button" onClick={() => { setSendMenu(false); setShowSchedule(true); }}><CalendarClock size={16} /><span><b>Agendar envio</b><small>Escolha dia e hora</small></span></button>
+                  </div>
+                )}
+              </span>
             </form>
             )}
           </div>
