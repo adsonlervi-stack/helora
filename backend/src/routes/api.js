@@ -2111,46 +2111,45 @@ router.delete("/labels/:id", async (req, res) => {
 
 // ---------- Respostas prontas do atendente (canned responses) ----------
 
-router.get("/canned-responses", async (req, res) => {
-  const isManager = req.role === "owner" || req.isSuperAdmin;
-  res.json(await listCannedResponses(req.accountId, req.userId, isManager && req.query.all === "1"));
-});
+const isMgr = (req) => req.role === "owner" || req.isSuperAdmin;
+const scopeFromBody = (b) => (b.scope ? String(b.scope) : b.personal === undefined ? null : b.personal ? "personal" : "team");
 
-router.patch("/canned-responses/:id", async (req, res) => {
-  const c = await getCannedResponse(req.accountId, req.params.id);
-  if (!c) return res.status(404).json({ error: "Resposta não encontrada" });
-  const isManager = req.role === "owner" || req.isSuperAdmin;
-  // Pessoal: o dono (ou o gestor) edita e pode compartilhar. Da equipe: qualquer um edita o texto; só o gestor tira da equipe.
-  if (c.personal && c.ownerId !== req.userId && !isManager) return res.status(403).json({ error: "Esta resposta é de outra pessoa." });
-  const body = { shortCode: req.body.shortCode, content: req.body.content };
-  if (req.body.personal !== undefined) {
-    if (!req.body.personal && c.personal) body.personal = false;              // compartilhar com a equipe
-    else if (req.body.personal && !c.personal && isManager) body.personal = true;
-  }
-  try { res.json(await updateCannedResponse(req.accountId, req.params.id, body, c.ownerId || req.userId)); }
+router.get("/canned-responses", async (req, res) => {
+  try { res.json(await listCannedResponses(req.accountId, req.userId, isMgr(req) && req.query.all === "1", { isManager: isMgr(req) })); }
   catch (err) { res.status(400).json({ error: err.message }); }
 });
 
 router.post("/canned-responses", async (req, res) => {
   const { shortCode, content } = req.body;
-  if (!shortCode || !content) {
-    return res.status(400).json({ error: "shortCode e content são obrigatórios" });
-  }
-  // Quem cria escolhe: só para si ou para toda a empresa (marcou "para toda a equipe" = salva na empresa).
-  const personal = req.body.personal === undefined ? false : !!req.body.personal;
+  if (!shortCode || !content) return res.status(400).json({ error: "Preencha o atalho e a mensagem." });
+  const scope = scopeFromBody(req.body) || "team";
+  if (scope === "department" && !req.body.departmentId) return res.status(400).json({ error: "Escolha o setor." });
   try {
-    const created = await createCannedResponse({ accountId: req.accountId, shortCode, content, ownerId: personal ? req.userId : null });
-    res.json(created);
+    res.json(await createCannedResponse({ accountId: req.accountId, shortCode, content, scope, departmentId: req.body.departmentId, ownerId: scope === "personal" ? req.userId : null, createdBy: req.userId }));
   } catch (err) {
-    res.status(400).json({ error: /owner_id/.test(err.message) ? "Rode a migration 017 no Supabase." : err.message });
+    res.status(400).json({ error: /department_id|created_by/.test(err.message) ? "Falta atualizar o banco (migration 045)." : /duplicate|unique/i.test(err.message) ? "Já existe uma mensagem com esse atalho." : err.message });
   }
+});
+
+router.patch("/canned-responses/:id", async (req, res) => {
+  const c = await getCannedResponse(req.accountId, req.params.id);
+  if (!c) return res.status(404).json({ error: "Mensagem não encontrada" });
+  // Pessoal de outra pessoa: só o gestor mexe. Equipe/setor: qualquer um edita o texto.
+  if (c.personal && c.ownerId !== req.userId && !isMgr(req)) return res.status(403).json({ error: "Esta mensagem é de outra pessoa." });
+  const scope = scopeFromBody(req.body);
+  if (scope === "department" && !req.body.departmentId) return res.status(400).json({ error: "Escolha o setor." });
+  // Tirar da equipe/setor e tornar pessoal de alguém: só o gestor ou quem criou
+  if (scope === "personal" && !c.personal && !isMgr(req) && c.createdBy !== req.userId) return res.status(403).json({ error: "Só o gestor pode tirar esta mensagem da equipe." });
+  try {
+    res.json(await updateCannedResponse(req.accountId, req.params.id, { shortCode: req.body.shortCode, content: req.body.content, scope: scope || undefined, departmentId: req.body.departmentId }, c.ownerId || req.userId));
+  } catch (err) { res.status(400).json({ error: /department_id/.test(err.message) ? "Falta atualizar o banco (migration 045)." : err.message }); }
 });
 
 router.delete("/canned-responses/:id", async (req, res) => {
   const c = await getCannedResponse(req.accountId, req.params.id);
   if (!c) return res.sendStatus(204);
-  const isManager = req.role === "owner" || req.isSuperAdmin;
-  if (c.personal ? c.ownerId !== req.userId : !isManager) return res.status(403).json({ error: "Você não pode apagar esta resposta." });
+  const ok = c.personal ? c.ownerId === req.userId || isMgr(req) : isMgr(req) || c.createdBy === req.userId;
+  if (!ok) return res.status(403).json({ error: "Você não pode apagar esta mensagem." });
   await deleteCannedResponse(req.accountId, req.params.id);
   res.sendStatus(204);
 });
