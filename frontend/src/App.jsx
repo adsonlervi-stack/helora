@@ -25,7 +25,7 @@ import AgendaPage from "./components/AgendaPage.jsx";
 import { MascotLoading, MascotWelcome, MascotCelebrate } from "./components/MascotMoments.jsx";
 import FloatingChat from "./components/FloatingChat.jsx";
 import NotifyToasts from "./components/NotifyToasts.jsx";
-import { notifyEvent, applyServerNotifyPrefs } from "./notifications.js";
+import { notifyEvent, applyServerNotifyPrefs, playSoft } from "./notifications.js";
 import { api, getConversations, getConversationSummary, getWhatsAppStatus, getAccount, getActingAccount, leaveAccount } from "./api.js";
 import { supabase } from "./supabaseClient.js";
 import { getAccountTabsApi, logSessionApi } from "./api.js";
@@ -310,11 +310,14 @@ export default function App() {
           if (m.direction === "in" && (!profile.accountId || m.account_id === profile.accountId)) {
             const conv = conversationsRef.current.find((c) => c.id === m.conversation_id);
             const type = conv?.isGroup ? "group" : !conv ? "pending_new" : !conv.assignedAgentId ? "pending_msg" : conv.assignedAgentId === session.user.id ? "active_msg" : null;
+            const openNow = window.__heloraOpenConv === m.conversation_id && document.visibilityState === "visible" && document.hasFocus();
+            // Conversa aberta na tela, mesmo sendo de outro atendente: som discreto, sem aviso.
+            if (!type && openNow && !isMuted(m.conversation_id)) playSoft();
             if (type && !isMuted(m.conversation_id))
               notifyEvent(type, conv?.isGroup ? `Grupo ${conv.name}` : `${conv?.name || "Novo cliente"}${type.startsWith("pending") ? " · na fila" : ""}`, String(m.text || " Arquivo recebido").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1"), () => {
                 setSection("conversations");
                 setPendingConversationId(m.conversation_id);
-              }, { tag: m.conversation_id, quiet: window.__heloraOpenConv === m.conversation_id && document.visibilityState === "visible" && document.hasFocus() });
+              }, { tag: m.conversation_id, quiet: openNow });
           }
         }
       )
