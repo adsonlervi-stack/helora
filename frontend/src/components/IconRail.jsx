@@ -1,7 +1,7 @@
 import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { HelpCircle, LogOut, Camera, UserRound, Moon, Sun } from "lucide-react";
+import { HelpCircle, LogOut, Camera, UserRound, Moon, Sun, Pencil, KeyRound, Bell, Clock } from "lucide-react";
 import { supabase } from "../supabaseClient.js";
 import { uploadAvatar } from "../api.js";
 import { pathFor } from "../routes.js";
@@ -127,21 +127,33 @@ export default function IconRail({ items, section, onChange, unreadTotal, profil
 
         {footerMenuOpen && createPortal(
           // Menu do usuário fora do menu lateral: não fica cortado nem transparente por cima dos ícones
-          <div className="nav-sidebar-footer-menu rail-usermenu" onClick={(e) => e.stopPropagation()}>
-            <div className="nav-sidebar-footer-menu-name">{profile?.name || "Usuário"}</div>
-            <div className="nav-sidebar-footer-menu-account">{profile?.accountName}</div>
-            <button className="nav-sidebar-footer-menu-photo" onClick={handlePickPhoto} disabled={uploading}>
-              <Camera size={14} />
-              {uploading ? "Enviando foto…" : "Trocar foto de perfil"}
-            </button>
-            <button className="nav-sidebar-footer-menu-photo" onClick={() => { setFooterMenuOpen(false); onOpenProfile?.(); }}>
-              <UserRound size={14} />
-              Meu perfil (nome e senha)
-            </button>
-            <button className="nav-sidebar-footer-menu-logout" onClick={() => supabase.auth.signOut()}>
-              <LogOut size={14} style={{ marginRight: 6 }} />
-              Sair
-            </button>
+          <div className="nav-sidebar-footer-menu rail-usermenu um2" onClick={(e) => e.stopPropagation()}>
+            <div className="um2-main">
+              <div className="um2-left">
+                <button className="um2-av" onClick={handlePickPhoto} disabled={uploading} title="Trocar foto">
+                  <Avatar name={profile?.name} url={profile?.avatarUrl} size={96} />
+                  <span className="um2-pen"><Pencil size={13} /></span>
+                </button>
+                {uploading && <small className="um2-up">Enviando…</small>}
+                <div className="um2-theme">
+                  <button className={dark ? "on" : ""} onClick={() => { if (!dark) toggleTheme(); }} title="Tema escuro"><Moon size={16} /></button>
+                  <button className={!dark ? "on" : ""} onClick={() => { if (dark) toggleTheme(); }} title="Tema claro"><Sun size={16} /></button>
+                </div>
+              </div>
+              <div className="um2-right">
+                <div className="um2-hi">Olá! <b>{profile?.name || "Usuário"}</b></div>
+                <div className="um2-acc">{roleLabel(profile)}{profile?.accountName ? ` · ${profile.accountName}` : ""}</div>
+                <div className="um2-sep" />
+                <button className="um2-item" onClick={() => { setFooterMenuOpen(false); onOpenProfile?.(); }}><UserRound size={18} /> Perfil</button>
+                <button className="um2-item" onClick={() => { setFooterMenuOpen(false); onOpenProfile?.("notify"); }}><Bell size={18} /> Notificações</button>
+                <button className="um2-item" onClick={() => { setFooterMenuOpen(false); onOpenProfile?.("away"); }}><Clock size={18} /> Horário e ausência</button>
+                <div className="um2-label">Segurança</div>
+                <button className="um2-item" onClick={() => { setFooterMenuOpen(false); onOpenProfile?.("pass"); }}><KeyRound size={18} /> Alterar senha</button>
+                <div className="um2-sep" />
+                <button className="um2-item" onClick={() => supabase.auth.signOut()}><LogOut size={18} /> Sair</button>
+              </div>
+            </div>
+            <div className="um2-foot"><span>Helora</span><small>{new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small></div>
           </div>, document.body
         )}
       </div>

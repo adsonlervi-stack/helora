@@ -477,8 +477,25 @@ export async function getMyProfile(userId) {
     isSuperAdmin: data.is_super_admin,
     avatarUrl: data.avatar_url,
     accountId: data.account_id,
-    accountName: data.accounts?.name
+    accountName: data.accounts?.name,
+    ...(await getMyPrefs(userId))
   };
+}
+
+/** WhatsApp e notificações do usuário (colunas da migration 046; sem elas, devolve vazio). */
+async function getMyPrefs(userId) {
+  const { data, error } = await supabase.from("profiles").select("notify_prefs, phone").eq("id", userId).maybeSingle();
+  if (error || !data) return { notifyPrefs: null, phone: "" };
+  return { notifyPrefs: data.notify_prefs || {}, phone: data.phone || "" };
+}
+
+export async function updateMyPrefs(userId, { phone, notifyPrefs }) {
+  const patch = {};
+  if (phone !== undefined) patch.phone = String(phone || "").replace(/\D/g, "").slice(0, 15) || null;
+  if (notifyPrefs !== undefined) patch.notify_prefs = notifyPrefs && typeof notifyPrefs === "object" ? notifyPrefs : {};
+  if (!Object.keys(patch).length) return;
+  const { error } = await supabase.from("profiles").update(patch).eq("id", userId);
+  if (error) throw new Error(/notify_prefs|phone/.test(error.message) ? "Falta atualizar o banco (migration 046)." : error.message);
 }
 
 export async function updateProfileAvatar(userId, avatarUrl) {

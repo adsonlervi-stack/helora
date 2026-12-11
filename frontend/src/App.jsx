@@ -25,7 +25,7 @@ import AgendaPage from "./components/AgendaPage.jsx";
 import { MascotLoading, MascotWelcome, MascotCelebrate } from "./components/MascotMoments.jsx";
 import FloatingChat from "./components/FloatingChat.jsx";
 import NotifyToasts from "./components/NotifyToasts.jsx";
-import { notifyEvent } from "./notifications.js";
+import { notifyEvent, applyServerNotifyPrefs } from "./notifications.js";
 import { api, getConversations, getConversationSummary, getWhatsAppStatus, getAccount, getActingAccount, leaveAccount } from "./api.js";
 import { supabase } from "./supabaseClient.js";
 import { getAccountTabsApi, logSessionApi } from "./api.js";
@@ -207,6 +207,12 @@ export default function App() {
           accountName: acting?.name || data.accounts?.name,
           acting: !!acting
         });
+        // Notificações e WhatsApp do usuário (salvos no perfil dele, valem em qualquer aparelho)
+        import("./api.js").then(({ getMyProfile }) => getMyProfile()).then((full) => {
+          if (cancelled || !full) return;
+          applyServerNotifyPrefs(full.notifyPrefs);
+          setProfile((p) => (p ? { ...p, phone: full.phone || "", notifyPrefs: full.notifyPrefs } : p));
+        }).catch(() => {});
       });
 
     return () => {
@@ -303,9 +309,9 @@ export default function App() {
           // Só avisa mensagem de cliente, da empresa que está aberta no painel.
           if (m.direction === "in" && (!profile.accountId || m.account_id === profile.accountId)) {
             const conv = conversationsRef.current.find((c) => c.id === m.conversation_id);
-            const type = conv?.isGroup ? "group" : !conv || !conv.assignedAgentId ? "pending" : conv.assignedAgentId === session.user.id ? "message" : null;
+            const type = conv?.isGroup ? "group" : !conv ? "pending_new" : !conv.assignedAgentId ? "pending_msg" : conv.assignedAgentId === session.user.id ? "active_msg" : null;
             if (type && !isMuted(m.conversation_id))
-              notifyEvent(type, conv?.isGroup ? `Grupo ${conv.name}` : `${conv?.name || "Novo cliente"}${type === "pending" ? " · na fila" : ""}`, String(m.text || " Arquivo recebido").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1"), () => {
+              notifyEvent(type, conv?.isGroup ? `Grupo ${conv.name}` : `${conv?.name || "Novo cliente"}${type.startsWith("pending") ? " · na fila" : ""}`, String(m.text || " Arquivo recebido").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1"), () => {
                 setSection("conversations");
                 setPendingConversationId(m.conversation_id);
               }, { tag: m.conversation_id, quiet: window.__heloraOpenConv === m.conversation_id && document.visibilityState === "visible" && document.hasFocus() });
@@ -330,7 +336,7 @@ export default function App() {
         if (prev === now) return;
         refreshOneConversation(n.id);
         if (now === session.user.id && before) {
-          notifyEvent("transfer", "Conversa para você", n.name || "Atendimento transferido", () => {
+          notifyEvent("active_new", "Conversa para você", n.name || "Atendimento transferido", () => {
             setSection("conversations");
             setPendingConversationId(n.id);
           }, { tag: `transfer-${n.id}` });
@@ -467,7 +473,7 @@ export default function App() {
         profile={profile}
         onAvatarUpdated={handleAvatarUpdated}
         onHelp={() => (isHeloraPanel ? setSection("g_support") : setSection("help"))}
-        onOpenProfile={() => setShowProfile(true)}
+        onOpenProfile={(sec) => setShowProfile(typeof sec === "string" ? sec : true)}
       />
 
       <div className="shell-main">
@@ -537,7 +543,7 @@ export default function App() {
 
       <BottomTabBar
         items={mobileItems}
-        onOpenProfile={() => setShowProfile(true)}
+        onOpenProfile={(sec) => setShowProfile(typeof sec === "string" ? sec : true)}
         onHelp={isHeloraPanel ? undefined : () => setSection("help")}
         section={activeSection}
         onChange={navTo}
@@ -557,7 +563,8 @@ export default function App() {
           profile={profile}
           email={session.user.email}
           onClose={() => setShowProfile(false)}
-          onSaved={(name) => setProfile((p) => ({ ...p, name }))}
+          section={typeof showProfile === "string" ? showProfile : null}
+          onSaved={(name, extra) => setProfile((p) => ({ ...p, name, ...(extra || {}) }))}
         />
       )}
 

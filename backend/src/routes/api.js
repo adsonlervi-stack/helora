@@ -114,6 +114,7 @@ import {
   getAccountSettings,
   updateAccountSettings,
   updateMyName,
+  updateMyPrefs,
   listStickerUrls,
   getBilling,
   getLegalStatus,
@@ -232,10 +233,16 @@ router.get("/profile", async (req, res) => {
 
 // Meu perfil: qualquer usuário altera o próprio nome e senha (o e-mail não muda).
 router.patch("/profile", async (req, res) => {
-  const name = String(req.body?.name || "").trim();
-  if (name.length < 2) return res.status(400).json({ error: "Informe seu nome." });
-  await updateMyName(req.userId, name.slice(0, 80));
-  res.json(await getMyProfile(req.userId));
+  const b = req.body || {};
+  try {
+    if (b.name !== undefined) {
+      const name = String(b.name || "").trim();
+      if (name.length < 2) return res.status(400).json({ error: "Informe seu nome." });
+      await updateMyName(req.userId, name.slice(0, 80));
+    }
+    if (b.phone !== undefined || b.notifyPrefs !== undefined) await updateMyPrefs(req.userId, { phone: b.phone, notifyPrefs: b.notifyPrefs });
+    res.json(await getMyProfile(req.userId));
+  } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
 router.post("/profile/password", async (req, res) => {

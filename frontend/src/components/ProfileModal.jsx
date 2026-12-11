@@ -1,76 +1,127 @@
-import React, { useEffect, useState } from "react";
-import { X, UserRound, KeyRound, Mail, CalendarDays, Inbox } from "lucide-react";
-import { updateMyProfileApi, changeMyPasswordApi, integrations, googleStatusApi, googleAuthUrlApi, googleDisconnectApi } from "../api.js";
+import React, { useEffect, useRef, useState } from "react";
+import { X, UserCog, KeyRound, Mail, CalendarDays, Inbox, IdCard, ShieldCheck, Phone, MessageSquareText, Bell, BellRing, Clock, ChevronDown, Ticket, TicketCheck, MessageSquare, MessageSquareWarning, Users, LifeBuoy, Plug } from "lucide-react";
+import { updateMyProfileApi, changeMyPasswordApi, integrations, googleStatusApi, googleAuthUrlApi, googleDisconnectApi, api } from "../api.js";
 import { AwayForm } from "./Away.jsx";
 import MailBox from "./MailBox.jsx";
+import { NOTIFY_EVENTS, SOUNDS, getNotifyPrefs, setNotifyPrefs, getNotifyMaster, setNotifyMaster, playSound } from "../notifications.js";
 
-/** Meu perfil: qualquer usuário troca o nome e a senha. O e-mail não muda. */
-export default function ProfileModal({ profile, email, onClose, onSaved }) {
+const ROLE = { owner: "Administrador", admin: "Administrador", manager: "Gestor", supervisor: "Supervisor", agent: "Atendente" };
+const EV_ICON = { pending_new: [Ticket, "#e8862a"], active_new: [TicketCheck, "#2e9b55"], active_msg: [MessageSquare, "#2f6fe0"], pending_msg: [MessageSquareWarning, "#e0a21f"], group: [Users, "#e0457b"], support: [LifeBuoy, "#7c5cff"] };
+
+/** Meu Perfil: dados, WhatsApp, ausência, notificações (de cada usuário) e segurança. */
+export default function ProfileModal({ profile, email, onClose, onSaved, section }) {
   const [name, setName] = useState(profile?.name || "");
+  const [phone, setPhone] = useState(profile?.phone || "");
+  const [master, setMaster] = useState(getNotifyMaster());
+  const [prefs, setPrefs] = useState(getNotifyPrefs);
+  const [open, setOpen] = useState(section || null); // away | pass | int
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState("dados");
+  const bodyRef = useRef(null);
   const err = (e) => e.response?.data?.error || e.message;
+  useEffect(() => { if (!profile?.phone) api.get("/profile").then((r) => setPhone(r.data?.phone || "")).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!section) return;
+    setTimeout(() => bodyRef.current?.querySelector(`[data-sec="${section}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }, [section]);
 
-  const saveName = async (e) => {
-    e.preventDefault();
-    setBusy(true);
+  const toggleEv = (k) => setPrefs((p) => ({ ...p, [k]: { ...p[k], on: !p[k].on } }));
+  const soundEv = (k, sound) => { setPrefs((p) => ({ ...p, [k]: { ...p[k], sound } })); playSound(sound); };
+
+  const save = async () => {
+    if (name.trim().length < 2) return setMsg({ ok: false, text: "Informe seu nome." });
+    setBusy(true); setMsg(null);
     try {
-      await updateMyProfileApi(name.trim());
-      onSaved?.(name.trim());
-      setMsg({ ok: true, text: "Nome atualizado." });
-    } catch (e2) {
-      setMsg({ ok: false, text: err(e2) });
-    }
+      setNotifyPrefs(prefs, { sync: false }); setNotifyMaster(master, { sync: false });
+      await api.patch("/profile", { name: name.trim(), phone, notifyPrefs: { all: master, events: prefs } });
+      if (pass) {
+        if (pass.length < 6) throw new Error("A senha precisa ter pelo menos 6 caracteres.");
+        if (pass !== pass2) throw new Error("As senhas não conferem.");
+        await changeMyPasswordApi(pass); setPass(""); setPass2("");
+      }
+      onSaved?.(name.trim(), { phone });
+      setMsg({ ok: true, text: "Tudo salvo." });
+      setTimeout(onClose, 700);
+    } catch (e2) { setMsg({ ok: false, text: err(e2) }); }
     setBusy(false);
   };
 
-  const savePass = async (e) => {
-    e.preventDefault();
-    if (pass.length < 6) return setMsg({ ok: false, text: "A senha precisa ter pelo menos 6 caracteres." });
-    if (pass !== pass2) return setMsg({ ok: false, text: "As senhas não conferem." });
-    setBusy(true);
-    try {
-      await changeMyPasswordApi(pass);
-      setPass("");
-      setPass2("");
-      setMsg({ ok: true, text: "Senha alterada. Use a nova senha no próximo login." });
-    } catch (e2) {
-      setMsg({ ok: false, text: err(e2) });
-    }
-    setBusy(false);
-  };
+  const sec = (I, title, id) => <div className="mp-sec" data-sec={id}><I size={18} /><span>{title}</span></div>;
+  const expand = (id, I, label, children) => (
+    <div className={`mp-exp ${open === id ? "on" : ""}`}>
+      <button type="button" className="mp-exp-h" onClick={() => setOpen(open === id ? null : id)}><I size={19} /><span>{label}</span><ChevronDown size={18} className="mp-chev" /></button>
+      {open === id && <div className="mp-exp-b">{children}</div>}
+    </div>
+  );
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal lg-modal pf-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3>Meu perfil</h3>
-          <button className="icon-btn" onClick={onClose}><X size={16} /></button>
+      <div className="mp" onClick={(e) => e.stopPropagation()}>
+        <div className="mp-head">
+          <span className="mp-ic"><UserCog size={24} /></span>
+          <div><h3>Meu Perfil</h3><p>Atualize seus dados pessoais e preferências</p></div>
+          <button className="mp-x" onClick={onClose} aria-label="Fechar"><X size={22} /></button>
         </div>
-        <div className="pf-tabs">
-          <button className={tab === "dados" ? "on" : ""} onClick={() => setTab("dados")}>Dados e senha</button>
-          <button className={tab === "int" ? "on" : ""} onClick={() => setTab("int")}>Integrações</button>
-          <button className={tab === "away" ? "on" : ""} onClick={() => setTab("away")}>Horário e ausência</button>
+
+        <div className="mp-body" ref={bodyRef}>
+          {sec(IdCard, "Identidade")}
+          <div className="mp-grid2">
+            <label className="mp-f"><span>Nome</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
+            <label className="mp-f"><span>E-mail</span><input value={email || ""} disabled /></label>
+          </div>
+
+          {sec(ShieldCheck, "Acesso")}
+          <div className="mp-grid2">
+            <label className="mp-f mp-ico"><ShieldCheck size={20} /><span>Perfil</span><input value={profile?.isSuperAdmin ? "Super administrador" : ROLE[profile?.role] || "Atendente"} disabled /></label>
+            <label className="mp-f mp-ico"><Phone size={20} /><span>Seu WhatsApp (com DDI e DDD)</span><input inputMode="tel" placeholder="55 61 99999-8888" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d +()-]/g, ""))} /></label>
+          </div>
+
+          {sec(MessageSquareText, "Mensagens automáticas", "away")}
+          {expand("away", Clock, "Horário e mensagem de ausência", <AwayForm kind="users" id={profile?.id} />)}
+
+          {sec(Bell, "Notificações", "notify")}
+          <button type="button" className={`mp-master ${master ? "on" : ""}`} onClick={() => setMaster(!master)}>
+            <span className="mp-sw"><i /></span>
+            <span><b>Notificações</b><small>{master ? "Ligadas · clique para desativar todas" : "Desligadas · clique para ativar"}</small></span>
+          </button>
+
+          {sec(BellRing, "Configuração das notificações")}
+          <div className={`mp-evs ${master ? "" : "off"}`}>
+            {Object.entries(NOTIFY_EVENTS).map(([k, ev]) => {
+              const [I, color] = EV_ICON[k] || [Bell, "#2f6fe0"];
+              const on = prefs[k]?.on;
+              return (
+                <div key={k} className={`mp-ev ${on ? "on" : ""}`}>
+                  <button type="button" className="mp-ev-t" onClick={() => toggleEv(k)} disabled={!master}>
+                    <span className="mp-sw"><i /></span>
+                    <I size={22} style={{ color }} />
+                    <span className="mp-ev-l"><b>{ev.label}</b><small>{ev.hint}</small></span>
+                  </button>
+                  <select className="mp-ev-s" value={prefs[k]?.sound} disabled={!master || !on} onChange={(e) => soundEv(k, e.target.value)} title="Som">
+                    {Object.entries(SOUNDS).map(([sk, sv]) => <option key={sk} value={sk}>{sv.label}</option>)}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+
+          {sec(KeyRound, "Segurança e integrações", "pass")}
+          {expand("pass", KeyRound, "Alterar senha", <>
+            <div className="mp-grid2">
+              <label className="mp-f"><span>Nova senha</span><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>
+              <label className="mp-f"><span>Repita a nova senha</span><input type="password" value={pass2} onChange={(e) => setPass2(e.target.value)} autoComplete="new-password" /></label>
+            </div>
+            <small className="mp-note">A senha nova vale a partir do próximo login.</small>
+          </>)}
+          {expand("int", Plug, "E-mail e Google Agenda", <Integrations />)}
         </div>
-        <div className="pf-body">
-        {tab === "away" ? <div className="profile-block"><AwayForm kind="users" id={profile?.id} /></div> : tab === "int" ? <Integrations /> : <>
-        <form onSubmit={saveName} className="profile-block">
-          <div className="fe-field-label"><UserRound size={14} /> Dados</div>
-          <label className="login-field"><span>Nome</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label className="login-field"><span>E-mail (não pode ser alterado)</span><input value={email || ""} disabled /></label>
-          <button className="connect-btn" disabled={busy || name.trim().length < 2}>Salvar nome</button>
-        </form>
-        <form onSubmit={savePass} className="profile-block">
-          <div className="fe-field-label"><KeyRound size={14} /> Trocar senha</div>
-          <label className="login-field"><span>Nova senha</span><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>
-          <label className="login-field"><span>Repita a nova senha</span><input type="password" value={pass2} onChange={(e) => setPass2(e.target.value)} autoComplete="new-password" /></label>
-          <button className="pill-btn" disabled={busy || !pass}>Alterar senha</button>
-        </form>
-        </>}
-        {tab === "dados" && msg && <div className={`admin-feedback ${msg.ok ? "success" : "error"}`}>{msg.text}</div>}
+
+        <div className="mp-foot">
+          {msg && <span className={`mp-msg ${msg.ok ? "ok" : "bad"}`}>{msg.text}</span>}
+          <button className="mp-close" onClick={onClose}>Fechar</button>
+          <button className="mp-save" onClick={save} disabled={busy}>{busy ? "Salvando…" : "Salvar"}</button>
         </div>
       </div>
     </div>
