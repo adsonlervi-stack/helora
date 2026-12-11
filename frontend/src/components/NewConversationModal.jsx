@@ -190,7 +190,7 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
               </div>
               {!isCloud && guard?.warmup && (
                 guard.humanColdLimit === 0
-                  ? <div className="nc-warm bad">Número em aquecimento (dia {guard.ageDays + 1} de 21): nos 3 primeiros dias ele só responde quem chamar. Para iniciar conversa com contato novo, escolha outro número.</div>
+                  ? <div className="nc-warm bad">Este número foi ativado há menos de 1 hora: por enquanto ele só responde quem chamar. Para iniciar conversa agora, escolha outro número.</div>
                   : <div className={`nc-warm ${guard.humanColdToday >= guard.humanColdLimit ? "bad" : ""}`}>Número em aquecimento (dia {guard.ageDays + 1} de 21): hoje {guard.humanColdToday} de {guard.humanColdLimit} conversas novas. Contatos que já falaram com este número não contam.</div>
               )}
               {isCloud ? (
