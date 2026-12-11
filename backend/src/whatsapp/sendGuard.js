@@ -40,13 +40,10 @@ function coldLimit(ageDays) {
   if (ageDays < 21) return 70;
   return 120;
 }
-// Atendente iniciando conversa com contato que nunca falou com o número: bem travado nos primeiros dias.
-// Dia 1 a 3: só responde (é quando o WhatsApp mais desconecta número novo).
+// Atendente iniciando conversa com contato que nunca falou com o número:
+// só na 1ª hora depois de ativar o número fica travado; depois, o limite diário normal.
 function humanColdLimit(ageDays) {
-  if (ageDays < 3) return 0;
-  if (ageDays < 7) return 5;
-  if (ageDays < 14) return 15;
-  if (ageDays < 21) return 30;
+  if (ageDays < 1 / 24) return 0;
   return EXTRA.humanColdPerDay;
 }
 const LIMITS = {
@@ -223,7 +220,7 @@ export async function guardedSend(channelId, jid, { text = "", sock = null }, fn
     const age = await ageDays(channelId);
     const lim = humanColdLimit(age);
     if (!(c.hs || {})[who] && c.humanCold >= lim) {
-      if (lim === 0) throw new GuardError(`Número em aquecimento (dia ${Math.floor(age) + 1} de 21): nos 3 primeiros dias ele só responde quem chamar. Para iniciar conversa com contato novo, use outro número.`, "warmup_no_cold");
+      if (lim === 0) throw new GuardError(`Este número foi ativado há menos de 1 hora: por enquanto ele só responde quem chamar. Em ${Math.max(1, Math.ceil((1 / 24 - age) * 1440))} min já pode iniciar conversa com contato novo.`, "warmup_no_cold");
       throw new GuardError(`Número em aquecimento (dia ${Math.floor(age) + 1} de 21): limite de ${lim} conversas novas por hoje atingido. Use outro número ou continue amanhã.`, "human_cold_limit");
     }
   }
