@@ -997,7 +997,7 @@ router.post("/conversations/:id/transfer", async (req, res) => {
   await addNote({
     accountId: req.accountId,
     conversationId: req.params.id,
-    content: `🔁 Transferido por ${req.userName || "atendente"} para ${to || "a fila"}${note ? `\nObservação: ${note}` : ""}`
+    content: `Transferido por ${req.userName || "atendente"} para ${to || "a fila"}${note ? `\nObservação: ${note}` : ""}`
   });
   await logConversationEvent(req.accountId, req.params.id, "transferred", `Conversa transferida para ${to || "a fila"} por ${req.userName || "atendente"}${note ? ` · "${note}"` : ""}`, req.userName);
   res.json(updated);

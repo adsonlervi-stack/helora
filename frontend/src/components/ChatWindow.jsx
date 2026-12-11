@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, PanelRight, Paperclip, Mic, Square, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
   RotateCcw, Users, Check, CheckCheck, Clock, AlertCircle, Forward, Reply, Copy, Trash2, Ban, UserRound, MapPin, X,
-  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search
+  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
@@ -167,7 +167,7 @@ function ChatImage({ src }) {
               style={{ maxWidth: "92vw", maxHeight: "86vh" }}
               onClick={(e) => e.stopPropagation()}
             />
-            <button type="button" className="avatar-lightbox-x" onClick={() => setOpen(false)} aria-label="Fechar">✕</button>
+            <button type="button" className="avatar-lightbox-x" onClick={() => setOpen(false)} aria-label="Fechar"><X size={20} /></button>
           </div>,
           document.body
         )}
@@ -783,6 +783,24 @@ export default function ChatWindow({
     const t = setInterval(() => setRecSecs((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [recording]);
+  // Negrito / itálico / riscado como no WhatsApp: envolve o texto selecionado com * _ ~
+  const wrapSel = (mk) => {
+    const el = inputRef.current;
+    const st = el?.selectionStart ?? text.length, en = el?.selectionEnd ?? text.length;
+    const sel = text.slice(st, en);
+    // Tira espaços das pontas da seleção (o WhatsApp não formata "* texto *")
+    const lead = sel.match(/^\s*/)[0], trail = sel.match(/\s*$/)[0];
+    const core = sel.slice(lead.length, sel.length - trail.length);
+    const next = core
+      ? text.slice(0, st) + lead + mk + core + mk + trail + text.slice(en)
+      : text.slice(0, st) + mk + mk + text.slice(en);
+    handleTextChange(next);
+    setTimeout(() => {
+      if (!el) return; el.focus();
+      if (core) { const a = st + lead.length + 1; el.setSelectionRange(a, a + core.length); }
+      else el.setSelectionRange(st + 1, st + 1);
+    }, 0);
+  };
   const insertEmoji = (e) => {
     const el = inputRef.current;
     const pos = el?.selectionStart ?? text.length;
@@ -1195,6 +1213,9 @@ export default function ChatWindow({
                 <button type="button" className="icon-btn" onClick={() => setReplyTo(null)}><X size={14} /></button>
               </div>
             )}
+            {/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/.test(text) && !/^\//.test(text) && (
+              <div className="fmt-preview"><span>Como o cliente vai ver</span><p><WaText text={text} /></p></div>
+            )}
             {(cannedSuggestions.length > 0 || /^\/\S+$/.test(text)) && (
               <div className="canned-suggestions cs2">
                 {cannedSuggestions.map((c) => (
@@ -1342,6 +1363,11 @@ export default function ChatWindow({
                   onClick={() => setQrLib(true)}>
                   <Zap size={17} />
                 </button>
+                <span className="fmt-group">
+                  <button type="button" className="composer-icon-btn fmt" title="Negrito (Ctrl+B)" disabled={offline || recording} onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSel("*")}><Bold size={16} /></button>
+                  <button type="button" className="composer-icon-btn fmt" title="Itálico (Ctrl+I)" disabled={offline || recording} onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSel("_")}><Italic size={16} /></button>
+                  <button type="button" className="composer-icon-btn fmt" title="Riscado (Ctrl+Shift+X)" disabled={offline || recording} onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSel("~")}><Strikethrough size={16} /></button>
+                </span>
                 {emojiOpen && (
                   <div className="emoji-picker" onMouseLeave={() => setEmojiOpen(false)}>
                     {EMOJIS.map((e) => <button type="button" key={e} onClick={() => insertEmoji(e)}>{e}</button>)}
@@ -1361,7 +1387,13 @@ export default function ChatWindow({
                 className="composer-text"
                 placeholder={offline ? "WhatsApp desconectado" : window.innerWidth < 700 ? "Mensagem" : "Mensagem  ·  / para respostas prontas"}
                 value={text}
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
+                onKeyDown={(e) => {
+                  const mod = e.ctrlKey || e.metaKey;
+                  if (mod && !e.shiftKey && (e.key === "b" || e.key === "B")) { e.preventDefault(); wrapSel("*"); return; }
+                  if (mod && !e.shiftKey && (e.key === "i" || e.key === "I")) { e.preventDefault(); wrapSel("_"); return; }
+                  if (mod && e.shiftKey && (e.key === "x" || e.key === "X")) { e.preventDefault(); wrapSel("~"); return; }
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
+                }}
                 onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }}
                 onPaste={async (e) => {
                   const it = [...(e.clipboardData?.items || [])].find((x) => x.kind === "file");

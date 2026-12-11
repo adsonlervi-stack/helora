@@ -367,9 +367,9 @@ export function InvoicesTab() {
                       setMsg({ type: "success", text: !url.trim() ? "Link removido." : r.emailed ? "Link salvo e enviado por e-mail para a empresa." : "Link salvo (aparece no Financeiro da empresa)." });
                       load();
                     } catch (e) { setMsg({ type: "error", text: errText(e) }); }
-                  }}>{i.invoice_url ? "Link ✓" : "Link de pagamento"}</button>
+                  }}>{i.invoice_url ? "Link gerado" : "Link de pagamento"}</button>
                   <label className="pill-btn" style={{ cursor: "pointer" }} title="Anexar o boleto (vai para o Financeiro da empresa e por e-mail)">
-                    {i.boleto_url ? "Boleto ✓" : "Boleto"}
+                    {i.boleto_url ? "Boleto gerado" : "Boleto"}
                     <input type="file" accept=".pdf,image/*" style={{ display: "none" }} onChange={async (e) => {
                       const f = e.target.files?.[0];
                       e.target.value = "";

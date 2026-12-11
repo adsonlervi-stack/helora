@@ -88,6 +88,6 @@ pushRouter.post("/subscribe", async (req, res) => {
   }
 });
 pushRouter.post("/test", async (req, res) => {
-  await pushToUsers([req.userId], { title: "Helora", body: "Notificações ativadas neste aparelho ✅", url: "/" });
+  await pushToUsers([req.userId], { title: "Helora", body: "Notificações ativadas neste aparelho.", url: "/" });
   res.sendStatus(204);
 });

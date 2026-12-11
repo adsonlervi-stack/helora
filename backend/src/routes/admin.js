@@ -99,7 +99,7 @@ router.post("/email/test", async (req, res) => {
     const ok = await sendMail({
       to: req.body?.to,
       subject: "Teste de e-mail – Helora",
-      title: "Está funcionando! ✅",
+      title: "Está funcionando!",
       message: "Este é um e-mail de teste do Helora. Se chegou, o EmailJS está configurado certinho.",
       buttonText: "Abrir o Helora"
     });

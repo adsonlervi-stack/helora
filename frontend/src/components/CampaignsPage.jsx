@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Megaphone, Plus, Play, Pause, XCircle, Trash2, Coins, X, Search, ArrowLeft, AlertTriangle } from "lucide-react";
+import { Megaphone, Check, Plus, Play, Pause, XCircle, Trash2, Coins, X, Search, ArrowLeft, AlertTriangle } from "lucide-react";
 import { TemplateChooser } from "./WaTemplates.jsx";
 import { getCampaigns, getCampaignApi, createCampaignApi, campaignActionApi, deleteCampaignApi, getCredits, getContacts, getLabels, getChannels } from "../api.js";
 
@@ -163,7 +163,7 @@ function NewCampaign({ balance, onClose, onCreated }) {
                 style={{ "--chip-color": l.color }}
                 onClick={() => setPickedLabels((p) => { const n = new Set(p); n.has(l.id) ? n.delete(l.id) : n.add(l.id); return n; })}
               >
-                {pickedLabels.has(l.id) ? "✓ " : ""}{l.title}
+                {pickedLabels.has(l.id) && <Check size={13} style={{ marginRight: 4, verticalAlign: -2 }} />}{l.title}
               </button>
             ))}
             {!labels.length && <div className="cv-muted">Nenhuma etiqueta criada ainda (Configurações → Etiquetas).</div>}

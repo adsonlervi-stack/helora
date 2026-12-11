@@ -250,7 +250,7 @@ function ReportsSummary() {
                 <tr key={r.name}>
                   <td><strong>{r.name}</strong></td><td>{r.conversations}</td><td>{r.resolved}</td><td>{r.open}</td>
                   <td>{r.inMsgs}</td><td>{r.outMsgs}</td><td>{dur(r.frt)}</td><td>{dur(r.aht)}</td>
-                  <td>{r.csat != null ? `${r.csat} ★ (${r.csatCount})` : "—"}</td>
+                  <td>{r.csat != null ? `${r.csat} de 5 (${r.csatCount})` : "—"}</td>
                 </tr>
               ))}
               {!rows.length && <tr><td colSpan={9} className="cv-muted">Nada no período.</td></tr>}

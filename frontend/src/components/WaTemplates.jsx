@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, RefreshCw, Send, Pencil, Copy, Image as ImageIc, Video, FileText, Paperclip, Link2, Phone, Reply, Ticket } from "lucide-react";
+import { Plus, Star, Trash2, RefreshCw, Send, Pencil, Copy, Image as ImageIc, Video, FileText, Paperclip, Link2, Phone, Reply, Ticket } from "lucide-react";
 import { waTemplates } from "../api.js";
 import { notify, askConfirm } from "../dialogs.js";
 import { Sheet, Group, Row, Button } from "./ui.jsx";
@@ -318,14 +318,14 @@ export function TemplateChooser({ channelId, who, value, onChange, campaign, wid
         <div className="wat-wide-bar">
           <input className="wat-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar template" autoFocus />
           <button type="button" className={`wat-wide-chip ${tab === "all" ? "on" : ""}`} onClick={() => setTab("all")}>Todos {list.length}</button>
-          <button type="button" className={`wat-wide-chip ${tab === "fav" ? "on" : ""}`} onClick={() => setTab("fav")}>★ Favoritos</button>
+          <button type="button" className={`wat-wide-chip ${tab === "fav" ? "on" : ""}`} onClick={() => setTab("fav")}><Star size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Favoritos</button>
         </div>
         <div className="wat-wide-grid">
           {shown.map((t) => {
             const btns = comp(t, "BUTTONS")?.buttons || [];
             return (
               <div key={t.id} className={`wat-card ${sel && keyOf(sel) === keyOf(t) ? "on" : ""}`} onClick={() => choose(t)}>
-                <div className="wat-card-h"><b>{t.name}</b><button type="button" className={`wat-star ${favs.includes(keyOf(t)) ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); toggleFav(keyOf(t)); }}>★</button></div>
+                <div className="wat-card-h"><b>{t.name}</b><button type="button" className={`wat-star ${favs.includes(keyOf(t)) ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); toggleFav(keyOf(t)); }}><Star size={15} fill={favs.includes(keyOf(t)) ? "currentColor" : "none"} /></button></div>
                 <small>{CATS[t.category] || t.category} · {LANGS[t.language] || t.language}{MEDIA.includes(comp(t, "HEADER")?.format) ? ` · ${HEAD[comp(t, "HEADER").format]}` : ""}</small>
                 <p>{comp(t, "BODY")?.text}</p>
                 {btns.slice(0, 2).map((x, i) => <span key={i} className="wat-card-btn">↳ {x.text}</span>)}
@@ -358,7 +358,7 @@ export function TemplateChooser({ channelId, who, value, onChange, campaign, wid
             {shown.map((t) => (
               <div key={t.id} className="wat-pick-row" onClick={() => choose(t)}>
                 <div><b>{t.name}</b><small>{CATS[t.category] || t.category} · {LANGS[t.language] || t.language}{MEDIA.includes(comp(t, "HEADER")?.format) ? ` · ${HEAD[comp(t, "HEADER").format]}` : ""}</small><p>{comp(t, "BODY")?.text}</p></div>
-                <button type="button" className={`wat-star ${favs.includes(keyOf(t)) ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); toggleFav(keyOf(t)); }}>★</button>
+                <button type="button" className={`wat-star ${favs.includes(keyOf(t)) ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); toggleFav(keyOf(t)); }}><Star size={15} fill={favs.includes(keyOf(t)) ? "currentColor" : "none"} /></button>
               </div>
             ))}
             {!shown.length && <div className="ch2-empty">{tab === "fav" ? "Marque a estrela dos templates que você mais usa." : "Nenhum template encontrado."}</div>}

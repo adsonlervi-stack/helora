@@ -369,8 +369,8 @@ function FunnelView({ ctx }) {
             {pipeMenu && (
               <span className="crm-more-menu" onMouseLeave={() => setPipeMenu(false)}>
                 <small className="crm-menu-t">Funis</small>
-                {pipelines.map((p) => <button key={p.id} className={!all && p.id === pipelineId ? "cur" : ""} onClick={() => { ctx.setAllMode(false); setPipelineId(p.id); setPipeMenu(false); setView("board"); }}>{!all && p.id === pipelineId ? "✓ " : ""}{p.name}</button>)}
-                {pipelines.length > 1 && <button className={all ? "cur" : ""} onClick={() => { ctx.setAllMode(true); setPipeMenu(false); setView("board"); }}>{all ? "✓ " : ""}Todos os funis</button>}
+                {pipelines.map((p) => <button key={p.id} className={!all && p.id === pipelineId ? "cur" : ""} onClick={() => { ctx.setAllMode(false); setPipelineId(p.id); setPipeMenu(false); setView("board"); }}>{!all && p.id === pipelineId && <Check size={14} className="crm-menu-ck" />}{p.name}</button>)}
+                {pipelines.length > 1 && <button className={all ? "cur" : ""} onClick={() => { ctx.setAllMode(true); setPipeMenu(false); setView("board"); }}>{all && <Check size={14} className="crm-menu-ck" />}Todos os funis</button>}
                 {isManager && <><hr /><button onClick={() => { setPipeMenu(false); setNewPipe(true); }}>+ Novo funil</button></>}
               </span>
             )}

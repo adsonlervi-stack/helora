@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Wallet, Receipt, Coins, Smartphone, Users, ExternalLink } from "lucide-react";
+import { Wallet, Check, Receipt, Coins, Smartphone, Users, ExternalLink } from "lucide-react";
 import { getBillingApi, getInvoicePixApi } from "../api.js";
 
 const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -35,7 +35,7 @@ export default function FinancePage() {
         </div>
         <div className="kpi-card">
           <div className="kpi-card-top"><div className="kpi-label">Próxima fatura</div><Receipt size={18} color="#0071e3" /></div>
-          <div className="kpi-value">{next ? brl(next.amount) : "Tudo pago ✓"}</div>
+          <div className="kpi-value">{next ? brl(next.amount) : "Tudo pago"}</div>
           <div className="kpi-sub">{next ? `Vencimento ${date(next.dueDate)}${next.dueDate < today ? " · em atraso" : ""}` : "Nenhuma fatura em aberto"}</div>
         </div>
         <div className="kpi-card">
@@ -53,7 +53,7 @@ export default function FinancePage() {
       {d.plan && (
         <div className="card" style={{ marginTop: 16 }}>
           <div className="card-title">O que está incluso</div>
-          <ul className="finance-feats">{d.plan.features.map((f) => <li key={f}>✓ {f}</li>)}</ul>
+          <ul className="finance-feats">{d.plan.features.map((f) => <li key={f}><Check size={15} className="fin-ck" /> {f}</li>)}</ul>
         </div>
       )}
 
@@ -126,7 +126,7 @@ function PixModal({ invoice, onClose, onPaid }) {
             <div className="cv-muted" style={{ fontSize: 12, marginBottom: 8 }}>Abra o app do banco, escolha PIX e leia o QR Code, ou copie o código:</div>
             <textarea readOnly className="response" value={pix.payload || ""} rows={3} style={{ width: "100%", fontSize: 11 }} />
             <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 10 }}>
-              <button className="pill-btn primary" onClick={() => { navigator.clipboard.writeText(pix.payload || ""); setCopied(true); }}>{copied ? "Copiado ✓" : "Copiar código PIX"}</button>
+              <button className="pill-btn primary" onClick={() => { navigator.clipboard.writeText(pix.payload || ""); setCopied(true); }}>{copied ? "Copiado" : "Copiar código PIX"}</button>
               {pix.invoiceUrl && <a className="pill-btn" href={pix.invoiceUrl} target="_blank" rel="noreferrer">Ver fatura</a>}
             </div>
             <div className="cv-muted" style={{ fontSize: 12, marginTop: 10 }}>Assim que o pagamento cair, esta janela fecha sozinha.</div>

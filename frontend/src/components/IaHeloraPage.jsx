@@ -359,7 +359,7 @@ function AttendantSheet({ a, channels = [], isManager, onClose, onSaved }) {
             <Row label="Prompt de atendimento (obrigatório)" stack>
               <textarea rows={9} value={f.prompt} onChange={set("prompt")} placeholder={"Ex.: Você é a Ana, da Parcer Seguros. Atenda com simpatia, pergunte o nome do cliente e qual seguro ele procura (auto, vida, residencial, empresarial). Para cotação, peça os dados necessários. Nunca informe preço sem cotação. Em caso de sinistro, transfira para um atendente."} />
             </Row>
-            <div className={`ih-req ${String(f.prompt || "").trim().length >= 30 ? "ok" : ""}`}>{String(f.prompt || "").trim().length >= 30 ? "✓ Prompt preenchido" : `Obrigatório: descreva quem é o atendente, o que ele faz e o que não pode fazer (${String(f.prompt || "").trim().length}/30 caracteres no mínimo).`}</div>
+            <div className={`ih-req ${String(f.prompt || "").trim().length >= 30 ? "ok" : ""}`}>{String(f.prompt || "").trim().length >= 30 ? "Prompt preenchido" : `Obrigatório: descreva quem é o atendente, o que ele faz e o que não pode fazer (${String(f.prompt || "").trim().length}/30 caracteres no mínimo).`}</div>
           </Group>
           <Group title="Canais onde ele atende">
             {!channels.length && <div className="ap-empty" style={{ padding: 14 }}>Nenhum canal conectado ainda.</div>}

@@ -934,7 +934,7 @@ input, select, textarea { font-family: var(--font-body); }
 .plan-price { font-size: 28px; font-weight: 700; letter-spacing: -.5px; }
 .plan-price small { font-size: 13px; color: #86868b; font-weight: 500; }
 .plan-card ul { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: #3a3a3c; }
-.plan-card li::before { content: "✓ "; color: #34c759; font-weight: 700; }
+.plan-card li::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 6px; background: #34c759; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; vertical-align: -1px; }
 .plan-badge { position: absolute; top: -10px; right: 16px; background: #0071e3; color: #fff; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 10px; }
 .terms-gate { z-index: 2000; }
 .terms-check { font-weight: 500 !important; align-items: flex-start !important; line-height: 1.4; }
@@ -1228,7 +1228,7 @@ input, select, textarea { font-family: var(--font-body); }
 .plan-price { font-size: 30px; font-weight: 700; letter-spacing: -.03em; color: #1d1d1f; }
 .plan-price small { font-size: 14px; font-weight: 500; color: #86868b; margin-left: 2px; }
 .plan-card ul { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 7px; font-size: 14px; color: #424245; flex: 1; }
-.plan-card li::before { content: "✓"; color: #34c759; font-weight: 700; margin-right: 8px; }
+.plan-card li::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 8px; background: #34c759; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; vertical-align: -1px; }
 .plan-badge { position: absolute; top: -10px; left: 22px; background: #0071e3; color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
 
 /* ===================== Responsividade geral ===================== */
@@ -4719,7 +4719,7 @@ body .nc-right textarea { height: 240px !important; min-height: 240px !important
 .label-picker-menu.floating .label-chip-toggle { width: 100%; min-width: 0; display: flex; align-items: center; gap: 8px; justify-content: flex-start; text-align: left; height: 32px; padding: 0 8px; border: 0 !important; border-radius: 8px; background: transparent !important; color: #1d1d1f; font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: none !important; cursor: pointer; }
 .label-picker-menu.floating .label-chip-toggle:hover { background: #f2f4f7 !important; }
 .label-picker-menu.floating .label-chip-toggle.active { background: color-mix(in srgb, var(--chip-color, #0071e3) 12%, #fff) !important; font-weight: 600; }
-.label-picker-menu.floating .label-chip-toggle.active::after { content: "✓"; margin-left: auto; color: var(--chip-color, #0071e3); font-weight: 700; padding-left: 8px; }
+.label-picker-menu.floating .label-chip-toggle.active::after { content: ""; margin-left: auto; flex: none; width: 15px; height: 15px; background: var(--chip-color, #0071e3); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; }
 .label-picker-menu.floating .label-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .label-picker-menu.floating .label-picker-form { border-top: 1px solid #eef0f3; padding-top: 10px; margin: 0; }
 [data-theme="dark"] .label-picker-menu.floating { background: #1c1f26; }
@@ -5082,3 +5082,14 @@ html[data-theme="dark"] .msg-day-float span { background: #1f2c33; color: #aebac
 [data-theme="dark"] .mp, [data-theme="dark"] .mp-f, [data-theme="dark"] .mp-exp, [data-theme="dark"] .mp-master, [data-theme="dark"] .mp-ev { background: #1c1f26; border-color: #2c313b; }
 [data-theme="dark"] .mp-head h3, [data-theme="dark"] .mp-master b, [data-theme="dark"] .mp-ev-l b, [data-theme="dark"] .mp-f input { color: #f2f4f8; }
 [data-theme="dark"] .mp-head, [data-theme="dark"] .mp-foot, [data-theme="dark"] .mp-exp-b { border-color: #2c313b; }
+
+/* Formatação estilo WhatsApp no campo de mensagem */
+.fmt-group { display: inline-flex; align-items: center; gap: 0; margin-left: 2px; padding-left: 4px; border-left: 1px solid rgba(0,0,0,.08); }
+.composer-icon-btn.fmt { width: 30px !important; min-width: 30px; }
+.fmt-preview { margin: 0 0 8px; padding: 8px 12px; border: 1px solid #dcebd6; background: #f3f8f1; border-radius: 12px; }
+.fmt-preview span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #5c8a50; }
+.fmt-preview p { margin: 2px 0 0; font-size: 14px; color: #1d1d1f; white-space: pre-wrap; word-break: break-word; max-height: 120px; overflow-y: auto; }
+[data-theme="dark"] .fmt-preview { background: #17261a; border-color: #2a4430; }
+[data-theme="dark"] .fmt-preview p { color: #e6e9ef; }
+.finance-feats .fin-ck { color: #34c759; vertical-align: -2px; flex: none; }
+.crm-menu-ck { vertical-align: -2px; margin-right: 6px; color: #0071e3; }

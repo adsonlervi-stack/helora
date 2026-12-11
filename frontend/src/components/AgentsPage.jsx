@@ -221,7 +221,7 @@ export default function AgentsPage() {
 
         <div className="flow-toolbar-spacer" />
 
-        {savedAt && <span className="flow-save-status">Salvo ✓</span>}
+        {savedAt && <span className="flow-save-status">Salvo</span>}
 
         <button
           className="btn-secondary-flow"
