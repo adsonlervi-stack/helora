@@ -128,28 +128,49 @@ export function playSound(name = "ping") {
 }
 export const playPing = () => playSound("ping");
 
-// O que notificar e com qual som (cada usuário escolhe; fica salvo neste navegador)
+// O que notificar e com qual som. Cada usuário escolhe os seus (fica salvo no perfil dele, vale em qualquer aparelho).
 export const NOTIFY_EVENTS = {
-  message: { label: "Mensagem nova numa conversa minha", sound: "ping" },
-  pending: { label: "Conversa nova na fila (Pendentes)", sound: "sino" },
-  transfer: { label: "Conversa transferida para mim", sound: "alerta" },
-  group: { label: "Mensagem em grupo", sound: "nenhum" },
-  support: { label: "Resposta do suporte Helora", sound: "gota" }
+  pending_new: { label: "Novos atendimentos no pendente", hint: "Conversa nova chegando na fila", sound: "sino" },
+  active_new: { label: "Novos atendimentos no ativo", hint: "Conversa transferida ou atribuída a você", sound: "alerta" },
+  active_msg: { label: "Novas mensagens no ativo", hint: "Cliente respondeu numa conversa sua", sound: "ping" },
+  pending_msg: { label: "Novas mensagens no pendente", hint: "Mensagem nova em conversa da fila", sound: "pop" },
+  group: { label: "Novas mensagens de grupo", hint: "Grupos do WhatsApp", sound: "nenhum" },
+  support: { label: "Resposta do suporte Helora", hint: "Quando o suporte responder você", sound: "gota" }
 };
+// Nomes antigos (antes de 11/12) → novos
+const OLD = { message: "active_msg", transfer: "active_new", pending: "pending_new" };
 const PREFS_KEY = "helora_notify_prefs";
+const MASTER_KEY = "helora_notify_master";
+export function getNotifyMaster() { try { return localStorage.getItem(MASTER_KEY) !== "off"; } catch { return true; } }
 export function getNotifyPrefs() {
   let saved = {};
-  try {
-    saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
-  } catch {}
+  try { saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch {}
+  for (const [o, n] of Object.entries(OLD)) if (saved[o] && !saved[n]) saved[n] = saved[o];
+  if (saved.pending && !saved.pending_msg) saved.pending_msg = { ...saved.pending, sound: "pop" };
   const out = {};
   for (const [k, d] of Object.entries(NOTIFY_EVENTS)) out[k] = { on: saved[k]?.on ?? d.sound !== "nenhum", sound: saved[k]?.sound || d.sound };
   return out;
 }
-export function setNotifyPrefs(prefs) {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {}
+let syncTimer;
+function syncToServer() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    try { const { api } = await import("./api.js"); await api.patch("/profile", { notifyPrefs: { all: getNotifyMaster(), events: getNotifyPrefs() } }); } catch {}
+  }, 600);
+}
+export function setNotifyPrefs(prefs, { sync = true } = {}) {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+  if (sync) syncToServer();
+}
+export function setNotifyMaster(on, { sync = true } = {}) {
+  try { localStorage.setItem(MASTER_KEY, on ? "on" : "off"); } catch {}
+  if (sync) syncToServer();
+}
+/** Ao entrar: aplica as escolhas salvas no perfil do usuário (servidor) neste aparelho. */
+export function applyServerNotifyPrefs(np) {
+  if (!np || typeof np !== "object" || !Object.keys(np).length) { syncToServer(); return; } // primeira vez: salva as daqui
+  if (np.events) setNotifyPrefs({ ...getNotifyPrefs(), ...np.events }, { sync: false });
+  if (np.all !== undefined) setNotifyMaster(!!np.all, { sync: false });
 }
 
 /** Notifica um tipo de evento respeitando as escolhas do usuário. */
@@ -165,6 +186,8 @@ function claimOnce(key) {
 }
 
 export function notifyEvent(type, title, body, onClick, opts = {}) {
+  type = OLD[type] || type;
+  if (!getNotifyMaster()) return; // usuário desligou todas as notificações
   const p = getNotifyPrefs()[type];
   if (!p?.on) return;
   if (!claimOnce(`${type}|${opts.tag || title}|${String(body || "").slice(0, 60)}`)) return;
@@ -182,7 +205,7 @@ export function notifyEvent(type, title, body, onClick, opts = {}) {
   const tag = opts.tag || `${type}-${title}`;
   const show = (renotify) => {
     try {
-      const n = new Notification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png", tag, renotify, requireInteraction: type === "transfer" || type === "pending" });
+      const n = new Notification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png", tag, renotify, requireInteraction: type === "active_new" || type === "pending_new" });
       n.onclick = () => { window.focus(); onClick?.(); n.close(); };
     } catch {}
   };
@@ -298,7 +321,7 @@ export function notifyStatus() {
 
 /** Teste completo: som, aviso do sistema e contador na aba. */
 export function testNotify() {
-  playSound(getNotifyPrefs().message?.sound || "ping");
+  playSound(getNotifyPrefs().active_msg?.sound || "ping");
   try { window.dispatchEvent(new CustomEvent("helora:unread-test")); } catch {}
   if (notifyEnabled()) {
     try { const n = new Notification("Teste do Helora", { body: "Se você está vendo isto, os avisos estão funcionando.", icon: "/icon-192.png", tag: "helora-test" }); n.onclick = () => { window.focus(); n.close(); }; return true; } catch { return false; }
