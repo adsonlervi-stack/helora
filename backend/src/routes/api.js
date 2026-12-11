@@ -19,6 +19,8 @@ import {
   deleteLabel,
   setConversationLabels,
   listCannedResponses,
+  updateCannedResponse,
+  importContactRows,
   createCannedResponse,
   deleteCannedResponse,
   listNotes,
@@ -802,6 +804,13 @@ router.get("/contacts", async (req, res) => {
 });
 
 // Exporta a agenda de contatos (planilha CSV que abre no Excel / Google Planilhas)
+router.post("/contacts/import-sheet", async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 20000) : [];
+  if (!rows.length) return res.status(400).json({ error: "Planilha vazia." });
+  try { res.json(await importContactRows(req.accountId, rows)); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 router.get("/contacts/export", async (req, res) => {
   try {
     const rows = [];
@@ -2103,7 +2112,23 @@ router.delete("/labels/:id", async (req, res) => {
 // ---------- Respostas prontas do atendente (canned responses) ----------
 
 router.get("/canned-responses", async (req, res) => {
-  res.json(await listCannedResponses(req.accountId, req.userId));
+  const isManager = req.role === "owner" || req.isSuperAdmin;
+  res.json(await listCannedResponses(req.accountId, req.userId, isManager && req.query.all === "1"));
+});
+
+router.patch("/canned-responses/:id", async (req, res) => {
+  const c = await getCannedResponse(req.accountId, req.params.id);
+  if (!c) return res.status(404).json({ error: "Resposta não encontrada" });
+  const isManager = req.role === "owner" || req.isSuperAdmin;
+  // Pessoal: o dono (ou o gestor) edita e pode compartilhar. Da equipe: qualquer um edita o texto; só o gestor tira da equipe.
+  if (c.personal && c.ownerId !== req.userId && !isManager) return res.status(403).json({ error: "Esta resposta é de outra pessoa." });
+  const body = { shortCode: req.body.shortCode, content: req.body.content };
+  if (req.body.personal !== undefined) {
+    if (!req.body.personal && c.personal) body.personal = false;              // compartilhar com a equipe
+    else if (req.body.personal && !c.personal && isManager) body.personal = true;
+  }
+  try { res.json(await updateCannedResponse(req.accountId, req.params.id, body, c.ownerId || req.userId)); }
+  catch (err) { res.status(400).json({ error: err.message }); }
 });
 
 router.post("/canned-responses", async (req, res) => {
