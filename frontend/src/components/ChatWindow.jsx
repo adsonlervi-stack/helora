@@ -1001,7 +1001,7 @@ export default function ChatWindow({
   };
 
   const applyCannedResponse = (canned) => {
-    setText(fillVars(canned.content, conversation.name));
+    setText(fillVars(canned.content, conversation.name, conversation));
     inputRef.current?.focus();
   };
 
@@ -1246,7 +1246,7 @@ export default function ChatWindow({
                 onCreated={(created) => {
                   setCannedResponses((l) => [...l, created].sort((a, b) => a.shortCode.localeCompare(b.shortCode)));
                   resetQuickReplies();
-                  if (/^\/\S*$/.test(text)) setText(fillVars(created.content, conversation.name));
+                  if (/^\/\S*$/.test(text)) setText(fillVars(created.content, conversation.name, conversation));
                   setNewQr(null);
                 }}
               />

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Search, Download, UserPlus, MessageCircle, Pencil, Trash2, X, FileSpreadsheet } from "lucide-react";
-import { getContactsPage, createContactApi, updateContactApi, removeContactApi, importContactsApi, api } from "../api.js";
+import { Search, Download, UserPlus, MessageCircle, Pencil, Trash2, X, FileSpreadsheet, Upload } from "lucide-react";
+import { getContactsPage, createContactApi, updateContactApi, removeContactApi, importContactsApi, importContactsSheetApi, api } from "../api.js";
+import { Sheet } from "./ui.jsx";
 import Avatar from "./Avatar.jsx";
 
 const fmtPhone = (d) => {
@@ -102,6 +103,48 @@ export default function ContactsPage({ onStartConversation, canDelete }) {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null); // contato | "new" | null
   const [importing, setImporting] = useState(false);
+  // Importar planilha (abre também pelo botão da tela inicial: ?acao=importar)
+  const [sheetOpen, setSheetOpen] = useState(() => new URLSearchParams(window.location.search).get("acao") === "importar");
+  const [sheetBusy, setSheetBusy] = useState(null);
+  const [sheetResult, setSheetResult] = useState(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("acao") === "importar") {
+      try { const u = new URL(window.location.href); u.searchParams.delete("acao"); window.history.replaceState(null, "", u.pathname + u.search); } catch {}
+    }
+  }, []);
+  const pickCol = (row, names) => { for (const k of Object.keys(row)) if (names.includes(k.trim().toLowerCase())) return row[k]; return undefined; };
+  const importSheet = async (file) => {
+    if (!file) return;
+    setSheetResult(null); setSheetBusy("Lendo a planilha…");
+    try {
+      const XLSX = await import("xlsx");
+      const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: false });
+      const rows = raw.map((r) => {
+        const g = String(pickCol(r, ["isgroup", "grupo"]) ?? "").toLowerCase();
+        return {
+          name: String(pickCol(r, ["name", "nome", "nome completo", "contato"]) ?? ""),
+          phone: String(pickCol(r, ["number", "numero", "número", "telefone", "phone", "whatsapp", "celular", "telefone (só números)"]) ?? ""),
+          email: String(pickCol(r, ["email", "e-mail"]) ?? ""),
+          isGroup: g === "true" || g === "verdadeiro" || g === "1"
+        };
+      }).filter((r) => r.phone);
+      if (!rows.length) throw new Error("Não achei a coluna de número. Use as colunas name (ou nome) e number (ou telefone).");
+      const tot = { total: 0, novos: 0, jaExistiam: 0, nomesPreenchidos: 0, ignorados: 0, repetidosNaPlanilha: 0 };
+      for (let i = 0; i < rows.length; i += 500) {
+        setSheetBusy(`Importando ${Math.min(i + 500, rows.length)} de ${rows.length}…`);
+        const r = await importContactsSheetApi(rows.slice(i, i + 500));
+        for (const k of Object.keys(tot)) tot[k] += r[k] || 0;
+      }
+      tot.ignorados += raw.length - rows.length;
+      tot.total = raw.length;
+      setSheetResult(tot);
+      load(1);
+    } catch (e) {
+      setSheetResult({ error: e.response?.data?.error || e.message });
+    }
+    setSheetBusy(null);
+  };
   const [msg, setMsg] = useState(null);
 
   const [page, setPage] = useState(1);
@@ -156,11 +199,45 @@ export default function ContactsPage({ onStartConversation, canDelete }) {
         <span className="pg-sp" />
         <div className="pg-search"><Search size={15} /><input placeholder="Buscar por nome ou número" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         <button className="pg-btn" onClick={exportContacts} disabled={exporting} title="Baixa a agenda em planilha (abre no Excel e no Google Planilhas)"><FileSpreadsheet size={15} /> {exporting ? "Exportando…" : "Exportar agenda"}</button>
+        <button className="pg-btn" onClick={() => { setSheetResult(null); setSheetOpen(true); }}><Upload size={15} /> Importar planilha</button>
         <button className="pg-btn" onClick={runImport} disabled={importing}><Download size={15} /> {importing ? "Importando…" : "Importar do WhatsApp"}</button>
         <button className="pg-btn p" onClick={() => setEditing("new")}><UserPlus size={15} /> Novo contato</button>
       </div>
 
       {msg && <div className={`admin-feedback ${msg.type}`} style={{ marginBottom: 14 }}>{msg.text}</div>}
+
+      {sheetOpen && (
+        <Sheet title="Importar contatos" subtitle="Planilha .xlsx ou .csv para a agenda da empresa" onClose={() => !sheetBusy && setSheetOpen(false)} width={560}>
+          <div className="ci-box">
+            <div className="ci-rules">
+              <b>Como a planilha deve estar</b>
+              <ul>
+                <li>Uma coluna <code>name</code> (ou <code>nome</code>) e uma coluna <code>number</code> (ou <code>telefone</code>). <code>email</code> é opcional.</li>
+                <li>Número com DDI e DDD, ex.: 5561999998888. Sem o 55, o Helora completa.</li>
+                <li>Número que já está na agenda não é duplicado (com ou sem o 9 conta como o mesmo). Se ele estava sem nome, recebe o nome da planilha.</li>
+                <li>Grupos, números estrangeiros e códigos internos do WhatsApp ficam de fora.</li>
+              </ul>
+            </div>
+            {!sheetBusy && !sheetResult && (
+              <label className="ci-drop">
+                <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => { importSheet(e.target.files?.[0]); e.target.value = ""; }} />
+                <Upload size={22} /><b>Escolher planilha</b><small>.xlsx, .xls ou .csv</small>
+              </label>
+            )}
+            {sheetBusy && <div className="ci-busy">{sheetBusy}</div>}
+            {sheetResult?.error && <div className="admin-feedback error">{sheetResult.error}</div>}
+            {sheetResult && !sheetResult.error && (
+              <div className="ci-result">
+                <div><b>{sheetResult.novos}</b><span>contatos novos</span></div>
+                <div><b>{sheetResult.jaExistiam}</b><span>já estavam na agenda</span></div>
+                <div><b>{sheetResult.nomesPreenchidos}</b><span>ganharam nome</span></div>
+                <div><b>{sheetResult.ignorados + sheetResult.repetidosNaPlanilha}</b><span>ignorados</span></div>
+              </div>
+            )}
+            {sheetResult && !sheetBusy && <button className="pg-btn" onClick={() => setSheetResult(null)}>Importar outra planilha</button>}
+          </div>
+        </Sheet>
+      )}
 
       <div className="ct-table">
         <div className="ct-tr ct-th"><span>Nome</span><span>Telefone</span><span>Empresa</span><span>Etiquetas</span><span>Último contato</span><span /></div>
