@@ -39,6 +39,7 @@ import FinancePage from "./components/FinancePage.jsx";
 import TermsGate from "./components/TermsGate.jsx";
 import InstallPrompt from "./components/InstallPrompt.jsx";
 import NotifyPrompt from "./components/NotifyPrompt.jsx";
+import UpdatePrompt from "./components/UpdatePrompt.jsx";
 import ConnectionsPage from "./components/ConnectionsPage.jsx";
 import { usePresence } from "./components/Away.jsx";
 import { sectionFromUrl, subIdFromUrl, pathFor, SLUGS } from "./routes.js";
@@ -591,6 +592,7 @@ export default function App() {
       {!isHeloraPanel && <TermsGate />}
       <InstallPrompt />
       <NotifyPrompt />
+      <UpdatePrompt />
 
       {showProfile && (
         <ProfileModal
