@@ -771,12 +771,13 @@ async function findOrCreateConversationOnce({ accountId, platform, externalId, n
   // A busca pelo número fica no mesmo número da empresa (canal): a mesma pessoa falando com o SJ
   // e com a Fábrica não pode cair na conversa do outro número (fluxo e equipe errados).
   const sameChannel = (q) => (channelId ? q.or(`channel_id.eq.${channelId},channel_id.is.null`) : q);
-  const { data: found, error: findError } = await supabase
+  // O mesmo cliente pode falar com vários números da empresa ao mesmo tempo: cada número tem a sua conversa.
+  const { data: found, error: findError } = await sameChannel(supabase
     .from("conversations")
     .select(CONVERSATION_SELECT)
     .eq("account_id", accountId)
     .eq("platform", platform)
-    .in("external_id", ids)
+    .in("external_id", ids))
     .order("last_message_at", { ascending: false, nullsFirst: false })
     .limit(1);
   if (findError) throw findError;
@@ -795,15 +796,6 @@ async function findOrCreateConversationOnce({ accountId, platform, externalId, n
       .limit(1);
     const p = byPhone?.[0];
     if (p && (!existing || new Date(p.last_message_at || 0) > new Date(existing.last_message_at || 0))) existing = p;
-  }
-  // Achou pelo mesmo ID do WhatsApp, mas em outro número da empresa: a conversa passa para o número
-  // em que o cliente escreveu agora (a resposta sai por ele e o fluxo é o dele), recomeçando o robô.
-  if (existing && channelId && existing.channel_id && existing.channel_id !== channelId) {
-    const move = { channel_id: channelId };
-    if (existing.bot_node_id || existing.mode === "bot") Object.assign(move, { bot_node_id: null, flow_vars: {} });
-    await supabase.from("conversations").update(move).eq("id", existing.id).then(() => {}, () => {});
-    Object.assign(existing, move);
-    invalidateConversations(accountId);
   }
   if (existing) return mapConversation(existing);
 
@@ -828,10 +820,22 @@ async function findOrCreateConversationOnce({ accountId, platform, externalId, n
     .single();
 
   if (error?.code === "23505") {
-    // Outro processo criou no mesmo instante: usa a que já existe.
-    const { data: again } = await supabase.from("conversations").select(CONVERSATION_SELECT)
-      .eq("account_id", accountId).eq("platform", platform).eq("external_id", externalId).maybeSingle();
+    // Outro processo criou no mesmo instante neste canal: usa a que já existe.
+    const { data: again } = await sameChannel(supabase.from("conversations").select(CONVERSATION_SELECT)
+      .eq("account_id", accountId).eq("platform", platform).eq("external_id", externalId)).limit(1).maybeSingle();
     if (again) return mapConversation(again);
+    // Banco ainda com a regra antiga (um contato = uma conversa na empresa toda): passa a conversa
+    // para o número em que o cliente escreveu agora, recomeçando o robô.
+    const { data: other } = await supabase.from("conversations").select(CONVERSATION_SELECT)
+      .eq("account_id", accountId).eq("platform", platform).eq("external_id", externalId).maybeSingle();
+    if (other) {
+      const move = { channel_id: channelId };
+      if (other.bot_node_id || other.mode === "bot") Object.assign(move, { bot_node_id: null, flow_vars: {} });
+      await supabase.from("conversations").update(move).eq("id", other.id).then(() => {}, () => {});
+      Object.assign(other, move);
+      invalidateConversations(accountId);
+      return mapConversation(other);
+    }
   }
   if (error) throw error;
   return mapConversation(data);
