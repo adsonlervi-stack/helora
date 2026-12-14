@@ -79,6 +79,77 @@ function formatTime(iso) {
 }
 
 /** Formatação do WhatsApp: *negrito*, _itálico_, ~riscado~ e quebras de linha. */
+// Player de áudio (nota de voz): play/pausa, barra para pular, tempo e velocidade 1x / 1,5x / 2x.
+const SPEEDS = [1, 1.5, 2];
+let currentAudio = null; // só um áudio tocando por vez
+function fmtT(t) { if (!isFinite(t) || t < 0) t = 0; const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, "0")}`; }
+function AudioPlayer({ src, out }) {
+  const ref = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [cur, setCur] = useState(0);
+  const [dur, setDur] = useState(0);
+  const [speed, setSpeed] = useState(() => { try { return Number(localStorage.getItem("helora_audio_speed")) || 1; } catch { return 1; } });
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { if (ref.current) ref.current.playbackRate = speed; }, [speed]);
+  const toggle = async () => {
+    const a = ref.current;
+    if (!a) return;
+    if (a.paused) {
+      if (currentAudio && currentAudio !== a) currentAudio.pause();
+      currentAudio = a;
+      a.playbackRate = speed;
+      try { await a.play(); } catch { setFailed(true); }
+    } else a.pause();
+  };
+  const cycle = (e) => {
+    e.stopPropagation();
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    setSpeed(next);
+    try { localStorage.setItem("helora_audio_speed", String(next)); } catch {}
+  };
+  const seek = (e) => {
+    const a = ref.current;
+    if (!a || !dur) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur;
+    setCur(a.currentTime);
+  };
+  const pct = dur ? (cur / dur) * 100 : 0;
+  return (
+    <div className={`aud ${out ? "out" : ""}`}>
+      <audio
+        ref={ref} src={src} preload="metadata"
+        onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (isFinite(d)) setDur(d); else { /* webm sem duração: descobre pulando para o fim */ e.currentTarget.currentTime = 1e7; } }}
+        onDurationChange={(e) => { const d = e.currentTarget.duration; if (isFinite(d) && d > 0) { setDur(d); if (e.currentTarget.currentTime > d - 0.05 && !playing) e.currentTarget.currentTime = 0; } }}
+        onTimeUpdate={(e) => setCur(e.currentTarget.currentTime)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={(e) => { setPlaying(false); e.currentTarget.currentTime = 0; setCur(0); }}
+        onError={() => setFailed(true)}
+      />
+      {failed ? (
+        <a className="aud-fail" href={src} target="_blank" rel="noreferrer" download>Este navegador não toca o áudio aqui. Baixar áudio</a>
+      ) : (
+        <>
+          <button type="button" className="aud-play" onClick={toggle} aria-label={playing ? "Pausar" : "Ouvir"}>
+            {playing
+              ? <svg width="14" height="14" viewBox="0 0 14 14"><rect x="2" y="1" width="3.6" height="12" rx="1.2" fill="currentColor" /><rect x="8.4" y="1" width="3.6" height="12" rx="1.2" fill="currentColor" /></svg>
+              : <svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1.6v10.8c0 .7.8 1.2 1.4.8l8.4-5.4c.6-.4.6-1.2 0-1.6L4.4.8C3.8.4 3 .9 3 1.6z" fill="currentColor" /></svg>}
+          </button>
+          <div className="aud-mid">
+            <div className="aud-bar" onClick={seek} role="slider" aria-valuemin={0} aria-valuemax={Math.round(dur)} aria-valuenow={Math.round(cur)}>
+              <span className="aud-fill" style={{ width: `${pct}%` }} />
+              <span className="aud-knob" style={{ left: `${pct}%` }} />
+            </div>
+            <div className="aud-time">{playing || cur ? <>{fmtT(cur)}{dur ? <span> / {fmtT(dur)}</span> : null}</> : fmtT(dur)}</div>
+          </div>
+          <button type="button" className="aud-speed" onClick={cycle} title="Velocidade">{String(speed).replace(".", ",")}x</button>
+        </>
+      )}
+    </div>
+  );
+}
+
 // Links clicáveis: http(s)://… e www.… (abre em nova guia, sem passar a sessão para o site).
 const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]}])/gi;
 function Linkify({ text }) {
@@ -306,7 +377,7 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
             {!message.mediaUrl && message.extra?.pendingMedia && <PendingMedia message={message} onDownload={onDownload} />}
             {message.mediaUrl && isSticker && <img src={message.mediaUrl} alt="Figurinha" className="bubble-sticker" loading="lazy" />}
             {message.mediaUrl && message.mediaType === "video" && <video src={message.mediaUrl} controls className="bubble-media-video" />}
-            {message.mediaUrl && message.mediaType === "audio" && <audio src={message.mediaUrl} controls className="bubble-media-audio" />}
+            {message.mediaUrl && message.mediaType === "audio" && <AudioPlayer src={message.mediaUrl} out={message.direction === "out"} />}
             {message.mediaUrl && message.mediaType === "document" && (
               <DocCard message={message} />
             )}
