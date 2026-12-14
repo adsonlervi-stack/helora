@@ -49,6 +49,14 @@ import ChannelAlert from "./components/ChannelAlert.jsx";
 // Qual site é este: "admin" (admin.heloracrm.com.br, só gestão) ou "app" (app1, app2…, empresas)
 const APP_MODE = import.meta.env.VITE_APP_MODE === "admin" ? "admin" : "app";
 
+// Arquivo solto fora de uma área de envio não abre o arquivo numa nova guia
+if (typeof window !== "undefined" && !window.__heloraDropGuard) {
+  window.__heloraDropGuard = true;
+  const isFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  window.addEventListener("dragover", (e) => { if (isFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", (e) => { if (isFiles(e)) e.preventDefault(); });
+}
+
 export default function App() {
   const [session, setSession] = useState(undefined); // undefined = ainda não sabemos
   const [profile, setProfile] = useState(null);

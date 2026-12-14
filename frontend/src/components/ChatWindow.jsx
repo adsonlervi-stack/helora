@@ -1052,6 +1052,9 @@ export default function ChatWindow({
     return cannedResponses.filter((c) => c.shortCode.toLowerCase().includes(query) || String(c.content || "").toLowerCase().includes(query)).slice(0, 40);
   }, [text, cannedResponses]);
 
+  // Arrastar arquivo para a conversa (estado precisa ficar antes de qualquer retorno antecipado)
+  const [dragOver, setDragOver] = useState(false);
+  const dragDepth = useRef(0);
   if (!conversation) {
     return (
       <div className={`main-area ${className}`}>
@@ -1174,8 +1177,26 @@ export default function ChatWindow({
     setRecording(false);
   };
 
+  // Arrastar arquivo para a conversa: abre a prévia de envio (igual ao clipe)
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  const dropHandlers = {
+    onDragEnter: (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth.current++; setDragOver(true); },
+    onDragOver: (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = offline ? "none" : "copy"; },
+    onDragLeave: (e) => { if (!hasFiles(e)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragOver(false); },
+    onDrop: async (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current = 0; setDragOver(false);
+      const raw = e.dataTransfer.files?.[0];
+      if (!raw || offline) return;
+      const file = await compressImage(raw);
+      setPendingFile({ file, url: URL.createObjectURL(file), caption: "" });
+    }
+  };
+
   return (
-    <div className={`main-area ${className}`}>
+    <div className={`main-area ${className}`} {...dropHandlers}>
+      {dragOver && <div className="chat-drop"><div><Paperclip size={22} /><b>Solte para enviar</b><span>{offline ? "Canal desconectado" : "O arquivo vai para esta conversa"}</span></div></div>}
       <div className="chat-header">
         <div className="chat-header-left">
           <button className="back-btn" onClick={onBack}>
