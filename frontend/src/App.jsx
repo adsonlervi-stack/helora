@@ -313,7 +313,7 @@ export default function App() {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages" },
-        (payload) => {
+        async (payload) => {
           const m = payload.new || {};
           // Mensagem de outra empresa (o super admin recebe de todas): não mexe na lista desta
           if (profile.accountId && m.account_id && m.account_id !== profile.accountId) return;
@@ -321,8 +321,15 @@ export default function App() {
           setStatsVersion((v) => v + 1);
           // Só avisa mensagem de cliente, da empresa que está aberta no painel.
           if (m.direction === "in" && (!profile.accountId || m.account_id === profile.accountId)) {
-            const conv = conversationsRef.current.find((c) => c.id === m.conversation_id);
-            const type = conv?.isGroup ? "group" : !conv ? "pending_new" : !conv.assignedAgentId ? "pending_msg" : conv.assignedAgentId === session.user.id ? "active_msg" : null;
+            let conv = conversationsRef.current.find((c) => c.id === m.conversation_id);
+            // Conversa que ainda não está na lista: só avisa se a pessoa puder vê-la
+            // (canal escondido para ela ou setor de outra equipe não gera aviso).
+            if (!conv) {
+              conv = await getConversationSummary(m.conversation_id).catch(() => null);
+              if (!conv) return;
+            }
+            const isNewHere = !conversationsRef.current.some((c) => c.id === m.conversation_id);
+            const type = conv?.isGroup ? "group" : isNewHere ? "pending_new" : !conv.assignedAgentId ? "pending_msg" : conv.assignedAgentId === session.user.id ? "active_msg" : null;
             const openNow = window.__heloraOpenConv === m.conversation_id && document.visibilityState === "visible" && document.hasFocus();
             // Conversa aberta na tela, mesmo sendo de outro atendente: som discreto, sem aviso.
             if (!type && openNow && !isMuted(m.conversation_id)) playSoft();

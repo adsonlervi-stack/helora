@@ -880,10 +880,30 @@ async function loadAllConversations(accountId) {
 }
 setInterval(() => { const n = Date.now(); for (const [k, v] of convListCache) if (n - v.at > 60e3) convListCache.delete(k); }, 60e3).unref?.();
 
+/** Canais que um usuário escolheu ver (vazio = todos). Vale também para gestor/administrador. */
+const myChCache = new Map(); // userId -> { at, set }
+export async function getMyChannels(userId) {
+  if (!userId) return new Set();
+  const hit = myChCache.get(userId);
+  if (hit && Date.now() - hit.at < 20000) return hit.set;
+  const { data } = await supabase.from("profile_channels").select("channel_id").eq("profile_id", userId);
+  const set = new Set((data || []).map((r) => r.channel_id));
+  myChCache.set(userId, { at: Date.now(), set });
+  return set;
+}
+export const invalidateMyChannels = (userId) => (userId ? myChCache.delete(userId) : myChCache.clear());
+/** Gestor/administrador: só os canais marcados para ele (sem marcação = todos). Conversa sem canal continua visível. */
+export const ownerCanSee = (c, myChannels) => !c.channelId || !myChannels.size || myChannels.has(c.channelId);
+
 export async function listConversations(accountId, scope) {
   // Cópias: a rota acrescenta campos (ex.: online) e não pode mexer na lista guardada
   const all = (await loadAllConversations(accountId)).map((c) => ({ ...c }));
-  if (!scope || scope.role !== "agent") return all;
+  if (!scope) return all;
+  if (scope.role !== "agent") {
+    if (!scope.userId || scope.superAdmin) return all;
+    const mine = await getMyChannels(scope.userId);
+    return mine.size ? all.filter((c) => ownerCanSee(c, mine)) : all;
+  }
   const access = await getAgentAccess(accountId, scope.userId, scope.departmentIds);
   return all.filter((c) => canAgentSee(c, access));
 }
@@ -896,6 +916,8 @@ export async function getConversationForList(accountId, id, scope) {
   if (scope && scope.role === "agent") {
     const access = await getAgentAccess(accountId, scope.userId, scope.departmentIds);
     if (!canAgentSee(named, access)) return null;
+  } else if (scope && scope.userId && !scope.superAdmin) {
+    if (!ownerCanSee(named, await getMyChannels(scope.userId))) return null;
   }
   return named;
 }
@@ -2385,6 +2407,7 @@ export async function getProfilePermissions(accountId, profileId) {
 }
 
 export async function setProfilePermissions(accountId, profileId, { channelIds, departmentIds, groupIds }) {
+  invalidateMyChannels(profileId);
   if (Array.isArray(channelIds)) {
     await supabase.from("profile_channels").delete().eq("profile_id", profileId);
     if (channelIds.length) {

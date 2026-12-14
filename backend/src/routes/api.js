@@ -87,6 +87,8 @@ import {
   getFlowStats,
   getAgentAccess,
   canAgentSee,
+  getMyChannels,
+  ownerCanSee,
   getProfilePermissions,
   setProfilePermissions,
   listGroups,
@@ -206,6 +208,10 @@ async function assertConversationAccess(req, res, conversation) {
       res.status(403).json({ error: "Você não tem acesso a esta conversa." });
       return false;
     }
+  } else if (!req.isSuperAdmin && !ownerCanSee(conversation, await getMyChannels(req.userId))) {
+    // Gestor que escolheu não ver este canal
+    res.status(403).json({ error: "Você não tem acesso a esta conversa." });
+    return false;
   }
   return true;
 }
@@ -317,6 +323,7 @@ router.get("/access-logs", requireOwner, async (req, res) => {
 
 router.get("/conversations/:id/audit", requireOwner, async (req, res) => {
   try {
+    if (!(await assertConversationAccess(req, res, await getConversation(req.accountId, req.params.id)))) return;
     res.json(await listConversationAudit(req.accountId, req.params.id));
   } catch (err) {
     res.status(500).json({ error: /message_audit/.test(err.message) ? "Rode a migration 024 no Supabase." : err.message });
@@ -774,7 +781,7 @@ router.post("/channels/:id/permissions", requireOwner, async (req, res) => {
 // ---------- Conversas ----------
 
 router.get("/conversations", async (req, res) => {
-  const scope = { role: req.isSuperAdmin ? "owner" : req.role, departmentIds: req.departmentIds, userId: req.userId };
+  const scope = { role: req.isSuperAdmin ? "owner" : req.role, departmentIds: req.departmentIds, userId: req.userId, superAdmin: !!req.isSuperAdmin };
   const conversations = await listConversations(req.accountId, scope);
   // Bolinha verde só para quem está online de verdade (presença do WhatsApp)
   const onlineByChannel = new Map();
@@ -790,7 +797,7 @@ router.get("/conversations", async (req, res) => {
 // em vez de baixar a lista inteira de novo.
 router.get("/conversations/:id/summary", async (req, res) => {
   try {
-    const scope = { role: req.isSuperAdmin ? "owner" : req.role, departmentIds: req.departmentIds, userId: req.userId };
+    const scope = { role: req.isSuperAdmin ? "owner" : req.role, departmentIds: req.departmentIds, userId: req.userId, superAdmin: !!req.isSuperAdmin };
     const c = await getConversationForList(req.accountId, req.params.id, scope);
     if (!c) return res.status(404).json({ error: "Conversa não encontrada." });
     if (c.platform === "whatsapp" && !c.isGroup && c.channelId) c.online = getOnlineJids(c.channelId).has(c.externalId);
@@ -1398,10 +1405,12 @@ router.post("/conversations/:id/labels", async (req, res) => {
 
 // Notas internas de uma conversa
 router.get("/conversations/:id/notes", async (req, res) => {
+  if (!(await assertConversationAccess(req, res, await getConversation(req.accountId, req.params.id)))) return;
   res.json(await listNotes(req.accountId, req.params.id));
 });
 
 router.post("/conversations/:id/notes", async (req, res) => {
+  if (!(await assertConversationAccess(req, res, await getConversation(req.accountId, req.params.id)))) return;
   const { content } = req.body;
   if (!content) return res.status(400).json({ error: "content é obrigatório" });
   res.json(await addNote({ accountId: req.accountId, conversationId: req.params.id, content }));

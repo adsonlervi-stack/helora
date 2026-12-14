@@ -728,7 +728,12 @@ function PermissionPicker({ value, onChange, opts, role }) {
     </div>
   );
   if (role === "owner") {
-    return <div className="perm-owner">Gestor vê todos os canais, setores e grupos da empresa e pode criar canais e usuários.</div>;
+    return (
+      <div className="perm-picker">
+        <div className="perm-owner">Gestor vê todos os setores e grupos da empresa e pode criar canais e usuários. Abaixo, escolha os canais em que ele vê as conversas.</div>
+        <Block title="Canais" hint="Nenhum marcado = vê as conversas de todos os canais. Marcando, vê só as dos canais marcados." items={opts.channels} k="channelIds" label={(c) => c.name || c.platform} />
+      </div>
+    );
   }
   return (
     <div className="perm-picker">
@@ -758,7 +763,7 @@ function NewMemberForm({ onCreated }) {
         email: form.email.trim(),
         password: form.password || undefined,
         role: form.role,
-        ...(form.role === "agent" ? perms : {})
+        ...(form.role === "agent" ? perms : { channelIds: perms.channelIds || [] })
       });
       setPerms({ channelIds: [], departmentIds: [], groupIds: [] });
       setMsg({
@@ -800,7 +805,7 @@ function NewMemberForm({ onCreated }) {
               </select>
             </Row>
           </Group>
-          {form.role === "agent" && <div className="me-section"><div className="me-label">O que ele vê</div><div className="me-perms"><PermissionPicker value={perms} onChange={setPerms} opts={opts} role={form.role} /></div></div>}
+          <div className="me-section"><div className="me-label">O que ele vê</div><div className="me-perms"><PermissionPicker value={perms} onChange={setPerms} opts={opts} role={form.role} /></div></div>
         </Sheet>
       )}
     </>
@@ -842,7 +847,7 @@ function MemberEditor({ member, onClose, onSaved }) {
       width={600}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Fechar</Button>
-        <Button disabled={busy || !name.trim()} onClick={() => run(() => updateTeamMemberApi(member.id, { name, role, ...(role === "agent" ? perms : {}) }), "Dados salvos.", true)}>{busy ? "Salvando…" : "Salvar"}</Button>
+        <Button disabled={busy || !name.trim()} onClick={() => run(() => updateTeamMemberApi(member.id, { name, role, ...(role === "agent" ? perms : { channelIds: perms.channelIds || [] }) }), "Dados salvos.", true)}>{busy ? "Salvando…" : "Salvar"}</Button>
       </>}
     >
       {msg && msg.text && <div className={`admin-feedback ${msg.type}`} style={{ marginBottom: 12 }}>{msg.text}</div>}
@@ -855,7 +860,7 @@ function MemberEditor({ member, onClose, onSaved }) {
           </select>
         </Row>
       </Group>
-      {role === "agent" && <div className="me-section"><div className="me-label">O que ele vê</div><div className="me-perms"><PermissionPicker value={perms} onChange={setPerms} opts={opts} role={role} /></div></div>}
+      <div className="me-section"><div className="me-label">O que ele vê</div><div className="me-perms"><PermissionPicker value={perms} onChange={setPerms} opts={opts} role={role} /></div></div>
       <div className="me-section">
         <div className="me-label">Trocar senha</div>
         <div className="me-inline">
@@ -922,7 +927,7 @@ function TeamTab({ canManage, profile }) {
                 </span>
                 {member.email && <span className="team-member-email">{member.email}</span>}
                 <span className="team-channels" title="Canais que esta pessoa acessa">
-                  {member.role !== "agent" || !(member.channelIds || []).length
+                  {!(member.channelIds || []).length
                     ? <span className="team-ch all">Todos os canais</span>
                     : member.channelIds.map((id) => <span key={id} className="team-ch">{chName(id)}</span>)}
                 </span>
