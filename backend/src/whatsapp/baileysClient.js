@@ -170,6 +170,16 @@ setInterval(() => {
 }, 60 * 1000).unref?.();
 process.once("SIGINT", () => shutdown("SIGINT"));
 
+// Mesma pessoa em duas conversas (uma pelo número, outra pelo ID interno "@lid" que o WhatsApp
+// passou a usar): a cada 10 min junta as duplicadas de cada número conectado, um por vez.
+setInterval(async () => {
+  if (shuttingDown) return;
+  for (const [id, c] of [...connections]) {
+    if (c.stopped || c.status !== "connected" || !c.accountId) continue;
+    try { await mergeDuplicateConversations(c.accountId, id); } catch (e) { console.error("[Mesclar]", e?.message); }
+  }
+}, 10 * 60 * 1000).unref?.();
+
 const MEDIA_TYPE_MAP = {
   imageMessage: "image",
   videoMessage: "video",

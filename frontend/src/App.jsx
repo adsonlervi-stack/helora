@@ -1,6 +1,6 @@
 import PageLoader from "./components/PageLoader.jsx";
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { loadMuted, isMuted } from "./muted.js";
+import { loadMuted, isMuted, useMuted } from "./muted.js";
 import IconRail from "./components/IconRail.jsx";
 import BottomTabBar from "./components/BottomTabBar.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -58,6 +58,18 @@ export default function App() {
     if (fromUrl) return fromUrl;
     return q.get("secao") === "financeiro" ? "finance" : q.get("c") ? "conversations" : "home";
   });
+  // Acabou de entrar com login e senha: sempre começa na página Início
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    try {
+      const t = Number(localStorage.getItem("helora_go_home") || 0);
+      if (t && Date.now() - t < 120000) {
+        localStorage.removeItem("helora_go_home");
+        setSection("home");
+        window.history.replaceState(null, "", pathFor("home"));
+      }
+    } catch {}
+  }, [session?.user?.id]);
   // Cada aba tem seu endereço (?aba=crm): dá para abrir em nova guia e usar o voltar do navegador
   useEffect(() => {
     const on = () => { const a = sectionFromUrl(); if (a) setSection(a); };
@@ -364,7 +376,17 @@ export default function App() {
     };
   }, [session, profile, refreshConversations, refreshOneConversation]);
 
-  const unreadTotal = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
+  // Contador de não lidas: só o que aparece nas abas (Ativos, Pendentes, Grupos).
+  // Conversa fechada, silenciada ou de outro atendente (sem "Ver de todos") não conta.
+  useMuted();
+  const unreadTotal = conversations.reduce((sum, c) => {
+    if (!c.unread || c.status === "resolved" || isMuted(c.id)) return sum;
+    let viewAll = false;
+    try { viewAll = localStorage.getItem("helora_view_all") === "1"; } catch {}
+    const mgr = profile?.role === "owner" || profile?.isSuperAdmin;
+    const visible = c.isGroup || !c.assignedAgentId || c.assignedAgentId === session?.user?.id || (mgr && viewAll);
+    return visible ? sum + c.unread : sum;
+  }, 0);
   // Contador na aba do navegador: "(3) Helora" e bolinha vermelha no ícone
   useEffect(() => {
     try { window.dispatchEvent(new CustomEvent("helora:unread", { detail: unreadTotal })); } catch {}

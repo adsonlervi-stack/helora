@@ -112,6 +112,7 @@ import {
   getCannedResponse,
   checkChannelLimit,
   getAccountSettings,
+  listCloseReasons, getCloseReason, createCloseReason, updateCloseReason, deleteCloseReason, setConversationCloseInfo,
   updateAccountSettings,
   updateMyName,
   updateMyPrefs,
@@ -1270,10 +1271,30 @@ router.post("/conversations/:id/status", async (req, res) => {
   const before = await getConversation(req.accountId, req.params.id);
   if (!(await assertConversationAccess(req, res, before))) return;
 
+  // Motivo de fechamento: obrigatório quando a empresa tem motivos ativos e a opção está ligada
+  let reason = null;
+  if (status === "resolved" && before.status !== "resolved" && !before.isGroup) {
+    const settings = await getAccountSettings(req.accountId).catch(() => ({}));
+    const active = (await listCloseReasons(req.accountId).catch(() => [])).filter((r) => r.active);
+    if (req.body?.closeReasonId) reason = active.find((r) => r.id === req.body.closeReasonId) || null;
+    if (!reason && active.length && settings.requireCloseReason !== false) {
+      return res.status(400).json({ error: "Escolha o motivo de fechamento para encerrar." });
+    }
+  }
+
   const conversation = await updateConversation(req.accountId, req.params.id, { status });
   if (before.status !== status) {
+    if (status === "resolved") await setConversationCloseInfo(req.accountId, req.params.id, reason?.id, req.body?.closeNote).catch(() => {});
+    const note = String(req.body?.closeNote || "").trim();
     await logConversationEvent(req.accountId, req.params.id, status === "resolved" ? "closed" : "reopened",
-      status === "resolved" ? `Conversa encerrada por ${req.userName || "atendente"}` : `Conversa reaberta por ${req.userName || "atendente"}`, req.userName);
+      status === "resolved"
+        ? `Conversa encerrada por ${req.userName || "atendente"}${reason ? ` · Motivo: ${reason.name}` : ""}${note ? ` · ${note.slice(0, 200)}` : ""}`
+        : `Conversa reaberta por ${req.userName || "atendente"}`, req.userName);
+  }
+  // Mensagem de fechamento do motivo (antes da pesquisa)
+  if (reason?.closingMessage && status === "resolved" && before.status !== "resolved") {
+    try { await sendTextToConversation(req.accountId, conversation, reason.closingMessage, { senderName: req.userName, sign: false }); }
+    catch (err) { console.error("[Fechamento] Falha ao enviar mensagem do motivo:", err.message); }
   }
 
   // Dispara a pesquisa de satisfação só quando a conversa vira "resolvida"
@@ -1310,6 +1331,23 @@ router.post("/conversations/:id/status", async (req, res) => {
   }
 
   res.json(conversation);
+});
+
+// ---------- Motivos de fechamento ----------
+router.get("/close-reasons", async (req, res) => {
+  try { res.json(await listCloseReasons(req.accountId)); } catch (err) { res.status(500).json({ error: err.message }); }
+});
+router.post("/close-reasons", async (req, res) => {
+  if (!isMgr(req)) return res.status(403).json({ error: "Só o gestor cadastra motivos." });
+  try { res.json(await createCloseReason(req.accountId, req.body || {})); } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+router.patch("/close-reasons/:id", async (req, res) => {
+  if (!isMgr(req)) return res.status(403).json({ error: "Só o gestor altera motivos." });
+  try { res.json(await updateCloseReason(req.accountId, req.params.id, req.body || {})); } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+router.delete("/close-reasons/:id", async (req, res) => {
+  if (!isMgr(req)) return res.status(403).json({ error: "Só o gestor apaga motivos." });
+  try { await deleteCloseReason(req.accountId, req.params.id); res.json({ ok: true }); } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
 
 router.post("/conversations/:id/priority", async (req, res) => {

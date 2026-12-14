@@ -154,8 +154,12 @@ export const forwardMessageApi = (messageId, conversationIds) =>
   api.post(`/messages/${messageId}/forward`, { conversationIds }).then((r) => r.data);
 export const setConversationMode = (id, mode) =>
   api.post(`/conversations/${id}/mode`, { mode }).then((r) => r.data);
-export const setConversationStatus = (id, status, csat) =>
-  api.post(`/conversations/${id}/status`, { status, ...(csat === false ? { csat: false } : {}) }).then((r) => r.data);
+export const setConversationStatus = (id, status, csat, close = {}) =>
+  api.post(`/conversations/${id}/status`, { status, ...(csat === false ? { csat: false } : {}), ...(close.reasonId ? { closeReasonId: close.reasonId } : {}), ...(close.note ? { closeNote: close.note } : {}) }).then((r) => r.data);
+export const getCloseReasons = () => api.get("/close-reasons").then((r) => r.data);
+export const createCloseReasonApi = (b) => api.post("/close-reasons", b).then((r) => r.data);
+export const updateCloseReasonApi = (id, b) => api.patch(`/close-reasons/${id}`, b).then((r) => r.data);
+export const deleteCloseReasonApi = (id) => api.delete(`/close-reasons/${id}`).then((r) => r.data);
 export const setConversationPriority = (id, priority) =>
   api.post(`/conversations/${id}/priority`, { priority }).then((r) => r.data);
 export const setConversationLabels = (id, labelIds) =>
