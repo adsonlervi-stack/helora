@@ -626,5 +626,3 @@ export const waTemplates = {
   convChannel: (convId) => api.get(`/wa/conversations/${convId}/cloud`).then((r) => r.data).catch(() => ({ channelId: null })),
   send: (convId, d) => api.post(`/wa/conversations/${convId}/template`, d).then((r) => r.data)
 };
-
-export const transcribeMessageApi = (id) => api.post(`/messages/${id}/transcribe`).then((r) => r.data);

@@ -49,8 +49,7 @@ function DocCard({ message }) {
 import {
   getCannedResponses, getDepartments, getTeam, getConversationChannelStatus, sendTypingApi, getPresenceApi,
   getStickersApi, sendStickerApi, createScheduledMessageApi, getScheduledMessages, cancelScheduledMessageApi, getContactsPage,
-  createCannedResponseApi, removeCannedResponse,
-  transcribeMessageApi,
+  createCannedResponseApi, removeCannedResponse
 } from "../api.js";
 
 // Cor fixa por pessoa no grupo (igual WhatsApp)
@@ -155,26 +154,6 @@ function AudioPlayer({ src, out }) {
           <button type="button" className="aud-speed" onClick={cycle} title="Velocidade">{String(speed).replace(".", ",")}x</button>
         </>
       )}
-    </div>
-  );
-}
-
-/** Botão "Transcrever" abaixo do áudio; o texto fica guardado na mensagem. */
-function Transcript({ message }) {
-  const [text, setText] = useState(message.extra?.transcript || "");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  useEffect(() => { setText(message.extra?.transcript || ""); }, [message.id, message.extra?.transcript]);
-  if (text) return <div className="aud-tr"><span className="aud-tr-t">Transcrição</span>{text}</div>;
-  return (
-    <div className="aud-tr-row">
-      <button type="button" className="aud-tr-btn" disabled={busy} onClick={async () => {
-        setBusy(true); setErr("");
-        try { const r = await transcribeMessageApi(message.id); setText(r.transcript || ""); }
-        catch (e) { setErr(e.response?.data?.error || "Não deu para transcrever."); }
-        setBusy(false);
-      }}>{busy ? "Transcrevendo…" : "Transcrever"}</button>
-      {err && <span className="aud-tr-err">{err}</span>}
     </div>
   );
 }
@@ -406,7 +385,7 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
             {!message.mediaUrl && message.extra?.pendingMedia && <PendingMedia message={message} onDownload={onDownload} />}
             {message.mediaUrl && isSticker && <img src={message.mediaUrl} alt="Figurinha" className="bubble-sticker" loading="lazy" />}
             {message.mediaUrl && message.mediaType === "video" && <video src={message.mediaUrl} controls className="bubble-media-video" />}
-            {message.mediaUrl && message.mediaType === "audio" && <><AudioPlayer src={message.mediaUrl} out={message.direction === "out"} /><Transcript message={message} /></>}
+            {message.mediaUrl && message.mediaType === "audio" && <AudioPlayer src={message.mediaUrl} out={message.direction === "out"} />}
             {message.mediaUrl && message.mediaType === "document" && (
               <DocCard message={message} />
             )}

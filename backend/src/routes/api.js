@@ -1530,23 +1530,6 @@ router.get("/conversations/:id/channel-status", async (req, res) => {
 });
 
 // Baixar sob demanda uma foto/vídeo/documento recebido
-// Transcrever áudio: guarda o texto na própria mensagem (não paga de novo se abrir outra vez)
-router.post("/messages/:id/transcribe", async (req, res) => {
-  try {
-    const message = await getMessageById(req.accountId, req.params.id);
-    if (!message) return res.status(404).json({ error: "Mensagem não encontrada." });
-    if (!(await assertConversationAccess(req, res, await getConversation(req.accountId, message.conversationId)))) return;
-    if (message.mediaType !== "audio" || !message.mediaUrl) return res.status(400).json({ error: "Esta mensagem não é um áudio." });
-    if (message.extra?.transcript) return res.json({ transcript: message.extra.transcript });
-    const { transcribeAudio, transcriptionConfigured } = await import("../aiClient.js");
-    if (!transcriptionConfigured()) return res.status(400).json({ error: "Transcrição ainda não está ligada no servidor (falta a chave da OpenAI)." });
-    const text = String((await transcribeAudio(message.mediaUrl)) || "").trim();
-    if (!text) return res.status(422).json({ error: "Não deu para entender o áudio." });
-    await updateMessageFields(req.accountId, message.id, { extra: { ...(message.extra || {}), transcript: text, transcribedBy: req.userName || null } });
-    res.json({ transcript: text });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
 router.post("/messages/:id/download", async (req, res) => {
   const message = await getMessageById(req.accountId, req.params.id);
   if (!message) return res.status(404).json({ error: "Mensagem não encontrada." });
