@@ -1,6 +1,6 @@
 import PageLoader from "./components/PageLoader.jsx";
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { loadMuted, isMuted } from "./muted.js";
+import { loadMuted, isMuted, useMuted } from "./muted.js";
 import IconRail from "./components/IconRail.jsx";
 import BottomTabBar from "./components/BottomTabBar.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -364,7 +364,17 @@ export default function App() {
     };
   }, [session, profile, refreshConversations, refreshOneConversation]);
 
-  const unreadTotal = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
+  // Contador de não lidas: só o que aparece nas abas (Ativos, Pendentes, Grupos).
+  // Conversa fechada, silenciada ou de outro atendente (sem "Ver de todos") não conta.
+  useMuted();
+  const unreadTotal = conversations.reduce((sum, c) => {
+    if (!c.unread || c.status === "resolved" || isMuted(c.id)) return sum;
+    let viewAll = false;
+    try { viewAll = localStorage.getItem("helora_view_all") === "1"; } catch {}
+    const mgr = profile?.role === "owner" || profile?.isSuperAdmin;
+    const visible = c.isGroup || !c.assignedAgentId || c.assignedAgentId === session?.user?.id || (mgr && viewAll);
+    return visible ? sum + c.unread : sum;
+  }, 0);
   // Contador na aba do navegador: "(3) Helora" e bolinha vermelha no ícone
   useEffect(() => {
     try { window.dispatchEvent(new CustomEvent("helora:unread", { detail: unreadTotal })); } catch {}
