@@ -880,20 +880,28 @@ async function loadAllConversations(accountId) {
 }
 setInterval(() => { const n = Date.now(); for (const [k, v] of convListCache) if (n - v.at > 60e3) convListCache.delete(k); }, 60e3).unref?.();
 
-/** Canais que um usuário escolheu ver (vazio = todos). Vale também para gestor/administrador. */
-const myChCache = new Map(); // userId -> { at, set }
+/** Canais e grupos que um usuário escolheu ver (vazio = todos). Vale também para gestor/administrador. */
+const myChCache = new Map(); // userId -> { at, set } (a Set guarda também .groups)
 export async function getMyChannels(userId) {
-  if (!userId) return new Set();
+  if (!userId) { const e = new Set(); e.groups = new Set(); return e; }
   const hit = myChCache.get(userId);
   if (hit && Date.now() - hit.at < 20000) return hit.set;
-  const { data } = await supabase.from("profile_channels").select("channel_id").eq("profile_id", userId);
-  const set = new Set((data || []).map((r) => r.channel_id));
+  const [ch, gr] = await Promise.all([
+    supabase.from("profile_channels").select("channel_id").eq("profile_id", userId),
+    supabase.from("group_permissions").select("conversation_id").eq("profile_id", userId)
+  ]);
+  const set = new Set((ch.data || []).map((r) => r.channel_id));
+  set.groups = new Set((gr.data || []).map((r) => r.conversation_id));
   myChCache.set(userId, { at: Date.now(), set });
   return set;
 }
 export const invalidateMyChannels = (userId) => (userId ? myChCache.delete(userId) : myChCache.clear());
-/** Gestor/administrador: só os canais marcados para ele (sem marcação = todos). Conversa sem canal continua visível. */
-export const ownerCanSee = (c, myChannels) => !c.channelId || !myChannels.size || myChannels.has(c.channelId);
+/** Gestor/administrador: só os canais e grupos marcados para ele (sem marcação = todos). Conversa sem canal continua visível. */
+export const ownerCanSee = (c, mine) => {
+  if (c.channelId && mine.size && !mine.has(c.channelId)) return false;
+  if (c.isGroup && mine.groups?.size && !mine.groups.has(c.id)) return false;
+  return true;
+};
 
 export async function listConversations(accountId, scope) {
   // Cópias: a rota acrescenta campos (ex.: online) e não pode mexer na lista guardada
@@ -902,7 +910,7 @@ export async function listConversations(accountId, scope) {
   if (scope.role !== "agent") {
     if (!scope.userId || scope.superAdmin) return all;
     const mine = await getMyChannels(scope.userId);
-    return mine.size ? all.filter((c) => ownerCanSee(c, mine)) : all;
+    return mine.size || mine.groups?.size ? all.filter((c) => ownerCanSee(c, mine)) : all;
   }
   const access = await getAgentAccess(accountId, scope.userId, scope.departmentIds);
   return all.filter((c) => canAgentSee(c, access));

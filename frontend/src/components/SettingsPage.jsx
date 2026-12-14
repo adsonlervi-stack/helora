@@ -730,8 +730,9 @@ function PermissionPicker({ value, onChange, opts, role }) {
   if (role === "owner") {
     return (
       <div className="perm-picker">
-        <div className="perm-owner">Gestor vê todos os setores e grupos da empresa e pode criar canais e usuários. Abaixo, escolha os canais em que ele vê as conversas.</div>
+        <div className="perm-owner">Gestor vê todos os setores da empresa e pode criar canais e usuários. Abaixo, escolha os canais e os grupos de WhatsApp que ele vê.</div>
         <Block title="Canais" hint="Nenhum marcado = vê as conversas de todos os canais. Marcando, vê só as dos canais marcados." items={opts.channels} k="channelIds" label={(c) => c.name || c.platform} />
+        <Block title="Grupos de WhatsApp" hint="Nenhum marcado = vê todos os grupos. Marcando, vê só os grupos marcados." items={opts.groups} k="groupIds" label={(g) => g.name || "Grupo"} />
       </div>
     );
   }
@@ -763,7 +764,7 @@ function NewMemberForm({ onCreated }) {
         email: form.email.trim(),
         password: form.password || undefined,
         role: form.role,
-        ...(form.role === "agent" ? perms : { channelIds: perms.channelIds || [] })
+        ...(form.role === "agent" ? perms : { channelIds: perms.channelIds || [], groupIds: perms.groupIds || [] })
       });
       setPerms({ channelIds: [], departmentIds: [], groupIds: [] });
       setMsg({
@@ -847,7 +848,7 @@ function MemberEditor({ member, onClose, onSaved }) {
       width={600}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Fechar</Button>
-        <Button disabled={busy || !name.trim()} onClick={() => run(() => updateTeamMemberApi(member.id, { name, role, ...(role === "agent" ? perms : { channelIds: perms.channelIds || [] }) }), "Dados salvos.", true)}>{busy ? "Salvando…" : "Salvar"}</Button>
+        <Button disabled={busy || !name.trim()} onClick={() => run(() => updateTeamMemberApi(member.id, { name, role, ...(role === "agent" ? perms : { channelIds: perms.channelIds || [], groupIds: perms.groupIds || [] }) }), "Dados salvos.", true)}>{busy ? "Salvando…" : "Salvar"}</Button>
       </>}
     >
       {msg && msg.text && <div className={`admin-feedback ${msg.type}`} style={{ marginBottom: 12 }}>{msg.text}</div>}
