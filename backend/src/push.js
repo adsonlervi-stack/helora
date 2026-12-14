@@ -1,6 +1,6 @@
 import webpush from "web-push";
 import { Router } from "express";
-import { supabase } from "./config/db.js";
+import { supabase, getConversation, getAgentAccess, canAgentSee, getMyChannels, ownerCanSee } from "./config/db.js";
 import { requireAuth } from "./middleware/auth.js";
 
 /**
@@ -56,6 +56,24 @@ export async function pushIncoming(accountId, conversationId, preview) {
         ids = (profs || []).filter((p) => p.role === "owner" || inDep.has(p.id)).map((p) => p.id);
       }
       users = ids;
+    }
+    // Só avisa quem pode ver a conversa (canais, setores e grupos liberados para cada pessoa)
+    if (users.length) {
+      const full = await getConversation(accountId, conversationId);
+      const { data: profs } = await supabase.from("profiles").select("id, role, is_super_admin").in("id", users);
+      const { data: deps } = await supabase.from("profile_departments").select("profile_id, department_id").in("profile_id", users);
+      const depOf = {};
+      for (const r of deps || []) (depOf[r.profile_id] ||= []).push(r.department_id);
+      const allowed = [];
+      for (const p of profs || []) {
+        if (p.is_super_admin) { allowed.push(p.id); continue; }
+        if (p.role === "agent") {
+          const access = await getAgentAccess(accountId, p.id, depOf[p.id] || []);
+          // Conversa atribuída a ele continua avisando, desde que o canal seja dele
+          if (canAgentSee(full, access)) allowed.push(p.id);
+        } else if (ownerCanSee(full, await getMyChannels(p.id))) allowed.push(p.id);
+      }
+      users = allowed;
     }
     if (users.length) {
       const { data: m } = await supabase.from("account_integrations").select("provider, config").eq("account_id", accountId).in("provider", users.map((u) => `muted_${u}`));
