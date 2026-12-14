@@ -228,7 +228,7 @@ function liveSock(channelId) {
  * põe a conversa em modo atendente, para o bot não responder o cliente.
  */
 async function handleOwnPhoneMessage(accountId, channelId, msg) {
-  const jid = msg.key.remoteJid;
+  let jid = cleanJid(msg.key.remoteJid);
   if (!jid || jid === "status@broadcast" || jid.endsWith("@newsletter") || jid.endsWith("@broadcast")) return;
   const ts = Number(msg.messageTimestamp?.low ?? msg.messageTimestamp ?? 0) * 1000;
   // Até 7 dias: o WhatsApp entrega depois o que foi enviado pelo celular enquanto o Helora estava fora do ar
@@ -245,15 +245,19 @@ async function handleOwnPhoneMessage(accountId, channelId, msg) {
   if (!text && !mediaType) return;
 
   const isGroup = jid.endsWith("@g.us");
-  const pnJid = [msg.key.remoteJidAlt, jid].find((j) => j && /@s\.whatsapp\.net$/.test(j)) || "";
+  // ID interno (@lid): tenta descobrir o número real, para cair na conversa do cliente (e não criar uma com o código)
+  let pnJid = [msg.key.remoteJidAlt, jid].map(cleanJid).find(isPn) || "";
+  if (!pnJid && !isGroup && isLid(jid)) pnJid = await resolvePnJid(connections.get(channelId)?.sock, jid, { msg }).catch(() => "") || "";
+  const lidJid = isLid(jid) ? jid : "";
+  if (pnJid && lidJid) jid = pnJid;
   const phone = pnJid.split("@")[0].split(":")[0];
   const conversation = await findOrCreateConversation({
     accountId,
     platform: "whatsapp",
     externalId: jid,
-    altExternalIds: isGroup ? [] : [pnJid].filter((j) => j && j !== jid),
+    altExternalIds: isGroup ? [] : [pnJid, lidJid].filter((j) => j && j !== jid),
     phone: !isGroup && /^\d{10,15}$/.test(phone) ? phone : null,
-    name: isGroup ? jid : /^\d{10,15}$/.test(phone) ? `+${phone}` : jid,
+    name: isGroup ? jid : /^\d{10,15}$/.test(phone) ? `+${phone}` : "Contato (número não identificado)",
     channelId
   });
   if (await getMessageByWhatsAppId(accountId, msg.key.id).catch(() => null)) return;
@@ -1065,7 +1069,12 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         const cfg = await getCallSettings(accountId, channelId);
         if (!cfg || cfg.accept !== false) continue;
         await sock.rejectCall(c.id, c.from).catch(() => {});
-        if (cfg.message?.trim()) await sock.sendMessage(c.from, { text: cfg.message.trim() }).catch(() => {});
+        // Quem ligou: a ligação vem com o ID interno (@lid, às vezes com ":aparelho").
+        // Descobre o número real para a resposta cair na conversa certa do cliente.
+        const fromClean = cleanJid(c.from);
+        const pn = [c.callerPn, c.fromPn].map(cleanJid).find(isPn) || (await resolvePnJid(sock, fromClean)) || "";
+        const target = pn || fromClean;
+        if (cfg.message?.trim()) await sock.sendMessage(target, { text: cfg.message.trim() }).catch(() => {});
       } catch {}
     }
   });
