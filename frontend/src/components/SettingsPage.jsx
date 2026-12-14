@@ -16,10 +16,11 @@ import {
   Pencil,
   Plus,
   KeyRound,
-  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon, Database, Headphones, ShoppingCart, SlidersHorizontal, Settings as SettingsIcon, Zap, RefreshCw, MoreVertical } from "lucide-react";
+  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon, Database, Headphones, ShoppingCart, SlidersHorizontal, Settings as SettingsIcon, Zap, RefreshCw, MoreVertical, Flag } from "lucide-react";
 import { SpecialHoursTab } from "./Away.jsx";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
 import KeywordRoutesTab from "./KeywordRoutesTab.jsx";
+import CloseReasonsTab from "./CloseReasonsTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
 import { AwayButton, OnlineDot, presenceApi } from "./Away.jsx";
 import { Sheet, Group, Row, Button } from "./ui.jsx";
@@ -101,6 +102,7 @@ const CARDS = [
   { key: "goals", group: "vnd", label: "Meta de vendas", desc: "Metas de vendas em valor e quantidade, medidas pelo CRM", icon: Target, ownerOnly: true },
   { key: "access", group: "adv", label: "Log de acessos", desc: "Quem entrou no sistema, quando e de onde (IP)", icon: History },
   { key: "labels", group: "atd", label: "Etiquetas", desc: "Configurar as etiquetas das conversas", icon: Tag },
+  { key: "closereasons", group: "atd", label: "Motivos de fechamento", desc: "Motivo obrigatório ao encerrar e pesquisa de satisfação", icon: Flag },
   { key: "departments", group: "cad", label: "Setores", desc: "Cadastro de setores e filas de atendimento", icon: Building2 },
   {
     key: "team",
@@ -131,7 +133,7 @@ const CARDS = [
 
 const CFG_GROUPS = [
   { key: "cad", label: "Cadastros", icon: Database, order: ["devices", "departments", "team", "perms", "attendance", "special"] },
-  { key: "atd", label: "Atendimento", icon: Headphones, order: ["canned", "auto", "labels", "keywords", "scheduled", "notify"] },
+  { key: "atd", label: "Atendimento", icon: Headphones, order: ["canned", "auto", "labels", "closereasons", "keywords", "scheduled", "notify"] },
   { key: "vnd", label: "Vendas", icon: ShoppingCart, order: ["goals"] },
   { key: "adv", label: "Avançado", icon: SlidersHorizontal, order: ["aiagents", "api", "access"] }
 ];
@@ -207,6 +209,7 @@ export default function SettingsPage({ onGoToChannels, canManage = false, apiEna
       {tab === "attendance" && canManage && <AttendanceTab />}
       {tab === "notify" && <NotifyTab />}
       {tab === "labels" && <LabelsTab />}
+      {tab === "closereasons" && <CloseReasonsTab canManage={canManage} />}
       {tab === "perms" && canManage && <AgentTabsTab />}
       {tab === "goals" && canManage && <GoalsTab />}
       {tab === "access" && canManage && <AccessTab />}

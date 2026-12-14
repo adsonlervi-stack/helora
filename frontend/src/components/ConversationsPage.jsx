@@ -3,6 +3,7 @@ import React, { useRef, useCallback, useEffect, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
 import ChatWindow from "./ChatWindow.jsx";
 import NewConversationModal from "./NewConversationModal.jsx";
+import CloseConversationModal from "./CloseConversationModal.jsx";
 import {
   getConversationMessages,
   cachedMessages,
@@ -10,6 +11,7 @@ import {
   setConversationMode,
   setConversationStatus,
   getAccountSettingsApi,
+  getCloseReasons,
   setConversationPriority,
   setConversationLabels,
   setConversationDepartment,
@@ -241,14 +243,26 @@ export default function ConversationsPage({
   const handleSetMode = (mode) => optimistic({ mode }, (id) => setConversationMode(id, mode));
 
   const csatOnRef = useRef(null);
-  useEffect(() => { getAccountSettingsApi().then((s) => { csatOnRef.current = s?.csatEnabled !== false; }).catch(() => {}); }, []);
+  const settingsRef = useRef({});
+  const [closeReasons, setCloseReasons] = useState([]);
+  useEffect(() => {
+    getAccountSettingsApi().then((s) => { csatOnRef.current = s?.csatEnabled !== false; settingsRef.current = s || {}; }).catch(() => {});
+    getCloseReasons().then(setCloseReasons).catch(() => {});
+  }, []);
+  // Encerrar: abre o modal de motivo + pesquisa; os outros status vão direto
+  const [closing, setClosing] = useState(null); // conversa sendo encerrada
   const handleSetStatus = async (status) => {
-    let csat;
     const conv = conversations.find((c) => c.id === selectedId);
-    if (status === "resolved" && csatOnRef.current && conv && !conv.isGroup) {
-      csat = await askConfirm("Enviar a pesquisa de satisfação (nota de 1 a 5) para o cliente?\n\nPara desligar de vez: Configurações → Atendimento → Pesquisa de satisfação.", { title: "Fechar conversa", okText: "Fechar e enviar", cancelText: "Fechar sem pesquisa" });
+    if (status === "resolved" && conv) {
+      getCloseReasons().then(setCloseReasons).catch(() => {});
+      setClosing(conv);
+      return;
     }
-    return optimistic({ status }, (id) => setConversationStatus(id, status, csat === false ? false : undefined));
+    return optimistic({ status }, (id) => setConversationStatus(id, status));
+  };
+  const confirmClose = ({ reasonId, note, csat }) => {
+    setClosing(null);
+    return optimistic({ status: "resolved" }, (id) => setConversationStatus(id, "resolved", csat === false ? false : undefined, { reasonId, note }));
   };
 
   const handleSetPriority = async (priority) => {
@@ -343,6 +357,16 @@ export default function ConversationsPage({
         className={selectedId ? "visible-mobile" : ""}
       />
       {toast && <div className="app-toast">{toast}</div>}
+      {closing && (
+        <CloseConversationModal
+          conversation={closing}
+          reasons={closeReasons}
+          required={settingsRef.current?.requireCloseReason !== false}
+          csatOn={csatOnRef.current !== false}
+          onCancel={() => setClosing(null)}
+          onConfirm={confirmClose}
+        />
+      )}
       {showNew && (
         <NewConversationModal
           initialContact={startContact || newConversationContact}
