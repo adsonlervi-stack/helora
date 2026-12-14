@@ -87,6 +87,7 @@ import {
   getFlowStats,
   getAgentAccess,
   canAgentSee,
+  createNextRecurring,
   getMyChannels,
   ownerCanSee,
   getProfilePermissions,
@@ -1911,7 +1912,7 @@ router.put("/task-columns", requireOwner, async (req, res) => {
 router.get("/tasks", async (req, res) => {
   try {
     const all = (req.role === "owner" || req.isSuperAdmin) && req.query.scope !== "mine";
-    res.json(await listTasks(req.accountId, { userId: req.userId, all }));
+    res.json(await listTasks(req.accountId, { userId: req.userId, all, archived: req.query.archived === "1" }));
   } catch (err) {
     res.status(500).json({ error: /tasks/.test(err.message) ? "Rode a migration 021 no Supabase." : err.message });
   }
@@ -1931,12 +1932,35 @@ router.patch("/tasks/:id", async (req, res) => {
     const t = await updateTask(req.accountId, req.params.id, req.body || {});
     // Concluiu (ou reabriu) a tarefa → atualiza o card do CRM ligado a ela
     if (before && (before.status === "done") !== (t.status === "done")) syncTaskToLead(req.accountId, t, t.status === "done", req.userName).catch(() => {});
-    res.json(t);
+    // Recorrente concluída: já nasce a próxima
+    let next = null;
+    if (before && before.status !== "done" && t.status === "done" && t.recurrence) next = await createNextRecurring(req.accountId, t).catch((e) => { console.error("[Tarefas] recorrência:", e.message); return null; });
+    // Registro de atividade (quem moveu/concluiu)
+    if (before && before.stage !== t.stage) {
+      await pushTaskItem(req.accountId, t.id, "comments", { kind: "activity", by: req.userName, byId: req.userId, text: t.stage === "done" ? "concluiu a tarefa" : before.stage === "done" ? "reabriu a tarefa" : `moveu para outra coluna` }).catch(() => {});
+    }
+    const fresh = before && before.stage !== t.stage ? (await getTask(req.accountId, t.id).catch(() => null)) || t : t;
+    res.json(next ? { ...fresh, nextTask: next } : fresh);
   } catch (err) {
     taskMigErr(res, err);
   }
 });
-const taskMigErr = (res, err) => res.status(500).json({ error: /checklist|attachments|comments|stage|priority|labels|position/.test(err.message) ? "Rode a migration 034 no Supabase (tarefas em quadro)." : err.message });
+const taskMigErr = (res, err) => res.status(500).json({ error: /migration 041/.test(err.message) ? err.message : /checklist|attachments|comments|stage|priority|labels|position/.test(err.message) ? "Rode a migration 034 no Supabase (tarefas em quadro)." : err.message });
+// Etiquetas das tarefas: catálogo da empresa (nome + cor), reaproveitado em todas as tarefas
+router.get("/task-labels", async (req, res) => {
+  const { data } = await whDb.from("account_integrations").select("config").eq("account_id", req.accountId).eq("provider", "task_labels").maybeSingle();
+  res.json(Array.isArray(data?.config?.labels) ? data.config.labels : []);
+});
+router.put("/task-labels", async (req, res) => {
+  try {
+    const labels = (Array.isArray(req.body?.labels) ? req.body.labels : []).slice(0, 60)
+      .map((l) => ({ id: String(l.id || `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`).slice(0, 40), text: String(l.text || "").trim().slice(0, 30), color: /^#[0-9a-f]{6}$/i.test(l.color || "") ? l.color : "#0071e3" }))
+      .filter((l) => l.text);
+    const { error } = await whDb.from("account_integrations").upsert({ account_id: req.accountId, provider: "task_labels", config: { labels }, status: "connected", updated_at: new Date().toISOString() }, { onConflict: "account_id,provider" });
+    if (error) throw error;
+    res.json(labels);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 router.post("/tasks/:id/comments", async (req, res) => {
   try {
     const text = String(req.body?.text || "").trim().slice(0, 2000);

@@ -302,7 +302,9 @@ export const attachScheduledFileApi = (id, file) => {
 };
 export const getTaskColumnsApi = () => api.get("/task-columns").then((r) => r.data).catch(() => []);
 export const saveTaskColumnsApi = (columns) => api.put("/task-columns", { columns }).then((r) => r.data);
-export const getTasksApi = (scope) => api.get("/tasks", { params: scope ? { scope } : {} }).then((r) => r.data);
+export const getTasksApi = (scope, extra = {}) => api.get("/tasks", { params: { ...(scope ? { scope } : {}), ...extra } }).then((r) => r.data);
+export const getTaskLabelsApi = () => api.get("/task-labels").then((r) => r.data || []).catch(() => []);
+export const saveTaskLabelsApi = (labels) => api.put("/task-labels", { labels }).then((r) => r.data || []);
 export const createTaskApi = (data) => api.post("/tasks", data).then((r) => r.data);
 export const updateTaskApi = (id, data) => api.patch(`/tasks/${id}`, data).then((r) => r.data);
 export const deleteTaskApi = (id) => api.delete(`/tasks/${id}`);

@@ -3224,17 +3224,63 @@ function mapTask(t) {
     createdAt: t.created_at, doneAt: t.done_at, leadId: t.lead_id || null,
     stage: t.stage || (t.status === "done" ? "done" : "todo"), priority: t.priority || "normal",
     checklist: t.checklist || [], attachments: t.attachments || [], comments: t.comments || [], labels: t.labels || [],
-    position: t.position ?? null
+    position: t.position ?? null,
+    // Estilo Trello (coluna extra, migration 041)
+    assigneeIds: Array.isArray(t.extra?.assigneeIds) && t.extra.assigneeIds.length ? t.extra.assigneeIds : t.assignee_id ? [t.assignee_id] : [],
+    recurrence: t.extra?.recurrence || null,
+    cover: t.extra?.cover || null,
+    archivedAt: t.extra?.archivedAt || null,
+    recurredFrom: t.extra?.recurredFrom || null
+  };
+}
+const TASK_FREQ = ["daily", "weekly", "monthly", "yearly"];
+/** Próxima data de uma tarefa recorrente (a partir do prazo atual ou de agora). */
+export function nextRecurrence(rec, fromIso) {
+  if (!rec || !TASK_FREQ.includes(rec.freq)) return null;
+  const n = Math.max(1, Math.min(52, Number(rec.interval) || 1));
+  const step = (base) => {
+    const d = new Date(base);
+    if (rec.freq === "daily") d.setDate(d.getDate() + n);
+    else if (rec.freq === "weekly") {
+      const days = (rec.weekdays || []).map(Number).filter((x) => x >= 0 && x <= 6).sort((x, y) => x - y);
+      if (!days.length) d.setDate(d.getDate() + 7 * n);
+      else {
+        // Próximo dia marcado na mesma semana; se passou do último, vai para o primeiro dia "n" semanas depois
+        const cur = d.getDay();
+        const later = days.find((x) => x > cur);
+        d.setDate(d.getDate() + (later !== undefined ? later - cur : 7 * n - cur + days[0]));
+      }
+    } else if (rec.freq === "monthly") {
+      const day = Math.max(1, Math.min(31, Number(rec.day) || new Date(base).getDate()));
+      d.setDate(1); d.setMonth(d.getMonth() + n);
+      d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    } else d.setFullYear(d.getFullYear() + n);
+    return d;
+  };
+  let d = step(new Date(fromIso || Date.now()));
+  // Concluída com atraso: avança até a próxima data no futuro
+  for (let i = 0; d < new Date() && i < 1000; i++) d = step(d);
+  return d.toISOString();
+}
+function cleanRecurrence(r) {
+  if (!r || !TASK_FREQ.includes(r.freq)) return null;
+  return {
+    freq: r.freq,
+    interval: Math.max(1, Math.min(52, Number(r.interval) || 1)),
+    weekdays: r.freq === "weekly" ? [...new Set((r.weekdays || []).map(Number).filter((x) => x >= 0 && x <= 6))] : [],
+    day: r.freq === "monthly" ? Math.max(1, Math.min(31, Number(r.day) || 1)) : null
   };
 }
 const TASK_STAGES = ["todo", "doing", "review", "done"];
 const TASK_SELECT = "*, assignee:profiles!tasks_assignee_id_fkey(name), creator:profiles!tasks_created_by_fkey(name), conversations(name)";
-export async function listTasks(accountId, { userId, all } = {}) {
-  let q = supabase.from("tasks").select(TASK_SELECT).eq("account_id", accountId).order("status").order("due_at", { ascending: true, nullsFirst: false }).limit(500);
-  if (!all) q = q.or(`assignee_id.eq.${userId},created_by.eq.${userId}`);
+export async function listTasks(accountId, { userId, all, archived = false } = {}) {
+  const q = supabase.from("tasks").select(TASK_SELECT).eq("account_id", accountId).order("status").order("due_at", { ascending: true, nullsFirst: false }).limit(1000);
   const { data, error } = await q;
   if (error) throw error;
-  return data.map(mapTask);
+  let list = data.map(mapTask);
+  // "Minhas": as que eu criei ou em que sou um dos responsáveis
+  if (!all) list = list.filter((t) => t.createdById === userId || t.assigneeId === userId || t.assigneeIds.includes(userId));
+  return archived ? list.filter((t) => t.archivedAt) : list.filter((t) => !t.archivedAt);
 }
 export async function createTask(accountId, t) {
   const row = {
@@ -3243,7 +3289,10 @@ export async function createTask(accountId, t) {
     kind: t.kind || "manual", scheduled_message_id: t.scheduledMessageId || null, conversation_id: t.conversationId || null
   };
   if (t.leadId) row.lead_id = t.leadId;
+  if (t.extra) row.extra = t.extra;
+  for (const k of ["stage", "priority", "checklist", "labels", "description"]) if (t[k] !== undefined && k !== "description") row[k] = t[k];
   let { data, error } = await supabase.from("tasks").insert(row).select(TASK_SELECT).single();
+  if (error && row.extra && /extra/.test(error.message)) { delete row.extra; ({ data, error } = await supabase.from("tasks").insert(row).select(TASK_SELECT).single()); }
   // Sem a migration 040 ainda: cria a tarefa sem o vínculo com o card
   if (error && row.lead_id && /lead_id/.test(error.message)) {
     delete row.lead_id;
@@ -3271,13 +3320,44 @@ export async function updateTask(accountId, id, b) {
   if (b.priority !== undefined) patch.priority = ["low", "normal", "high", "urgent"].includes(b.priority) ? b.priority : "normal";
   if (b.position !== undefined) patch.position = Number(b.position) || null;
   if (Array.isArray(b.checklist)) patch.checklist = b.checklist.slice(0, 100).map((i) => ({ id: String(i.id || randomId()), text: String(i.text || "").slice(0, 300), done: !!i.done }));
-  if (Array.isArray(b.labels)) patch.labels = b.labels.slice(0, 10).map((l) => ({ text: String(l.text || "").slice(0, 30), color: String(l.color || "#0071e3").slice(0, 9) }));
+  if (Array.isArray(b.labels)) patch.labels = b.labels.slice(0, 10).map((l) => ({ ...(l.id ? { id: String(l.id).slice(0, 40) } : {}), text: String(l.text || "").slice(0, 30), color: String(l.color || "#0071e3").slice(0, 9) }));
   if (b.conversationId !== undefined) patch.conversation_id = b.conversationId || null;
+  // Campos do estilo Trello: ficam juntos na coluna "extra"
+  const wantsExtra = ["assigneeIds", "recurrence", "cover", "archived"].some((k) => b[k] !== undefined);
+  if (wantsExtra) {
+    const { data: cur, error: ce } = await supabase.from("tasks").select("extra").eq("account_id", accountId).eq("id", id).maybeSingle();
+    if (ce) throw new Error(/extra/.test(ce.message) ? "Rode a migration 041 no Supabase (tarefas estilo Trello)." : ce.message);
+    const extra = { ...(cur?.extra || {}) };
+    if (Array.isArray(b.assigneeIds)) {
+      extra.assigneeIds = [...new Set(b.assigneeIds.map(String))].slice(0, 10);
+      patch.assignee_id = extra.assigneeIds[0] || null;
+    }
+    if (b.recurrence !== undefined) extra.recurrence = cleanRecurrence(b.recurrence);
+    if (b.cover !== undefined) extra.cover = /^#[0-9a-f]{6}$/i.test(b.cover || "") ? b.cover : null;
+    if (b.archived !== undefined) extra.archivedAt = b.archived ? new Date().toISOString() : null;
+    patch.extra = extra;
+  }
+  if (Array.isArray(b.assigneeIds) && !wantsExtra) patch.assignee_id = b.assigneeIds[0] || null;
   const { data, error } = await supabase.from("tasks").update(patch).eq("account_id", accountId).eq("id", id).select(TASK_SELECT).single();
   if (error) throw error;
   return mapTask(data);
 }
 const randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+/** Tarefa recorrente concluída: cria a próxima (mesmo conteúdo, checklist zerada, novo prazo). */
+export async function createNextRecurring(accountId, t) {
+  if (!t?.recurrence) return null;
+  // Já criou a próxima desta? (concluir, reabrir e concluir de novo não duplica)
+  const { data: dup } = await supabase.from("tasks").select("id").eq("account_id", accountId).contains("extra", { recurredFrom: t.id }).limit(1);
+  if (dup?.length) return null;
+  const due = nextRecurrence(t.recurrence, t.dueAt || new Date().toISOString());
+  return createTask(accountId, {
+    title: t.title, description: t.description, assigneeId: t.assigneeIds?.[0] || t.assigneeId || null, createdById: t.createdById,
+    dueAt: due, kind: "manual", conversationId: t.conversationId, leadId: t.leadId,
+    priority: t.priority, labels: t.labels, stage: "todo",
+    checklist: (t.checklist || []).map((i) => ({ ...i, id: randomId(), done: false })),
+    extra: { assigneeIds: t.assigneeIds || [], recurrence: t.recurrence, cover: t.cover || null, recurredFrom: t.id }
+  });
+}
 export async function getTask(accountId, id) {
   const { data, error } = await supabase.from("tasks").select(TASK_SELECT).eq("account_id", accountId).eq("id", id).maybeSingle();
   if (error) throw error;
