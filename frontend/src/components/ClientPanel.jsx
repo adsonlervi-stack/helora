@@ -150,18 +150,6 @@ export default function ClientPanel({ conversation, departments = [], team = [],
 
             <Group title="Esta conversa">
               <div className="ap-row"><span className="ap-row-label">Prioridade</span><span className="ap-row-control"><PrioritySelector value={conversation.priority} onChange={onSetPriority} /></span></div>
-              <Row label="Setor">
-                <select value={conversation.departmentId || ""} onChange={(e) => onSetDepartment(e.target.value || null)}>
-                  <option value="">Sem setor</option>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-              </Row>
-              <Row label="Atendente">
-                <select value={conversation.assignedAgentId || ""} onChange={(e) => onAssign(e.target.value || null)}>
-                  <option value="">Ninguém (pendente)</option>
-                  {team.map((m) => <option key={m.id} value={m.id}>{m.name || "Sem nome"}</option>)}
-                </select>
-              </Row>
               <AuditButton conversationId={conversation.id} />
             </Group>
             <div className="ap-group-title" style={{ marginTop: 18 }}>Etiquetas</div>

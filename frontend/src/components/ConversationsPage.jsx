@@ -293,14 +293,21 @@ export default function ConversationsPage({
 
   const handleAssign = (agentId) => optimistic({ assignedAgentId: agentId || null }, (id) => assignConversation(id, agentId));
 
+  // Etiqueta aparece na hora (antes de o servidor responder); se der erro, volta como estava.
   const handleToggleLabel = async (label, shouldAdd) => {
     if (!selectedId) return;
-    const current = (selectedConversation?.labels || []).map((l) => l.id);
-    const nextIds = shouldAdd
-      ? [...new Set([...current, label.id])]
-      : current.filter((id) => id !== label.id);
-    await setConversationLabels(selectedId, nextIds);
-    refreshConversations();
+    const id = selectedId;
+    const before = selectedConversation?.labels || [];
+    const nextLabels = shouldAdd
+      ? (before.some((l) => l.id === label.id) ? before : [...before, label])
+      : before.filter((l) => l.id !== label.id);
+    patchConversation(id, { labels: nextLabels });
+    try {
+      await setConversationLabels(id, nextLabels.map((l) => l.id));
+    } catch (err) {
+      patchConversation(id, { labels: before });
+      alertMsg(err.response?.data?.error || err.message);
+    }
   };
 
   const selectedConversation =
