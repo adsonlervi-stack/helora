@@ -91,6 +91,14 @@ function AudioPlayer({ src, out }) {
   const [speed, setSpeed] = useState(() => { try { return Number(localStorage.getItem("helora_audio_speed")) || 1; } catch { return 1; } });
   const [failed, setFailed] = useState(false);
   useEffect(() => { if (ref.current) ref.current.playbackRate = speed; }, [speed]);
+  // Enquanto toca, atualiza a barra a cada quadro (o evento de tempo do navegador só vem ~4x por segundo)
+  useEffect(() => {
+    if (!playing) return;
+    let raf;
+    const tick = () => { if (ref.current) setCur(ref.current.currentTime); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing]);
   const toggle = async () => {
     const a = ref.current;
     if (!a) return;
@@ -121,7 +129,7 @@ function AudioPlayer({ src, out }) {
         ref={ref} src={src} preload="metadata"
         onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (isFinite(d)) setDur(d); else { /* webm sem duração: descobre pulando para o fim */ e.currentTarget.currentTime = 1e7; } }}
         onDurationChange={(e) => { const d = e.currentTarget.duration; if (isFinite(d) && d > 0) { setDur(d); if (e.currentTarget.currentTime > d - 0.05 && !playing) e.currentTarget.currentTime = 0; } }}
-        onTimeUpdate={(e) => setCur(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => { if (e.currentTarget.paused) setCur(e.currentTarget.currentTime); }}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={(e) => { setPlaying(false); e.currentTarget.currentTime = 0; setCur(0); }}
