@@ -5466,3 +5466,10 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 [data-theme="dark"] .aud-bar::before { background: rgba(255,255,255,.2); }
 [data-theme="dark"] .aud-speed { background: rgba(255,255,255,.12); color: #f5f5f7; }
 [data-theme="dark"] .aud-time { color: #aeaeb2; }
+.aud-tr-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px 48px; }
+.aud-tr-btn { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: #0a5bc4; cursor: pointer; }
+.aud-tr-btn:disabled { color: #8e8e93; cursor: default; }
+.aud-tr-err { font-size: 12px; color: #d70015; }
+.aud-tr { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.05); font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; max-width: 280px; }
+.aud-tr-t { display: block; font-size: 11px; font-weight: 700; color: #6e6e73; text-transform: uppercase; letter-spacing: .3px; margin-bottom: 3px; }
+[data-theme="dark"] .aud-tr { background: rgba(255,255,255,.08); }
