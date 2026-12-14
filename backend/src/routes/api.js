@@ -983,6 +983,24 @@ router.post("/support/messages", async (req, res) => {
 
 // ---------- Atendimento: não lido, transferência, painel do cliente ----------
 
+// Conversas fixadas: cada usuário tem as suas (não aparecem fixadas para o resto da equipe).
+router.get("/me/pins", async (req, res) => {
+  try {
+    const { data } = await whDb.from("account_integrations").select("config").eq("account_id", req.accountId).eq("provider", `pins_${req.userId}`).maybeSingle();
+    res.json(Array.isArray(data?.config?.ids) ? data.config.ids : []);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.put("/me/pins", async (req, res) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].slice(0, 50);
+    const { error } = await whDb.from("account_integrations").upsert(
+      { account_id: req.accountId, provider: `pins_${req.userId}`, config: { ids }, status: "connected", updated_at: new Date().toISOString() },
+      { onConflict: "account_id,provider" });
+    if (error) throw error;
+    res.json(ids);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.post("/conversations/:id/unread", async (req, res) => {
   const conversation = await getConversation(req.accountId, req.params.id);
   if (!(await assertConversationAccess(req, res, conversation))) return;

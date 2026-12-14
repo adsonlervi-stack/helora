@@ -315,6 +315,7 @@ export default function ConversationsPage({
         currentUserId={currentUserId}
         canSeeAll={canSeeAll}
         onNewConversation={() => setShowNew(true)}
+        onMarkUnread={async (id) => { await markUnreadApi(id); if (id === selectedId) setSelectedId(null); refreshConversations(); }}
         className={selectedId ? "hidden-mobile" : ""}
       />
 

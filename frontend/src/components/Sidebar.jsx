@@ -1,8 +1,8 @@
 import { newTabHandlers } from "../newTab.js";
 import React, { useEffect, useMemo, useState } from "react";
-import { Search, SquarePen, SlidersHorizontal, X, MessageCircle, Hourglass, Users, CheckCircle2, BellOff } from "lucide-react";
+import { Search, SquarePen, SlidersHorizontal, X, MessageCircle, Hourglass, Users, CheckCircle2, BellOff, Pin, PinOff, ChevronDown, MailOpen } from "lucide-react";
 import { useMuted } from "../muted.js";
-import { getLabels, getDepartments, prefetchMessages } from "../api.js";
+import { getLabels, getDepartments, prefetchMessages, getPinsApi, savePinsApi } from "../api.js";
 import { priorityMeta } from "./PrioritySelector.jsx";
 import Avatar from "./Avatar.jsx";
 
@@ -56,7 +56,30 @@ import HeloraMascot from "./HeloraMascot.jsx";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
 const PLAT_LABEL = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Facebook", facebook: "Facebook", email: "E-mail", webchat: "Site" };
 
-export default function Sidebar({ conversations, selectedId, onSelect, onNewConversation, currentUserId, canSeeAll = false, className = "" }) {
+export default function Sidebar({ conversations, selectedId, onSelect, onNewConversation, onMarkUnread, currentUserId, canSeeAll = false, className = "" }) {
+  // Conversas fixadas: de cada usuário (salvas no servidor, valem em qualquer computador dele).
+  const [pins, setPins] = useState([]);
+  useEffect(() => { getPinsApi().then(setPins).catch(() => {}); }, [currentUserId]);
+  const togglePin = (id) => {
+    const next = pins.includes(id) ? pins.filter((x) => x !== id) : [id, ...pins];
+    setPins(next);
+    savePinsApi(next).then((r) => { if (Array.isArray(r) && r.length === next.length) setPins(r); }).catch(() => setPins(pins));
+  };
+  const [menu, setMenu] = useState(null); // { id, x, y }
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e) => { if (!e.target.closest?.(".cv-ctx")) setMenu(null); };
+    const esc = (e) => e.key === "Escape" && setMenu(null);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", () => setMenu(null), { once: true, capture: true });
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [menu]);
+  const openMenu = (e, id) => {
+    e.preventDefault(); e.stopPropagation();
+    const x = Math.min(e.clientX, window.innerWidth - 230), y = Math.min(e.clientY, window.innerHeight - 110);
+    setMenu({ id, x, y });
+  };
   const isMuted = useMuted();
   const [search, setSearch] = useState("");
   const [queue, setQueue] = useState("pending");
@@ -128,8 +151,13 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
     if (f.sort === "old") l.sort((a, b) => t(a) - t(b));
     else if (f.sort === "unread") l.sort((a, b) => (b.unread > 0) - (a.unread > 0) || t(b) - t(a));
     else if (f.sort === "name") l.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    // Fixadas sempre no topo (na ordem em que foram fixadas: a última fixada primeiro)
+    if (pins.length) {
+      const pos = new Map(pins.map((id, i) => [id, i]));
+      l.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 1e9) - (pos.has(b.id) ? pos.get(b.id) : 1e9));
+    }
     return l;
-  }, [filtered, f.sort]);
+  }, [filtered, f.sort, pins]);
   const agentsInList = useMemo(() => {
     const m = new Map();
     conversations.forEach((c) => { if (c.assignedAgentId) m.set(c.assignedAgentId, c.assignedAgentName || "Atendente"); });
@@ -231,6 +259,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
               {...newTabHandlers({ c: c.id }, () => onSelect(c.id))}
               onMouseEnter={() => prefetchMessages(c.id)}
               onTouchStart={() => prefetchMessages(c.id)}
+              onContextMenu={(e) => openMenu(e, c.id)}
             >
               <div className="cv-avatar">
                 <Avatar name={c.name} url={c.avatarUrl} size={46} group={c.isGroup} />
@@ -245,7 +274,11 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
                     ))}
                     {(c.labels || []).length > 2 && <span className="cv-name-label more" title={(c.labels || []).slice(2).map((l) => l.title).join(", ")}>+{c.labels.length - 2}</span>}
                   </span>
-                  <span className="cv-time">{formatWhen(c.lastMessageAt)}</span>
+                  <span className="cv-time">
+                    {pins.includes(c.id) && <Pin size={12} className="cv-pin-ico" aria-label="Fixada" />}
+                    {formatWhen(c.lastMessageAt)}
+                    <span role="button" tabIndex={-1} className="cv-menu-btn" title="Opções" onClick={(e) => openMenu(e, c.id)} onMouseDown={(e) => e.stopPropagation()}><ChevronDown size={15} /></span>
+                  </span>
                 </div>
                 <div className="cv-row">
                   <span className="cv-preview">
@@ -270,6 +303,17 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
             </button>
           );
         })}
+
+        {menu && (() => {
+          const mc = conversations.find((x) => x.id === menu.id);
+          const pinned = pins.includes(menu.id);
+          return (
+            <div className="cv-ctx" style={{ left: menu.x, top: menu.y }} onContextMenu={(e) => e.preventDefault()}>
+              {onMarkUnread && !(mc?.unread > 0) && <button onClick={() => { setMenu(null); onMarkUnread(menu.id); }}><MailOpen size={15} /> Marcar como não lida</button>}
+              <button onClick={() => { setMenu(null); togglePin(menu.id); }}>{pinned ? <><PinOff size={15} /> Desafixar conversa</> : <><Pin size={15} /> Fixar conversa</>}</button>
+            </div>
+          );
+        })()}
 
         {filtered.length === 0 && (
           <div className="cv-empty">

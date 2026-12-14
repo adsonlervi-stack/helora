@@ -79,13 +79,31 @@ function formatTime(iso) {
 }
 
 /** Formatação do WhatsApp: *negrito*, _itálico_, ~riscado~ e quebras de linha. */
-export function WaText({ text }) {
-  const parts = String(text || "").split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g);
+// Links clicáveis: http(s)://… e www.… (abre em nova guia, sem passar a sessão para o site).
+const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]}])/gi;
+function Linkify({ text }) {
+  const parts = String(text || "").split(URL_RE);
   return parts.map((p, i) => {
-    if (/^\*[^*]+\*$/.test(p)) return <strong key={i}>{p.slice(1, -1)}</strong>;
-    if (/^_[^_]+_$/.test(p)) return <em key={i}>{p.slice(1, -1)}</em>;
-    if (/^~[^~]+~$/.test(p)) return <s key={i}>{p.slice(1, -1)}</s>;
+    if (i % 2 === 1) {
+      const href = /^https?:\/\//i.test(p) ? p : `https://${p}`;
+      return <a key={i} className="msg-link" href={href} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => e.stopPropagation()}>{p}</a>;
+    }
     return <React.Fragment key={i}>{p}</React.Fragment>;
+  });
+}
+export function WaText({ text }) {
+  // Links primeiro, para o "_" de um endereço não virar itálico
+  const chunks = String(text || "").split(URL_RE);
+  return chunks.map((chunk, ci) => {
+    if (ci % 2 === 1) return <Linkify key={ci} text={chunk} />;
+    const parts = chunk.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g);
+    return parts.map((p, i) => {
+      const k = `${ci}-${i}`;
+      if (/^\*[^*]+\*$/.test(p)) return <strong key={k}>{p.slice(1, -1)}</strong>;
+      if (/^_[^_]+_$/.test(p)) return <em key={k}>{p.slice(1, -1)}</em>;
+      if (/^~[^~]+~$/.test(p)) return <s key={k}>{p.slice(1, -1)}</s>;
+      return <React.Fragment key={k}>{p}</React.Fragment>;
+    });
   });
 }
 

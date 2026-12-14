@@ -370,6 +370,8 @@ export const simulateFlowApi = (id, data) => api.post(`/flows/${id}/simulate`, d
 // ---- Atendimento: transferir, não lido, painel do cliente ----
 export const transferConversationApi = (id, data) => api.post(`/conversations/${id}/transfer`, data).then((r) => r.data);
 export const markUnreadApi = (id) => api.post(`/conversations/${id}/unread`);
+export const getPinsApi = () => api.get("/me/pins").then((r) => r.data || []);
+export const savePinsApi = (ids) => api.put("/me/pins", { ids }).then((r) => r.data || []);
 export const getConversationContact = (id) => api.get(`/conversations/${id}/contact`).then((r) => r.data);
 export const updateContactLeadApi = (id, data) => api.patch(`/contacts/${id}/lead`, data).then((r) => r.data);
 export const createConversationDealApi = (id, data) => api.post(`/conversations/${id}/deals`, data).then((r) => r.data);
