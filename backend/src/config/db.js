@@ -2831,6 +2831,7 @@ export async function getAccountSettings(accountId) {
   const acc = await getAccount(accountId);
   return {
     csatEnabled: acc?.csat_enabled !== false,
+    requireCloseReason: acc?.require_close_reason !== false,
     businessHours: acc?.business_hours || null,
     maxWhatsappChannels: acc?.max_whatsapp_channels ?? 1
   };
@@ -2839,6 +2840,7 @@ export async function getAccountSettings(accountId) {
 export async function updateAccountSettings(accountId, body) {
   const patch = {};
   if (body.csatEnabled !== undefined) patch.csat_enabled = !!body.csatEnabled;
+  if (body.requireCloseReason !== undefined) patch.require_close_reason = !!body.requireCloseReason;
   if (body.businessHours !== undefined) patch.business_hours = body.businessHours || null;
   if (!Object.keys(patch).length) return getAccountSettings(accountId);
   const { error } = await supabase.from("accounts").update(patch).eq("id", accountId);
@@ -3369,4 +3371,54 @@ export async function mergeDuplicateConversations(accountId, channelId = null) {
     console.log(`[Mesclar] ${accountId}: ${merged} conversa(s) duplicada(s) juntadas`);
   }
   return merged;
+}
+
+
+// ---------- Motivos de fechamento ----------
+const mapCloseReason = (r) => ({
+  id: r.id, name: r.name, active: r.active !== false, sendCsat: r.send_csat !== false,
+  departmentIds: r.department_ids || [], closingMessage: r.closing_message || "", createdAt: r.created_at
+});
+export async function listCloseReasons(accountId) {
+  const { data, error } = await supabase.from("close_reasons").select("*").eq("account_id", accountId).order("name");
+  if (error) { if (/close_reasons/.test(error.message)) return []; throw error; }
+  return (data || []).map(mapCloseReason);
+}
+export async function getCloseReason(accountId, id) {
+  if (!id) return null;
+  const { data } = await supabase.from("close_reasons").select("*").eq("account_id", accountId).eq("id", id).maybeSingle();
+  return data ? mapCloseReason(data) : null;
+}
+function closeReasonRow(b) {
+  const row = {};
+  if (b.name !== undefined) row.name = String(b.name || "").trim().slice(0, 80);
+  if (b.active !== undefined) row.active = !!b.active;
+  if (b.sendCsat !== undefined) row.send_csat = !!b.sendCsat;
+  if (b.departmentIds !== undefined) row.department_ids = Array.isArray(b.departmentIds) ? b.departmentIds.filter(Boolean) : [];
+  if (b.closingMessage !== undefined) row.closing_message = String(b.closingMessage || "").trim().slice(0, 2000) || null;
+  return row;
+}
+export async function createCloseReason(accountId, body) {
+  const row = { ...closeReasonRow(body), account_id: accountId };
+  if (!row.name) throw Object.assign(new Error("Dê um nome para o motivo."), { status: 400 });
+  const { data, error } = await supabase.from("close_reasons").insert(row).select("*").single();
+  if (error) throw error;
+  return mapCloseReason(data);
+}
+export async function updateCloseReason(accountId, id, body) {
+  const row = closeReasonRow(body);
+  if (row.name === "") throw Object.assign(new Error("Dê um nome para o motivo."), { status: 400 });
+  const { data, error } = await supabase.from("close_reasons").update(row).eq("account_id", accountId).eq("id", id).select("*").single();
+  if (error) throw error;
+  return mapCloseReason(data);
+}
+export async function deleteCloseReason(accountId, id) {
+  const { error } = await supabase.from("close_reasons").delete().eq("account_id", accountId).eq("id", id);
+  if (error) throw error;
+}
+export async function setConversationCloseInfo(accountId, id, reasonId, note) {
+  const { error } = await supabase.from("conversations")
+    .update({ close_reason_id: reasonId || null, close_note: note ? String(note).slice(0, 1000) : null })
+    .eq("account_id", accountId).eq("id", id);
+  if (error && !/close_reason_id|close_note/.test(error.message)) throw error;
 }
