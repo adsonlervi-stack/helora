@@ -1,32 +1,15 @@
-import React, { useState } from "react";
-import { Bell, BellOff } from "lucide-react";
+import React from "react";
 import { SECTION_TITLES } from "../navConfig.js";
-import { notifyEnabled, enableNotify, disableNotify, notifySupported } from "../notifications.js";
 
-// Topo: só o título da seção e o sino de notificações.
+// Topo: só o título da seção.
 // (A conexão do WhatsApp fica na aba Canais.)
 export default function TopBar({ section, hideNotifications }) {
-  const [on, setOn] = useState(notifyEnabled());
-
-  const toggle = async () => {
-    if (on) {
-      disableNotify();
-      setOn(false);
-    } else {
-      setOn(await enableNotify());
-    }
-  };
-
+  // As notificações são ligadas no perfil (Configurações → Notificações) ou pelo aviso que aparece
+  // quando o sistema percebe que estão desligadas; não ficam mais aqui no topo.
   return (
     <header className="page-head">
       <h1 className="topbar-title">{SECTION_TITLES[section]}</h1>
       <div className="topbar-right">
-        {!hideNotifications && notifySupported() && (
-          <button className={`pill-btn ${on ? "on" : ""}`} onClick={toggle} title={on ? "Desativar notificações" : "Ativar notificações com som"}>
-            {on ? <Bell size={15} /> : <BellOff size={15} />}
-            {on ? "Notificações ativas" : "Ativar notificações"}
-          </button>
-        )}
       </div>
     </header>
   );
