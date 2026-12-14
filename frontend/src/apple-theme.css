@@ -5306,10 +5306,11 @@ body .crt-card.on { border-color: #b9cff0; background: #f7faff !important; }
 /* Conversa: fixar e menu de opções */
 .cv-time { display: inline-flex; align-items: center; gap: 4px; }
 .cv-pin-ico { color: #8e8e93; transform: rotate(35deg); }
-.cv-menu-btn { display: none; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; color: #6e6e73; margin-right: -4px; }
-.cv-item:hover .cv-menu-btn, .cv-item.active .cv-menu-btn { display: inline-flex; }
+/* Seta de opções: o espaço fica sempre reservado (só aparece ao passar o mouse), para a linha não pular */
+.cv-menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; color: #6e6e73; margin-right: -4px; opacity: 0; transition: opacity .12s; flex-shrink: 0; }
+.cv-item:hover .cv-menu-btn, .cv-item.active .cv-menu-btn, .cv-menu-btn:focus-visible { opacity: 1; }
 .cv-menu-btn:hover { background: rgba(0,0,0,.07); color: #1d1d1f; }
-@media (hover: none) { .cv-menu-btn { display: inline-flex; } }
+@media (hover: none) { .cv-menu-btn { opacity: .7; } }
 .cv-ctx { position: fixed; z-index: 1000; min-width: 210px; background: #fff; border: 1px solid #e5e5ea; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.14); padding: 6px; display: flex; flex-direction: column; }
 .cv-ctx button { display: flex; align-items: center; gap: 9px; border: 0; background: none; padding: 9px 10px; border-radius: 8px; font: inherit; font-size: 13.5px; color: #1d1d1f; cursor: pointer; text-align: left; }
 .cv-ctx button:hover { background: #f2f2f7; }
