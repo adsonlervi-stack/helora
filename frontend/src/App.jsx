@@ -58,6 +58,18 @@ export default function App() {
     if (fromUrl) return fromUrl;
     return q.get("secao") === "financeiro" ? "finance" : q.get("c") ? "conversations" : "home";
   });
+  // Acabou de entrar com login e senha: sempre começa na página Início
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    try {
+      const t = Number(localStorage.getItem("helora_go_home") || 0);
+      if (t && Date.now() - t < 120000) {
+        localStorage.removeItem("helora_go_home");
+        setSection("home");
+        window.history.replaceState(null, "", pathFor("home"));
+      }
+    } catch {}
+  }, [session?.user?.id]);
   // Cada aba tem seu endereço (?aba=crm): dá para abrir em nova guia e usar o voltar do navegador
   useEffect(() => {
     const on = () => { const a = sectionFromUrl(); if (a) setSection(a); };
