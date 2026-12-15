@@ -49,7 +49,7 @@ function DocCard({ message }) {
 }
 import {
   getCannedResponses, getDepartments, getTeam, getConversationChannelStatus, sendTypingApi, getPresenceApi,
-  getStickersApi, sendStickerApi, createScheduledMessageApi, getScheduledMessages, cancelScheduledMessageApi, getContactsPage,
+  getStickersApi, getGroupMembersApi, sendStickerApi, createScheduledMessageApi, getScheduledMessages, cancelScheduledMessageApi, getContactsPage,
   createCannedResponseApi, removeCannedResponse
 } from "../api.js";
 
@@ -171,7 +171,22 @@ function Linkify({ text }) {
     return <React.Fragment key={i}>{p}</React.Fragment>;
   });
 }
-export function WaText({ text }) {
+// Marcação em grupo: "@162805131030670" vira "@Bruno Ribeiro" (destacado)
+const MENTION_RE = /(@\d{6,20})/g;
+// Quem já falou no grupo aberto (dígitos do id/número -> nome), para mensagens antigas sem a marcação salva
+const GROUP_SENDERS = new Map();
+function withMentions(node, key, mentions) {
+  if (typeof node !== "string" || !node.includes("@") || !MENTION_RE.test(node)) return node;
+  MENTION_RE.lastIndex = 0;
+  return node.split(MENTION_RE).map((p, i) => {
+    if (i % 2 === 0) return p;
+    const tag = p.slice(1);
+    const name = mentions?.find((x) => x.tag === tag)?.name || GROUP_SENDERS.get(tag);
+    return <span key={`${key}-m${i}`} className="msg-mention">@{name || tag}</span>;
+  });
+}
+export function WaText({ text, mentions }) {
+  const M = (t, k) => withMentions(t, k, mentions);
   // Links primeiro, para o "_" de um endereço não virar itálico
   const chunks = String(text || "").split(URL_RE);
   return chunks.map((chunk, ci) => {
@@ -179,10 +194,10 @@ export function WaText({ text }) {
     const parts = chunk.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g);
     return parts.map((p, i) => {
       const k = `${ci}-${i}`;
-      if (/^\*[^*]+\*$/.test(p)) return <strong key={k}>{p.slice(1, -1)}</strong>;
-      if (/^_[^_]+_$/.test(p)) return <em key={k}>{p.slice(1, -1)}</em>;
-      if (/^~[^~]+~$/.test(p)) return <s key={k}>{p.slice(1, -1)}</s>;
-      return <React.Fragment key={k}>{p}</React.Fragment>;
+      if (/^\*[^*]+\*$/.test(p)) return <strong key={k}>{M(p.slice(1, -1), k)}</strong>;
+      if (/^_[^_]+_$/.test(p)) return <em key={k}>{M(p.slice(1, -1), k)}</em>;
+      if (/^~[^~]+~$/.test(p)) return <s key={k}>{M(p.slice(1, -1), k)}</s>;
+      return <React.Fragment key={k}>{M(p, k)}</React.Fragment>;
     });
   });
 }
@@ -417,7 +432,7 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
               </a>
             )}
 
-            {bodyText && <div className="bubble-text"><WaText text={bodyText} /></div>}
+            {bodyText && <div className="bubble-text"><WaText text={bodyText} mentions={extra?.mentions} /></div>}
             {Array.isArray(extra?.buttons) && extra.buttons.length > 0 && (
               <div className="bubble-buttons">
                 {extra.footer && <small className="bubble-buttons-foot">{extra.footer}</small>}
@@ -1136,6 +1151,45 @@ export default function ChatWindow({
     };
   }, [conversation?.id, conversation?.platform, conversation?.isGroup]);
 
+  // Marcar pessoas no grupo: digite @ e escolha (ou @todos)
+  const [members, setMembers] = useState(null);
+  const picked = useRef(new Map()); // "@Nome" -> jid
+  useEffect(() => { setMembers(null); picked.current = new Map(); }, [conversation?.id]);
+  const mentionQuery = useMemo(() => {
+    if (!conversation?.isGroup) return null;
+    const m = /(?:^|\s)@([^\s@]{0,30})$/.exec(text);
+    return m ? m[1].toLowerCase() : null;
+  }, [text, conversation?.isGroup]);
+  useEffect(() => {
+    if (mentionQuery === null || members || !conversation?.id) return;
+    getGroupMembersApi(conversation.id).then(setMembers).catch(() => setMembers([]));
+  }, [mentionQuery, members, conversation?.id]);
+  const mentionList = useMemo(() => {
+    if (mentionQuery === null) return [];
+    const nq = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const q = nq(mentionQuery);
+    const all = [{ jid: "all", name: "todos", all: true }, ...(members || [])];
+    return all.filter((m) => !q || nq(m.name).includes(q) || String(m.phone || "").includes(q)).slice(0, 30);
+  }, [mentionQuery, members]);
+  const pickMention = (m) => {
+    const label = m.all ? "@todos" : `@${m.name || "+" + m.phone}`;
+    picked.current.set(label, m.jid);
+    handleTextChange(text.replace(/@([^\s@]{0,30})$/, label + " "));
+    inputRef.current?.focus();
+  };
+  const buildMentions = (t) => {
+    if (!conversation?.isGroup || !picked.current.size) return { text: t };
+    let out = t; const jids = []; const names = [];
+    for (const [label, jid] of picked.current) {
+      if (!out.includes(label)) continue;
+      if (jid === "all") { jids.push("all"); continue; }
+      const tag = String(jid).split("@")[0].split(":")[0];
+      out = out.split(label).join("@" + tag);
+      jids.push(jid); names.push({ tag, name: label.slice(1) });
+    }
+    return jids.length ? { text: out, mentions: jids, mentionNames: names } : { text: t };
+  };
+
   const cannedSuggestions = useMemo(() => {
     if (!text.startsWith("/") || text.length < 1) return [];
     const query = text.slice(1).toLowerCase();
@@ -1169,7 +1223,9 @@ export default function ChatWindow({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!text.trim() || offline) return;
-    onSend(text.trim(), signOn, replyTo ? quotedOf(replyTo) : null);
+    const mt = buildMentions(text.trim());
+    onSend(mt.text, signOn, replyTo ? quotedOf(replyTo) : null, mt.mentions ? { mentions: mt.mentions, mentionNames: mt.mentionNames } : null);
+    picked.current = new Map();
     setText("");
     typingSentAt.current = 0;
     setReplyTo(null);
@@ -1389,6 +1445,7 @@ export default function ChatWindow({
           <div className="message-list" ref={listRef} onScroll={onListScroll}>
             {hasMore && <div className="msg-older">Role para cima para ver mensagens anteriores</div>}
             {!hasMore && conversation.platform === "whatsapp" && <OlderFromWhatsApp conversationId={conversation.id} onLoaded={onReloadMessages} />}
+            {conversation.isGroup && (GROUP_SENDERS.clear(), messages.forEach((x) => { const sd = x.extra?.sender; if (sd?.name) { const d = String(sd.id || "").split("@")[0].split(":")[0]; if (d) GROUP_SENDERS.set(d, sd.name); if (sd.phone) GROUP_SENDERS.set(sd.phone, sd.name); } }), null)}
             {messages.map((m, i) => {
               const day = dayKey(m.timestamp || m.createdAt);
               const prev = i > 0 ? dayKey(messages[i - 1].timestamp || messages[i - 1].createdAt) : null;
@@ -1441,6 +1498,16 @@ export default function ChatWindow({
             )}
             {/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/.test(text) && !/^\//.test(text) && (
               <div className="fmt-preview"><span>Como o cliente vai ver</span><p><WaText text={text} /></p></div>
+            )}
+            {mentionList.length > 0 && (
+              <div className="canned-suggestions cs2 mention-pop">
+                {mentionList.map((m) => (
+                  <button type="button" key={m.jid} className="canned-suggestion-item" onMouseDown={(e) => e.preventDefault()} onClick={() => pickMention(m)}>
+                    <span className="cs-main"><b>@{m.all ? "todos" : m.name || "Sem nome"}</b><span>{m.all ? "Avisa todos os participantes do grupo" : m.phone ? `+${m.phone}` : "Número oculto pelo WhatsApp"}</span></span>
+                    {m.admin && <em className="qrt-vis team">Admin</em>}
+                  </button>
+                ))}
+              </div>
             )}
             {(cannedSuggestions.length > 0 || /^\/\S+$/.test(text)) && (
               <div className="canned-suggestions cs2">
@@ -1613,6 +1680,7 @@ export default function ChatWindow({
                   if (mod && !e.shiftKey && (e.key === "b" || e.key === "B")) { e.preventDefault(); wrapSel("*"); return; }
                   if (mod && !e.shiftKey && (e.key === "i" || e.key === "I")) { e.preventDefault(); wrapSel("_"); return; }
                   if (mod && e.shiftKey && (e.key === "x" || e.key === "X")) { e.preventDefault(); wrapSel("~"); return; }
+                  if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && mentionList.length) { e.preventDefault(); pickMention(mentionList[0]); return; }
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
                 }}
                 onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }}

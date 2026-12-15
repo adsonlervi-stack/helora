@@ -38,7 +38,7 @@ export async function sendTextToConversation(
   accountId,
   conversation,
   text,
-  { senderName, sign = false, quotedId = null, forwarded = false } = {}
+  { senderName, sign = false, quotedId = null, forwarded = false, mentions = null, mentionNames = null } = {}
 ) {
   let whatsappMessageId = null;
   const outgoing = signText(text, senderName, sign);
@@ -48,7 +48,8 @@ export async function sendTextToConversation(
     const channelId = await whatsappChannel(accountId, conversation);
     whatsappMessageId = await sendWhatsAppMessage(channelId, conversation.externalId, outgoing, {
       quoted: baileysQuoted(conversation, q),
-      forwarded
+      forwarded,
+      mentions: conversation.isGroup ? mentions : null
     });
   } else {
     const channel = await getChannelForAccount(accountId, conversation.platform);
@@ -68,7 +69,8 @@ export async function sendTextToConversation(
     quotedId: q?.id,
     quotedText: q ? q.text || (q.mediaType ? "Anexo" : "") : null,
     quotedAuthor: q ? (q.direction === "out" ? "Você" : conversation.name) : null,
-    forwarded
+    forwarded,
+    ...(conversation.isGroup && Array.isArray(mentionNames) && mentionNames.length ? { extra: { mentions: mentionNames } } : {})
   });
 
   await updateConversation(accountId, conversation.id, { mode: "human" });

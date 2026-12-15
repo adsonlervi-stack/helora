@@ -8,7 +8,7 @@ import makeWASocket, {
   BufferJSON,
   Browsers
 } from "baileys";
-import { supabase } from "../config/db.js";
+import { supabase, findGroupSender } from "../config/db.js";
 import QRCode from "qrcode";
 const callCache = new Map();
 /** Configuração de ligações do canal (guardada em account_integrations, provider "channel_calls"). */
@@ -80,6 +80,42 @@ async function groupSubject(sock, jid) {
   } catch {
     return hit?.name || "Grupo";
   }
+}
+
+// Quem é quem nos grupos (para mostrar @Nome no lugar do código e para marcar pessoas).
+// Chave: só os dígitos do id (número ou @lid) -> { name, phone }
+const memberBook = new Map();
+const digitsOf = (j) => String(j || "").split("@")[0].split(":")[0];
+function rememberMember(groupJid, ids, info) {
+  if (!info?.name && !info?.phone) return;
+  let book = memberBook.get(groupJid);
+  if (!book) { book = new Map(); memberBook.set(groupJid, book); }
+  for (const id of ids) { const d = digitsOf(id); if (d) book.set(d, { ...(book.get(d) || {}), ...Object.fromEntries(Object.entries(info).filter(([, v]) => v)) }); }
+}
+async function memberInfo(groupJid, conversationId, jid) {
+  const d = digitsOf(jid);
+  const hit = memberBook.get(groupJid)?.get(d);
+  if (hit?.name) return hit;
+  const found = conversationId ? await findGroupSender(conversationId, d).catch(() => null) : null;
+  if (found) { rememberMember(groupJid, [d], found); return found; }
+  return hit || (/^\d{8,15}$/.test(d) && !jid.endsWith("@lid") ? { phone: d } : null);
+}
+
+/** Participantes de um grupo, com nome quando o Helora já viu a pessoa falar. */
+export async function getGroupMembers(channelId, groupJid, conversationId) {
+  const sock = liveSock(channelId);
+  const meta = await sock.groupMetadata(groupJid);
+  const me = digitsOf(sock.user?.id), meLid = digitsOf(sock.user?.lid);
+  const out = [];
+  for (const p of meta.participants || []) {
+    const ids = [p.id, p.lid, p.phoneNumber, p.jid].filter(Boolean);
+    if (ids.some((i) => [me, meLid].includes(digitsOf(i)))) continue;
+    let info = null;
+    for (const i of ids) { info = await memberInfo(groupJid, conversationId, i); if (info?.name) break; }
+    const phone = info?.phone || digitsOf(ids.find((i) => i.endsWith("@s.whatsapp.net")) || "") || null;
+    out.push({ jid: p.id, name: info?.name || null, phone: /^\d{8,15}$/.test(phone || "") ? phone : null, admin: !!p.admin });
+  }
+  return out.sort((a, b) => (a.name || "~").localeCompare(b.name || "~", "pt-BR"));
 }
 import { handleIncoming } from "../bot/engine.js";
 import { uploadMedia } from "../storage.js";
@@ -251,13 +287,14 @@ async function handleOwnPhoneMessage(accountId, channelId, msg) {
   const lidJid = isLid(jid) ? jid : "";
   if (pnJid && lidJid) jid = pnJid;
   const phone = pnJid.split("@")[0].split(":")[0];
+  const groupName = isGroup ? await groupSubject(connections.get(channelId)?.sock, jid) : null;
   const conversation = await findOrCreateConversation({
     accountId,
     platform: "whatsapp",
     externalId: jid,
     altExternalIds: isGroup ? [] : [pnJid, lidJid].filter((j) => j && j !== jid),
     phone: !isGroup && /^\d{10,15}$/.test(phone) ? phone : null,
-    name: isGroup ? jid : /^\d{10,15}$/.test(phone) ? `+${phone}` : "Contato (número não identificado)",
+    name: isGroup ? groupName : /^\d{10,15}$/.test(phone) ? `+${phone}` : "Contato (número não identificado)",
     channelId
   });
   if (await getMessageByWhatsAppId(accountId, msg.key.id).catch(() => null)) return;
@@ -295,7 +332,15 @@ async function handleOwnPhoneMessage(accountId, channelId, msg) {
     ...(ts ? { timestamp: new Date(ts).toISOString() } : {})
   });
 
-  if (isGroup || late) return;
+  if (isGroup) {
+    // Grupo nunca entra na fila: marca como grupo, com o nome real
+    if (!conversation.isGroup || conversation.isNew || /@g\.us$/.test(conversation.name || "")) {
+      await markConversationAsGroup(conversation.id, groupName).catch(() => {});
+      if (conversation.isNew) await updateConversation(accountId, conversation.id, { isNew: false }).catch(() => {});
+    }
+    return;
+  }
+  if (late) return;
   // Empresa está falando com o cliente: bot sai do caminho.
   const patch = {
     mode: "human",
@@ -307,11 +352,16 @@ async function handleOwnPhoneMessage(accountId, channelId, msg) {
   await updateConversation(accountId, conversation.id, patch);
 }
 
-export async function sendWhatsAppMessage(channelId, jid, text, { quoted = null, forwarded = false } = {}) {
+export async function sendWhatsAppMessage(channelId, jid, text, { quoted = null, forwarded = false, mentions = null } = {}) {
   const cloud = await getCloudChannel(channelId);
   if (cloud) return cloudSendText(cloud, jid, text, { quotedWaId: quoted?.key?.id });
   const sock = liveSock(channelId);
   const content = forwarded ? { text, contextInfo: { isForwarded: true, forwardingScore: 1 } } : { text };
+  if (mentions?.length && jid.endsWith("@g.us")) {
+    content.mentions = mentions === "all" || mentions.includes("all")
+      ? (await sock.groupMetadata(jid)).participants.map((p) => p.id)
+      : mentions;
+  }
   const sent = await guardedSend(channelId, jid, { text, sock }, () => sock.sendMessage(jid, content, quoted ? { quoted } : undefined));
   return sent?.key?.id || null;
 }
@@ -1384,7 +1434,9 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         const pjid = msg.key.participantPn || msg.key.participantAlt || msg.key.participant || "";
         const phone = pjid.split("@")[0].split(":")[0];
         groupSender = { name: msg.pushName || null, phone: /^\d{8,15}$/.test(phone) ? phone : null, id: msg.key.participant || pjid };
+        rememberMember(jid, [msg.key.participant, msg.key.participantPn, msg.key.participantAlt, msg.key.participantLid], { name: groupSender.name, phone: groupSender.phone });
       }
+      const mentioned = isGroup ? (ctx?.mentionedJid || (mediaKey && inner[mediaKey]?.contextInfo?.mentionedJid) || []) : [];
       let pnJid = [msg.key.senderPn, msg.key.remoteJidAlt, jid].find((j) => j && /@s\.whatsapp\.net$/.test(j)) || "";
       // A mesma pessoa pode ter conversa salva pelo número e outra pelo ID interno (@lid).
       // Pergunta ao WhatsApp o par (número <-> lid) para achar sempre a mesma conversa.
@@ -1430,6 +1482,14 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         conversation.name = pushName;
       }
 
+      if (mentioned.length) {
+        const mentions = [];
+        for (const m of mentioned.slice(0, 30)) {
+          const info = await memberInfo(jid, conversation.id, m).catch(() => null);
+          mentions.push({ tag: digitsOf(m), name: info?.name || (info?.phone ? `+${info.phone}` : null) });
+        }
+        extra = { ...(extra || {}), mentions };
+      }
       await addMessage({
         accountId,
         conversationId: conversation.id,
@@ -1468,7 +1528,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
 
       // Grupo: marca a conversa como grupo e nunca aciona o bot.
       if (isGroup) {
-        if (!conversation.isGroup || conversation.isNew) {
+        if (!conversation.isGroup || conversation.isNew || /@g\.us$/.test(conversation.name || "")) {
           await markConversationAsGroup(conversation.id, name).catch(() => {});
           if (conversation.isNew) await updateConversation(accountId, conversation.id, { isNew: false }).catch(() => {});
         }

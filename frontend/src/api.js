@@ -144,8 +144,9 @@ export const prefetchMessages = (id) => {
     .catch(() => {}).finally(() => msgInflight.delete(id));
   msgInflight.set(id, p);
 };
-export const sendMessage = (id, text, sign = true, quotedId = null) =>
-  api.post(`/conversations/${id}/send`, { text, sign, quotedId }).then((r) => r.data);
+export const sendMessage = (id, text, sign = true, quotedId = null, opts = null) =>
+  api.post(`/conversations/${id}/send`, { text, sign, quotedId, ...(opts || {}) }).then((r) => r.data);
+export const getGroupMembersApi = (id) => api.get(`/conversations/${id}/group-members`).then((r) => r.data);
 export const sendSpecialApi = (id, payload) => api.post(`/conversations/${id}/send-special`, payload).then((r) => r.data);
 export const getConversationChannelStatus = (id) => api.get(`/conversations/${id}/channel-status`).then((r) => r.data);
 export const downloadMediaApi = (messageId) => api.post(`/messages/${messageId}/download`).then((r) => r.data);

@@ -3546,3 +3546,13 @@ export async function lastTeamMessageAfter(conversationId, since) {
     .eq("author", "operator").gt("timestamp", from).limit(1);
   return !!data?.length;
 }
+
+/** Nome de quem falou num grupo, pelos dígitos do id (número ou @lid), a partir das mensagens já salvas. */
+export async function findGroupSender(conversationId, digits) {
+  if (!digits) return null;
+  const { data } = await supabase.from("messages").select("extra").eq("conversation_id", conversationId)
+    .or(`extra->sender->>id.like.${digits}@%,extra->sender->>phone.eq.${digits}`)
+    .order("timestamp", { ascending: false }).limit(1);
+  const sd = data?.[0]?.extra?.sender;
+  return sd?.name || sd?.phone ? { name: sd.name || null, phone: sd.phone || null } : null;
+}

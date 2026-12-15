@@ -147,6 +147,7 @@ import { runGraph } from "../bot/flowRunner.js";
 import {
   getWhatsAppStatus,
   sendWhatsAppMessage,
+  getGroupMembers,
   sendWhatsAppMedia,
   sendWhatsAppReaction,
   startWhatsAppForChannel,
@@ -1448,7 +1449,9 @@ router.post("/conversations/:id/send", async (req, res) => {
     message = await sendTextToConversation(req.accountId, conversation, text, {
       senderName: req.userName,
       sign: req.body?.sign !== false,
-      quotedId: req.body?.quotedId || null
+      quotedId: req.body?.quotedId || null,
+      mentions: Array.isArray(req.body?.mentions) ? req.body.mentions.slice(0, 300).map(String) : null,
+      mentionNames: Array.isArray(req.body?.mentionNames) ? req.body.mentionNames.slice(0, 50) : null
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -1462,6 +1465,17 @@ router.post("/conversations/:id/send", async (req, res) => {
   }
 
   res.json(message);
+});
+
+// Participantes do grupo (para marcar com @)
+router.get("/conversations/:id/group-members", async (req, res) => {
+  const conversation = await getConversation(req.accountId, req.params.id);
+  if (!(await assertConversationAccess(req, res, conversation))) return;
+  if (!conversation.isGroup || conversation.platform !== "whatsapp") return res.json([]);
+  try {
+    const channelId = conversation.channelId || (await getPrimaryWhatsAppChannel(req.accountId));
+    res.json(await getGroupMembers(channelId, conversation.externalId, conversation.id));
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // "Digitando…": o atendente avisa o cliente (WhatsApp) e o painel vê quando o cliente digita.

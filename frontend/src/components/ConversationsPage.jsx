@@ -153,16 +153,16 @@ export default function ConversationsPage({
     );
   };
 
-  const handleSend = async (text, sign = true, quoted = null) => {
+  const handleSend = async (text, sign = true, quoted = null, opts = null) => {
     if (!selectedId) return;
     const convId = selectedId;
     const conv = conversations.find((c) => c.id === convId);
     // Respondeu = assumiu (o servidor também faz isso)
     if (conv && !conv.isGroup && conv.assignedAgentId !== currentUserId)
       patchConversation(convId, { assignedAgentId: currentUserId, assignedAgentName: currentUserName, mode: "human", status: "open" });
-    const tempId = addPending({ text: sign && currentUserName ? `*${currentUserName}:*\n${text}` : text, senderName: currentUserName, quotedId: quoted?.id, quotedText: quoted?.text, quotedAuthor: quoted?.author });
+    const tempId = addPending({ text: sign && currentUserName ? `*${currentUserName}:*\n${text}` : text, extra: opts?.mentionNames?.length ? { mentions: opts.mentionNames } : undefined, senderName: currentUserName, quotedId: quoted?.id, quotedText: quoted?.text, quotedAuthor: quoted?.author });
     try {
-      const real = await sendMessage(convId, text, sign, quoted?.id || null);
+      const real = await sendMessage(convId, text, sign, quoted?.id || null, opts);
       resolvePending(tempId, real);
       refreshConversations();
     } catch (err) {
