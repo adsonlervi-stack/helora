@@ -170,6 +170,23 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
   }, [conversations]);
 
   const [moreQ, setMoreQ] = useState(false);
+  // Deixa prontas as conversas do topo da lista (sem marcar como lidas), para abrir sem esperar.
+  // Busca uma de cada vez, devagar, e repete a cada minuto.
+  const topIds = sorted.slice(0, 25).map((c) => `${c.id}|${c.lastMessageAt || ""}`).join(",");
+  useEffect(() => {
+    if (!topIds) return;
+    let stop = false, timer;
+    const ids = topIds.split(",").map((x) => x.split("|")[0]);
+    const run = (i = 0) => {
+      if (stop || i >= ids.length) return;
+      prefetchMessages(ids[i]);
+      timer = setTimeout(() => run(i + 1), 250);
+    };
+    const start = setTimeout(() => run(0), 800);
+    const again = setInterval(() => run(0), 60000);
+    return () => { stop = true; clearTimeout(start); clearTimeout(timer); clearInterval(again); };
+  }, [topIds]);
+
   const activeFilters = (f.sort !== "recent" ? 1 : 0) + (f.window !== "all" ? 1 : 0) + f.depts.length + f.labels.length + f.agents.length + (f.unanswered ? 1 : 0) + (f.unread ? 1 : 0);
 
   // Mais de um canal (número) na empresa: mostra em cada conversa por qual canal ela veio

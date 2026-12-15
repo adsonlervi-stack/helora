@@ -138,7 +138,7 @@ export const getConversationMessages = (id, params = { limit: 60 }) =>
   });
 export const prefetchMessages = (id) => {
   const c = msgCache.get(id);
-  if ((c && Date.now() - c.at < 20000) || msgInflight.has(id)) return;
+  if ((c && Date.now() - c.at < 15000) || msgInflight.has(id)) return;
   const p = api.get(`/conversations/${id}/messages`, { params: { limit: 60, peek: 1 } })
     .then((r) => { if (!msgCache.get(id) || msgCache.get(id).at < Date.now() - 1000) msgCache.set(id, { ...r.data, at: Date.now() }); })
     .catch(() => {}).finally(() => msgInflight.delete(id));
