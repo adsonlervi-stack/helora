@@ -149,6 +149,11 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
     const t = (c) => new Date(c.lastMessageAt || 0).getTime();
     const l = [...filtered];
     if (f.sort === "old") l.sort((a, b) => t(a) - t(b));
+    // Quem mandou a última mensagem e está sem resposta vem primeiro, do que espera há mais tempo
+    else if (f.sort === "waiting") {
+      const waiting = (c) => (c.lastDirection ? c.lastDirection === "in" : c.unread > 0);
+      l.sort((a, b) => (waiting(b) - waiting(a)) || (waiting(a) ? t(a) - t(b) : t(b) - t(a)));
+    }
     else if (f.sort === "unread") l.sort((a, b) => (b.unread > 0) - (a.unread > 0) || t(b) - t(a));
     else if (f.sort === "name") l.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     // Fixadas sempre no topo (na ordem em que foram fixadas: a última fixada primeiro)
@@ -218,11 +223,20 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
           </div>
         </div>
 
-        {canSeeAll && (
-          <button className={`cv-viewall ${viewAll ? "on" : ""}`} onClick={toggleViewAll} title="Gestor: mostrar os atendimentos de toda a equipe">
-            <span className="cv-switch" /> Ver atendimentos de todos
-          </button>
-        )}
+        <div className="cv-listbar">
+          {canSeeAll ? (
+            <button className={`cv-viewall ${viewAll ? "on" : ""}`} onClick={toggleViewAll} title="Gestor: mostrar os atendimentos de toda a equipe">
+              <span className="cv-switch" /> Ver atendimentos de todos
+            </button>
+          ) : <span />}
+          <select className="cv-sort" value={f.sort} onChange={(e) => setF((x) => ({ ...x, sort: e.target.value }))} title="Ordenar a lista">
+            <option value="recent">Recentes primeiro</option>
+            <option value="waiting">Esperando há mais tempo</option>
+            <option value="old">Antigas primeiro</option>
+            <option value="unread">Não lidas primeiro</option>
+            <option value="name">Nome (A–Z)</option>
+          </select>
+        </div>
 
         {activeFilters > 0 && (
           <div className="cv-active-filters">
@@ -346,6 +360,7 @@ function FiltersSheet({ f, setF, empty, departments, labels, agents, canSeeAll, 
         <Row label="Ordenar por">
           <select value={d.sort} onChange={(e) => setD((x) => ({ ...x, sort: e.target.value }))}>
             <option value="recent">Recentes primeiro</option>
+            <option value="waiting">Esperando há mais tempo</option>
             <option value="old">Mais antigas primeiro</option>
             <option value="unread">Não lidas primeiro</option>
             <option value="name">Nome (A–Z)</option>

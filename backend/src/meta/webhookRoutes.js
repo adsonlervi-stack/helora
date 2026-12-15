@@ -125,6 +125,8 @@ router.post("/webhook/meta", async (req, res) => {
         catch (err) { console.error(`[Meta] Falha ao enviar resposta (${platform}, conta ${accountId}):`, err.response?.data || err.message); return; }
         await addMessage({ accountId, conversationId: conversation.id, direction: "out", author: "bot", text: useButtons ? `${out}\n\n${extra.choices.map((c) => `[ ${c.label} ]`).join("\n")}` : out });
       };
+      // Mídia sem texto numa conversa encerrada: reabre na fila (o robô não reage a mídia)
+      if (!text && conversation.status === "resolved") await updateConversation(accountId, conversation.id, { status: "open", isNew: true, mode: "human", assignedAgentId: null, botNodeId: null }).catch(() => {});
       const reply = text ? await handleIncoming(accountId, conversation, botText, metaSend) : null;
 
       if (conversation.isNew) {

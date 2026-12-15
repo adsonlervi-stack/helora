@@ -1487,6 +1487,13 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
           continue;
         }
       }
+      // Áudio, foto ou arquivo sem texto numa conversa encerrada: o robô não reage a mídia,
+      // mas a conversa precisa voltar para a fila (antes ela ficava escondida em "resolvidas").
+      if (!text && !isGroup && conversation.status === "resolved") {
+        const reopen = { status: "open", isNew: true, mode: "human", assignedAgentId: null, botNodeId: null };
+        await updateConversation(accountId, conversation.id, reopen).catch((err) => console.error("[WhatsApp] reabrir conversa:", err.message));
+        Object.assign(conversation, reopen);
+      }
       if (text) {
         // O fluxo novo manda as mensagens uma a uma (com esperas) por aqui.
         const sendBot = async (t, extra) => {
