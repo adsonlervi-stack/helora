@@ -1455,8 +1455,10 @@ router.post("/conversations/:id/send", async (req, res) => {
   }
 
   // Respondeu = assumiu o atendimento (menos em grupos)
-  if (!conversation.isGroup && conversation.assignedAgentId !== req.userId) {
-    updateConversation(req.accountId, conversation.id, { assignedAgentId: req.userId, mode: "human", status: "open" }).catch(() => {});
+  // Também reabre: falar com o cliente numa conversa encerrada (ex.: retomar no dia seguinte) é continuar o atendimento,
+  // para a resposta dele não cair no robô como se fosse um contato novo.
+  if (!conversation.isGroup && (conversation.assignedAgentId !== req.userId || conversation.status === "resolved" || conversation.mode !== "human")) {
+    updateConversation(req.accountId, conversation.id, { assignedAgentId: req.userId, mode: "human", status: "open", isNew: false, botNodeId: null }).catch(() => {});
   }
 
   res.json(message);
@@ -1499,7 +1501,7 @@ router.post("/conversations/:id/send-sticker", upload.single("file"), async (req
       accountId: req.accountId, conversationId: conversation.id, direction: "out", author: "operator",
       text: "", mediaUrl, mediaType: "sticker", whatsappMessageId: waId, senderName: req.userName, status: "sent"
     });
-    await updateConversation(req.accountId, conversation.id, { mode: "human" });
+    await updateConversation(req.accountId, conversation.id, conversation.isGroup ? { mode: "human" } : { mode: "human", status: "open", isNew: false, botNodeId: null, ...(conversation.assignedAgentId ? {} : { assignedAgentId: req.userId }) });
     res.json(message);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -1686,7 +1688,7 @@ router.post("/conversations/:id/send-media", upload.single("file"), async (req, 
       extra: mediaType === "document" ? { file: { name: Buffer.from(req.file.originalname || "arquivo", "latin1").toString("utf8").slice(0, 160), size: req.file.size } } : undefined
     });
 
-    await updateConversation(req.accountId, conversation.id, { mode: "human" });
+    await updateConversation(req.accountId, conversation.id, conversation.isGroup ? { mode: "human" } : { mode: "human", status: "open", isNew: false, botNodeId: null, ...(conversation.assignedAgentId ? {} : { assignedAgentId: req.userId }) });
     res.json(message);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1751,7 +1753,7 @@ router.post("/conversations/:id/send-audio", upload.single("file"), async (req, 
       senderName: req.userName
     });
 
-    await updateConversation(req.accountId, conversation.id, { mode: "human" });
+    await updateConversation(req.accountId, conversation.id, conversation.isGroup ? { mode: "human" } : { mode: "human", status: "open", isNew: false, botNodeId: null, ...(conversation.assignedAgentId ? {} : { assignedAgentId: req.userId }) });
     res.json(message);
   } catch (err) {
     console.error("[Áudio] Falha ao converter/enviar nota de voz:", err);

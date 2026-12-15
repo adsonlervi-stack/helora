@@ -3537,3 +3537,12 @@ export async function setConversationCloseInfo(accountId, id, reasonId, note) {
     .eq("account_id", accountId).eq("id", id);
   if (error && !/close_reason_id|close_note/.test(error.message)) throw error;
 }
+
+/** A equipe (pelo Helora ou pelo celular) mandou mensagem nesta conversa depois de "desde"? (últimas 48 h) */
+export async function lastTeamMessageAfter(conversationId, since) {
+  if (!since) return false;
+  const from = new Date(Math.max(new Date(since).getTime() + 5000, Date.now() - 48 * 3600e3)).toISOString();
+  const { data } = await supabase.from("messages").select("id").eq("conversation_id", conversationId).eq("direction", "out")
+    .eq("author", "operator").gt("timestamp", from).limit(1);
+  return !!data?.length;
+}

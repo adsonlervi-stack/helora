@@ -1,4 +1,4 @@
-import { listAutoReplies, updateConversation, addCsatResponse, getBotFlow, getActiveFlow, getAccountSettings, getContactRouting } from "../config/db.js";
+import { listAutoReplies, updateConversation, addCsatResponse, getBotFlow, getActiveFlow, getAccountSettings, getContactRouting, lastTeamMessageAfter } from "../config/db.js";
 import { isOpenNow, DEFAULT_OOH_MESSAGE } from "./businessHours.js";
 import { runFlow } from "./flowEngine.js";
 import { runActiveFlow, runChannelAttendant, stripSignature } from "./flowRunner.js";
@@ -210,6 +210,17 @@ async function handleIncomingInner(accountId, conversation, rawText, send) {
 
   // Conversa resolvida que recebeu mensagem nova = novo atendimento:
   // reabre, volta pro bot e reinicia o fluxo.
+  if (conversation.status === "resolved") {
+    // Exceção: a equipe voltou a falar com o cliente depois de encerrar (ex.: retomou no dia seguinte).
+    // A resposta dele continua com o atendente, sem reiniciar o robô.
+    const resumed = await lastTeamMessageAfter(conversation.id, conversation.resolvedAt).catch(() => false);
+    if (resumed) {
+      const back = { status: "open", mode: "human", isNew: false, botNodeId: null };
+      await updateConversation(accountId, conversation.id, back).catch(() => {});
+      Object.assign(conversation, back);
+      return null;
+    }
+  }
   if (conversation.status === "resolved") {
     const reset = { status: "open", mode: "bot", assignedAgentId: null, botNodeId: null, flowVars: {} };
     await updateConversation(accountId, conversation.id, reset).catch(() => {});
