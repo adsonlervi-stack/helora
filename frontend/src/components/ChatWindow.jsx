@@ -6,6 +6,7 @@ import {
   ArrowLeft, PanelRight, Paperclip, Mic, Square, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
   RotateCcw, Users, Check, CheckCheck, Clock, AlertCircle, Forward, Reply, Copy, Trash2, Ban, UserRound, MapPin, X,
   LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough, MoreHorizontal, ChevronDown, Repeat, Pencil, ExternalLink, Paperclip as Clip
+  StickyNote,
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
@@ -553,6 +554,8 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
   const [busy, setBusy] = useState(false);
   const [ok, setOk] = useState(false);
   const [sign, setSign] = useState(!!defaultSign);
+  const [kind, setKind] = useState("msg");
+  const isNote = kind === "note";
   const [recurrence, setRecurrence] = useState("none");
   const [recurDay, setRecurDay] = useState(d.getDate() > 28 ? 28 : d.getDate());
   const [recurEvery, setRecurEvery] = useState(15);
@@ -579,16 +582,16 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
   useEffect(() => { load(); }, []);
   const whenDate = new Date(when);
   const past = !(whenDate.getTime() > Date.now());
-  const canSave = !busy && !past && (text.trim() || file || needsAttachment);
+  const canSave = !busy && !past && (isNote ? !!text.trim() : (text.trim() || file || needsAttachment));
   const save = async (e) => {
     e.preventDefault();
     if (!canSave) return;
     setBusy(true);
     try {
       await createScheduledMessageApi({
-        conversationId: conversation.id, text: text.trim(), sendAt: whenDate.toISOString(), sign,
-        recurrence, recurDay, recurEveryDays: recurEvery, needsAttachment: recurrence !== "none" && needsAttachment
-      }, needsAttachment ? null : file);
+        conversationId: conversation.id, text: isNote ? "::nota::" + text.trim() : text.trim(), sendAt: whenDate.toISOString(), sign: isNote ? false : sign,
+        recurrence, recurDay, recurEveryDays: recurEvery, needsAttachment: !isNote && recurrence !== "none" && needsAttachment
+      }, isNote || needsAttachment ? null : file);
       setText(""); setFile(null); setErr(null); setOk(true); setTimeout(() => setOk(false), 2500);
       load();
     } catch (e2) {
@@ -608,16 +611,24 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
       <form className="modal sch2" onClick={(e) => e.stopPropagation()} onSubmit={save}>
         <div className="sch2-head">
           <span className="sch2-ico"><CalendarClock size={20} /></span>
-          <div><h3>Agendar mensagem</h3><p>Para <b>{conversation.name}</b></p></div>
+          <div><h3>{isNote ? "Agendar lembrete" : "Agendar mensagem"}</h3><p>Para <b>{conversation.name}</b></p></div>
           <button type="button" className="icon-btn" onClick={onClose} title="Fechar"><X size={16} /></button>
         </div>
 
         <div className="sch2-body">
           <div className="sch2-sec">
-            <div className="sch2-lbl">Mensagem <button type="button" className="sch2-link" onClick={() => setQrOpen((v) => !v)}><Zap size={13} /> Resposta pronta</button></div>
-            <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder="Escreva a mensagem… use *negrito*, _itálico_ ou / para respostas prontas" />
+            <div className="sch2-seg">
+              <button type="button" className={!isNote ? "on" : ""} onClick={() => setKind("msg")}>Mensagem para o cliente</button>
+              <button type="button" className={isNote ? "on" : ""} onClick={() => setKind("note")}>Nota interna (lembrete)</button>
+            </div>
+            {isNote && <div className="sch2-when"><StickyNote size={14} /> <span>Não vai para o cliente. No horário, a conversa reabre atribuída a você, como não lida, com a nota e uma notificação.</span></div>}
+          </div>
+
+          <div className="sch2-sec">
+            <div className="sch2-lbl">{isNote ? "Nota" : "Mensagem"} {!isNote && <button type="button" className="sch2-link" onClick={() => setQrOpen((v) => !v)}><Zap size={13} /> Resposta pronta</button>}</div>
+            <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder={isNote ? "Ex.: Ligar para o cliente e confirmar o pagamento" : "Escreva a mensagem… use *negrito*, _itálico_ ou / para respostas prontas"} />
             <QuickReplies text={text} name={conversation.name} open={qrOpen} onClose={() => setQrOpen(false)} onPick={(t) => { setText(t); setQrOpen(false); }} />
-            <div className="sch2-row">
+            {!isNote && <div className="sch2-row">
               {!needsAttachment && (
                 <>
                   <button type="button" className="sch2-chip ghost" onClick={() => fileRef.current?.click()}><Clip size={14} /> {file ? file.name : "Anexar arquivo"}</button>
@@ -626,16 +637,16 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
                 </>
               )}
               <label className="sch2-sw"><input type="checkbox" checked={sign} onChange={(e) => setSign(e.target.checked)} /><i /> Com minha assinatura</label>
-            </div>
+            </div>}
           </div>
 
           <div className="sch2-sec">
-            <div className="sch2-lbl">{recurrence === "none" ? "Quando enviar" : "Primeiro envio"}</div>
+            <div className="sch2-lbl">{isNote ? (recurrence === "none" ? "Quando lembrar" : "Primeiro lembrete") : recurrence === "none" ? "Quando enviar" : "Primeiro envio"}</div>
             <div className="sch2-chips">
               {presets.map((p) => <button type="button" key={p.id} className={`sch2-chip ${preset === p.id ? "on" : ""}`} onClick={() => pick(p)}>{p.label}</button>)}
               <input type="datetime-local" className={`sch2-dt ${preset === "custom" ? "on" : ""}`} value={when} onChange={(e) => { setWhen(e.target.value); setPreset("custom"); }} />
             </div>
-            <div className={`sch2-when ${past ? "bad" : ""}`}><Clock size={14} /> {past ? "Escolha um horário no futuro" : <span>Será enviada <b>{fmtWhen}</b></span>}</div>
+            <div className={`sch2-when ${past ? "bad" : ""}`}><Clock size={14} /> {past ? "Escolha um horário no futuro" : <span>{isNote ? "Lembrete" : "Será enviada"} <b>{fmtWhen}</b></span>}</div>
           </div>
 
           <div className="sch2-sec">
@@ -647,7 +658,7 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
             </div>
             {recurrence === "monthly" && <div className="sch2-inline">No dia <input type="number" min="1" max="28" value={recurDay} onChange={(e) => setRecurDay(e.target.value)} /> de cada mês</div>}
             {recurrence === "interval" && <div className="sch2-inline">A cada <input type="number" min="1" max="365" value={recurEvery} onChange={(e) => setRecurEvery(e.target.value)} /> dias</div>}
-            {recurrence !== "none" && (
+            {!isNote && recurrence !== "none" && (
               <label className="sch2-sw block"><input type="checkbox" checked={needsAttachment} onChange={(e) => setNeedsAttachment(e.target.checked)} /><i /> O anexo muda a cada envio (ex.: boleto) — me pedir o arquivo antes</label>
             )}
           </div>
@@ -663,7 +674,7 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
                       <small>{new Date(m.sendAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small>
                     </div>
                     <div className="sch2-txt">
-                      <span>{m.text || m.fileName || "Anexo"}</span>
+                      <span>{m.text?.startsWith("::nota::") ? <><StickyNote size={12} /> Lembrete: {m.text.slice(8)}</> : (m.text || m.fileName || "Anexo")}</span>
                       <small>
                         {m.recurrence === "monthly" ? `Todo dia ${m.recurDay}` : m.recurrence === "interval" ? `A cada ${m.recurEveryDays} dias` : "Envio único"}
                         {m.status === "waiting_attachment" ? " · aguardando anexo" : ""}{m.fileName && m.text ? ` · ${m.fileName}` : ""}
@@ -681,7 +692,7 @@ function ScheduleModal({ conversation, initialText, onClose, defaultSign }) {
         <div className="sch2-foot">
           {ok ? <span className="sch2-ok"><Check size={15} /> Agendada</span> : <span />}
           <button type="button" className="sch2-btn ghost" onClick={onClose}>Fechar</button>
-          <button type="submit" className="sch2-btn" disabled={!canSave}><CalendarClock size={15} /> {busy ? "Agendando…" : "Agendar"}</button>
+          <button type="submit" className="sch2-btn" disabled={!canSave}><CalendarClock size={15} /> {busy ? "Agendando…" : isNote ? "Agendar lembrete" : "Agendar"}</button>
         </div>
       </form>
     </div>

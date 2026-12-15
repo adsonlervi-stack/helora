@@ -5,8 +5,16 @@ import {
   markScheduledMessageFailed,
   updateScheduledRaw,
   insertScheduledRaw,
-  createTask
+  createTask,
+  addNote,
+  updateConversation,
+  logConversationEvent,
+  markConversationUnread
 } from "./config/db.js";
+import { pushToUsers } from "./push.js";
+
+// Nota interna agendada: o texto começa com esta marca (não vai para o cliente)
+export const NOTE_MARK = "::nota::";
 import { sendTextToConversation, sendMediaUrlToConversation } from "./messaging.js";
 import { runAs } from "./whatsapp/sendGuard.js";
 
@@ -85,6 +93,27 @@ async function dispatchDueMessages() {
         });
       } catch (err) {
         console.error(`[Agendadas] Falha ao criar tarefa de anexo ${row.id}:`, err.message);
+      }
+      continue;
+    }
+
+    // Lembrete (nota interna): não manda nada para o cliente. Reabre a conversa para quem agendou,
+    // registra a nota e avisa a pessoa.
+    if (String(row.text || "").startsWith(NOTE_MARK)) {
+      const note = String(row.text).slice(NOTE_MARK.length).trim();
+      try {
+        await addNote({ accountId: row.account_id, conversationId: conversation.id, content: `Lembrete${row.created_by ? ` de ${row.created_by}` : ""}: ${note}` });
+        await updateConversation(row.account_id, conversation.id, {
+          status: "open", mode: "human", isNew: false, botNodeId: null,
+          ...(row.created_by_id ? { assignedAgentId: row.created_by_id } : {})
+        });
+        await markConversationUnread(row.account_id, conversation.id).catch(() => {});
+        await logConversationEvent(row.account_id, conversation.id, "reminder", `Lembrete${row.created_by ? ` de ${row.created_by}` : ""}: ${note.slice(0, 300)}`, row.created_by).catch(() => {});
+        if (row.created_by_id) pushToUsers([row.created_by_id], { title: `Lembrete: ${conversation.name || "conversa"}`, body: note.slice(0, 140), url: `/conversas/${conversation.id}`, tag: `rem-${row.id}` }).catch(() => {});
+        await markScheduledMessageSent(row.id);
+        if (row.recurrence && row.recurrence !== "none") await scheduleNext(row).catch(() => {});
+      } catch (err) {
+        await markScheduledMessageFailed(row.id, err.message);
       }
       continue;
     }

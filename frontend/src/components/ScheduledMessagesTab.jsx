@@ -254,7 +254,7 @@ export default function ScheduledMessagesTab() {
             <div className="sch2-item" key={m.id}>
               <div className="sch2-when"><Clock3 size={14} /> {formatDateTime(m.sendAt)}</div>
               <strong>{m.conversationName || "Conversa removida"}</strong>
-              <p>{m.text}</p>
+              <p>{m.text?.startsWith("::nota::") ? `Lembrete (nota interna): ${m.text.slice(8)}` : m.text}</p>
               {m.status === "failed" && m.error && <small className="sch2-err">{m.error}</small>}
               {m.status === "pending" && <button className="sch2-cancel" onClick={() => handleCancel(m.id)}>Cancelar</button>}
             </div>
