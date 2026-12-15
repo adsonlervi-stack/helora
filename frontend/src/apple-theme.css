@@ -3776,9 +3776,9 @@ body .composer-send { border-radius: 9px !important; background: #0071e3 !import
 body .composer-send:disabled { background: #b9d5f7 !important; }
 
 /* Conversas: lista + conversa num quadro só, como na proposta */
-body .conversations-page { gap: 0 !important; }
-body .conversations-page .conv-panel { border-radius: 12px 0 0 12px !important; border-right: 0 !important; }
-body .conversations-page .main-area { background: #fff !important; border: 1px solid #e7eaf0 !important; border-radius: 0 12px 12px 0 !important; box-shadow: none !important; backdrop-filter: none !important; overflow: hidden; }
+body .conversations-page { gap: 10px !important; }
+body .conversations-page .conv-panel { border: 1px solid #e7eaf0 !important; border-radius: 12px !important; background: #fff !important; box-shadow: 0 1px 2px rgba(15,27,45,.04) !important; }
+body .conversations-page .main-area { background: #fff !important; border: 1px solid #e7eaf0 !important; border-radius: 12px !important; box-shadow: 0 1px 2px rgba(15,27,45,.04) !important; box-shadow: none !important; backdrop-filter: none !important; overflow: hidden; }
 body .conv-panel .cv-item { border-radius: 0 !important; margin: 0 !important; border-bottom: 1px solid #f0f2f5; background: transparent !important; box-shadow: none !important; }
 body .conv-panel .cv-item:hover { background: #fafbfd !important; }
 body .conv-panel .cv-item.active { background: #f3f7fd !important; box-shadow: inset 3px 0 0 #0071e3 !important; }
