@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Search, Paperclip, X, FileText, Check, MessageSquarePlus, ArrowLeft, ArrowRight, Send, CalendarClock } from "lucide-react";
+import { askConfirm } from "../dialogs.js";
 import { api, getContacts, startConversationApi, createScheduledMessageApi, sendMediaMessage, getDepartments, getChannels } from "../api.js";
 import { TemplateChooser, fillVars } from "./WaTemplates.jsx";
 import { waTemplates } from "../api.js";
@@ -80,6 +81,18 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
     setName(realName(c));
   };
 
+  // Se o cliente já está com outro atendente, pergunta se quer assumir
+  const startOrAsk = async (body) => {
+    try {
+      return await startConversationApi(body);
+    } catch (err) {
+      const d = err.response?.data;
+      if (err.response?.status !== 409 || d?.code !== "assigned") throw err;
+      const take = await askConfirm(`Este atendimento já está com ${d.agentName}. Deseja assumir?`, { title: "Cliente em atendimento", okText: "Assumir atendimento", cancelText: "Só abrir a conversa" });
+      if (!take) { onStarted({ id: d.conversationId }); return null; }
+      return await startConversationApi({ ...body, takeOver: true });
+    }
+  };
   const submit = async () => {
     setBusy(true);
     setError(null);
@@ -87,7 +100,8 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
       const who = { name, phone };
       const template = isCloud && tplV ? { name: tplV.tpl.name, language: tplV.tpl.language, vars: fillVars(tplV.map, who, tplV.headerMedia && { ...tplV.headerMedia, kind: tplV.kind }) } : undefined;
       if (isCloud && !template) throw new Error("Escolha o template para iniciar a conversa.");
-      const conv = await startConversationApi({ phone, name, text: isCloud ? "" : text.trim(), departmentId, channelId: channelId || undefined, template });
+      const conv = await startOrAsk({ phone, name, text: isCloud ? "" : text.trim(), departmentId, channelId: channelId || undefined, template });
+      if (!conv) { setBusy(false); return; }
       if (template) waTemplates.saveMap(tplV.key, tplV.map).catch(() => {});
       if (!isCloud) for (const f of files) await sendMediaMessage(conv.id, f).catch((e) => setError(e.response?.data?.error || e.message));
       onStarted(conv);
@@ -113,7 +127,8 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
     try {
       if (!text.trim() && !files.length) throw new Error("Escreva a mensagem que vai ser agendada.");
       if (!whenOk) throw new Error("Escolha um horário no futuro.");
-      const conv = await startConversationApi({ phone, name, text: "", departmentId, channelId: channelId || undefined });
+      const conv = await startOrAsk({ phone, name, text: "", departmentId, channelId: channelId || undefined });
+      if (!conv) { setBusy(false); return; }
       await createScheduledMessageApi({ conversationId: conv.id, text: text.trim(), sendAt: whenDate.toISOString(), sign: false, recurrence: "none" }, files[0] || null);
       onClose();
     } catch (err) { setError(err.response?.data?.error || err.message); }

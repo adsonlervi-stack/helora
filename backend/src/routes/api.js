@@ -919,6 +919,15 @@ router.post("/conversations/start", async (req, res) => {
       name,
       channelId
     });
+    // Já está em atendimento com outra pessoa: pergunta antes de tomar a conversa
+    if (conversation.status !== "resolved" && conversation.assignedAgentId && conversation.assignedAgentId !== req.userId) {
+      if (req.body?.viewOnly) return res.json(conversation);
+      const who = await getProfileInAccount(req.accountId, conversation.assignedAgentId).catch(() => null);
+      if (!req.body?.takeOver) {
+        return res.status(409).json({ code: "assigned", agentName: who?.name || conversation.assignedAgentName || "outro atendente", conversationId: conversation.id, error: `Este atendimento está com ${who?.name || "outro atendente"}.` });
+      }
+      await logConversationEvent(req.accountId, conversation.id, "assign", `${req.userName || "Atendente"} assumiu o atendimento de ${who?.name || "outro atendente"}`, req.userName).catch(() => {});
+    }
     conversation = await updateConversation(req.accountId, conversation.id, {
       status: "open",
       mode: "human",
