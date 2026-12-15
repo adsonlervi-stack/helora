@@ -2,12 +2,13 @@
 // Texto: **negrito** para nomes de botões e menus. Blocos de cada seção:
 //   { p: "parágrafo" } · { steps: ["passo", …] } · { img: "arquivo", alt: "descrição" }
 //   { tip: "dica" } · { warn: "atenção" } · { note: "observação" }
-export const HELP_UPDATED = "01/12/2026";
+export const HELP_UPDATED = "15/12/2026";
 const IMG = (f) => `/ajuda-img/${f}.webp`; // fora de /ajuda para não brigar com a rota da página
 
 export const HELP_CATEGORIES = [
   { id: "primeiros-passos", title: "Primeiros passos", icon: "rocket", desc: "Deixe a sua empresa pronta para atender: WhatsApp, equipe e setores." },
-  { id: "conversas", title: "Conversas", icon: "chat", desc: "Atenda, transfira e encerre conversas no dia a dia." }
+  { id: "conversas", title: "Conversas", icon: "chat", desc: "Atenda, transfira e encerre conversas no dia a dia." },
+  { id: "pipeline-crm", title: "Pipeline e CRM", icon: "kanban", desc: "Acompanhe negócios do primeiro contato até a venda, com funis, atividades e automações." }
 ];
 
 export const HELP_ARTICLES = [
@@ -181,6 +182,19 @@ export const HELP_ARTICLES = [
         { p: "O número ao lado de cada aba mostra quantas conversas há nela. Em **Grupos**, mostra quantos grupos têm mensagem não lida." },
         { tip: "Gestor: ligue **Ver atendimentos de todos** para ver as conversas da equipe inteira, não só as suas." }
       ] },
+      { id: "lista", title: "Fixar, marcar como não lida e ordenar", blocks: [
+        { steps: [
+          "Clique com o botão direito numa conversa da lista (ou na setinha que aparece ao passar o mouse).",
+          "Escolha **Fixar conversa** para ela ficar sempre no topo, ou **Marcar como não lida** para lembrar de voltar nela."
+        ] },
+        { note: "A conversa fixada é só sua: cada pessoa da equipe fixa as dela." },
+        { p: "Acima da lista, escolha a ordem: **Recentes primeiro**, **Esperando há mais tempo** (quem está sem resposta há mais tempo aparece primeiro), **Antigas primeiro**, **Não lidas primeiro** ou **Nome (A–Z)**." }
+      ] },
+      { id: "canais", title: "Mais de um número de WhatsApp", blocks: [
+        { p: "Se a empresa tem mais de um número, cada número tem a sua conversa com o cliente, mesmo que seja a mesma pessoa. Assim o histórico do Comercial não se mistura com o do Financeiro, por exemplo." },
+        { p: "A etiqueta do canal aparece em cada conversa da lista quando a empresa tem mais de um canal." },
+        { note: "O gestor escolhe, em **Config.** → **Equipe**, quais canais e quais grupos cada pessoa enxerga. Quem não vê o canal também não recebe a notificação dele." }
+      ] },
       { id: "busca", title: "Buscar e filtrar", blocks: [
         { steps: [
           "No campo **Buscar nome, número ou mensagem**, digite o que procura.",
@@ -225,7 +239,8 @@ export const HELP_ARTICLES = [
       { id: "encerrar", title: "3. Encerre", blocks: [
         { steps: ["Terminou? No topo da conversa, clique no **✓** (**Encerrar atendimento**)."] },
         { img: IMG("conversa-encerrar"), alt: "Botão Encerrar atendimento destacado no topo da conversa" },
-        { p: "A conversa vai para **Fechados**. Se o cliente mandar mensagem de novo, ela reabre como um novo atendimento (e passa pelo robô, se a empresa usar um)." }
+        { p: "A conversa vai para **Fechados**. Se o cliente mandar mensagem de novo, ela reabre como um novo atendimento (e passa pelo robô, se a empresa usar um)." },
+        { note: "Exceções: se **você** mandar mensagem numa conversa fechada, ela reabre com você, sem robô. E se a equipe falou com o cliente depois de encerrar (nas últimas 48 h), a resposta dele volta direto para a equipe, não para o robô. Foto, áudio ou arquivo sem texto também reabrem a conversa em **Pendentes**." }
       ] },
       { id: "outros", title: "Outras ações", blocks: [
         { list: [
@@ -266,11 +281,13 @@ export const HELP_ARTICLES = [
     sections: [
       { id: "anexar", title: "Foto, vídeo ou documento", blocks: [
         { steps: ["Na conversa, clique no **clipe** (**Anexar**) à esquerda do campo de mensagem.", "Escolha **Foto, vídeo ou arquivo** e selecione no computador.", "Escreva uma legenda, se quiser, e envie."] },
+        { tip: "Mais rápido: **arraste o arquivo** do computador para dentro da conversa, ou cole um print com **Ctrl + V** (**Cmd + V** no Mac). Abre a prévia para você conferir antes de enviar." },
         { img: IMG("conversa-anexar"), alt: "Menu de anexos aberto com as opções Foto, vídeo ou arquivo, Contato, Localização, Figurinha e Agendar mensagem" }
       ] },
       { id: "audio", title: "Áudio", blocks: [
         { steps: ["Clique no **microfone** à direita do campo de mensagem e fale.", "Para enviar, clique no botão de enviar. Para desistir, clique em **Descartar**."] },
-        { note: "O áudio chega para o cliente como áudio de voz do WhatsApp, igual ao gravado no celular." }
+        { note: "O áudio chega para o cliente como áudio de voz do WhatsApp, igual ao gravado no celular." },
+        { p: "Para ouvir um áudio recebido, clique no play. Arraste a barra para pular um trecho e clique em **1x** para ouvir em **1,5x** ou **2x**. O Helora lembra a velocidade que você escolheu." }
       ] },
       { id: "outros", title: "Contato, localização, figurinha e agendamento", blocks: [
         { p: "No mesmo menu do clipe você encontra:" },
@@ -279,7 +296,26 @@ export const HELP_ARTICLES = [
           "**Localização**: cole o link do Google Maps ou as coordenadas.",
           "**Figurinha**: envia uma figurinha.",
           "**Agendar mensagem**: escolhe dia e hora para a mensagem sair sozinha. Pode ser um envio único ou repetir todo mês ou a cada X dias."
-        ] }
+        ] },
+        { p: "Links nas mensagens são clicáveis e abrem numa nova guia." }
+      ] },
+      { id: "lembrete", title: "Lembrete para você mesmo (nota interna agendada)", blocks: [
+        { p: "Quer voltar a falar com o cliente num dia certo? Agende um lembrete. Ele **não vai para o cliente**." },
+        { steps: [
+          "Na conversa, abra o clipe e clique em **Agendar mensagem**.",
+          "No topo da janela, escolha **Nota interna (lembrete)**.",
+          "Escreva o que precisa fazer. Ex.: ligar e confirmar o pagamento.",
+          "Escolha o dia e a hora (pode repetir todo mês ou a cada X dias) e clique em **Agendar lembrete**."
+        ] },
+        { p: "Na hora marcada, a conversa reabre atribuída a você, aparece como não lida, com a nota dentro dela, e você recebe uma notificação." }
+      ] },
+      { id: "grupos", title: "Marcar pessoas nos grupos", blocks: [
+        { steps: [
+          "Num grupo, digite **@** no campo de mensagem.",
+          "Escolha a pessoa na lista (continue digitando o nome para filtrar) ou **@todos** para avisar o grupo inteiro.",
+          "Envie. A pessoa recebe a marcação no WhatsApp, igual a quando você marca pelo celular."
+        ] },
+        { note: "O nome aparece para quem já falou no grupo. Quem nunca falou aparece pelo número, ou como **Sem nome** quando o WhatsApp esconde o número." }
       ] }
     ],
     related: ["como-usar-respostas-prontas", "como-assumir-e-encerrar-um-atendimento", "entendendo-a-tela-de-conversas"]
@@ -327,6 +363,328 @@ export const HELP_ARTICLES = [
       ] }
     ],
     related: ["entendendo-a-tela-de-conversas", "como-usar-respostas-prontas", "como-enviar-audio-foto-e-arquivo"]
+  },
+  // ───────────────────────────── PIPELINE E CRM ─────────────────────────────
+  {
+    slug: "pipeline-ou-crm", cat: "pipeline-crm",
+    title: "Pipeline ou CRM: qual usar",
+    summary: "A diferença entre os dois e como cada conversa vira um negócio.",
+    intro: "O Helora tem duas formas de acompanhar vendas. O **Pipeline** é simples e ligado ao atendimento. O **CRM** é completo: vários funis, atividades, automações, empresas e relatórios.",
+    sections: [
+      { id: "diferenca", title: "A diferença", blocks: [
+        { list: [
+          "**Pipeline**: um quadro com as etapas Novo, Qualificado, Em negociação, Cliente e Perdido. Bom para quem só quer saber em que pé está cada cliente.",
+          "**CRM**: funis do seu jeito (pré-vendas, vendas, renovação…), com valor, produtos, campos próprios, tarefas, agenda, automações, apólices e relatórios."
+        ] },
+        { note: "Quando o CRM está liberado para a empresa, o menu mostra só o **CRM**: o Pipeline simples sai do menu para não duplicar o trabalho." }
+      ] },
+      { id: "conversa", title: "Ligar a conversa a um negócio", blocks: [
+        { steps: [
+          "Abra a conversa e, se o painel do cliente estiver fechado, clique no último ícone do topo.",
+          "No bloco **Funil**, escolha **Pipeline** ou **CRM**.",
+          "No Pipeline, escolha a **Etapa**. No CRM, escolha o funil: o Helora cria o card do cliente já ligado à conversa.",
+          "Depois disso, o painel mostra a etapa, o valor e o dono. Clique em **Abrir card** para ver tudo."
+        ] },
+        { tip: "Do card do CRM, **Ver conversa no WhatsApp** leva de volta para a conversa do cliente." }
+      ] }
+    ],
+    related: ["como-usar-o-pipeline", "conhecendo-o-crm", "como-trabalhar-um-negocio-no-crm"]
+  },
+  {
+    slug: "como-usar-o-pipeline", cat: "pipeline-crm",
+    title: "Como usar o Pipeline",
+    summary: "Crie negócios, mova entre etapas e marque ganho ou perdido.",
+    intro: "O **Pipeline** é um quadro em colunas. Cada cartão é um negócio, e cada coluna é uma etapa da venda.",
+    sections: [
+      { id: "criar", title: "1. Crie um negócio", blocks: [
+        { steps: [
+          "No menu lateral, clique em **Pipeline**.",
+          "Clique em **Criar negócio**.",
+          "Preencha o **Título** (ex.: Plano empresarial), o **Valor estimado** (opcional), a **Etapa inicial** e o **Dono do negócio**.",
+          "Clique em **Salvar**."
+        ] },
+        { tip: "Também dá para criar o negócio de dentro da conversa, no painel do cliente." }
+      ] },
+      { id: "mover", title: "2. Mova pelas etapas", blocks: [
+        { steps: ["Arraste o cartão para a próxima coluna conforme a venda avança.", "Para fechar, use **Marcar como Ganho** ou **Marcar como Perdido** no cartão. No perdido, dá para escrever o motivo."] }
+      ] },
+      { id: "detalhe", title: "3. Acompanhe o negócio", blocks: [
+        { p: "Clique no cartão para abrir os detalhes: dono, **tempo parado nesta etapa**, a **conversa vinculada** e o **histórico**. Em **Adicionar uma nota**, registre o que aconteceu." }
+      ] },
+      { id: "colunas", title: "Ajustar as colunas", blocks: [
+        { list: ["Renomeie, mude a cor ou a ordem das colunas pelos botões no topo de cada uma.", "Para excluir uma coluna, mova antes os negócios que estão nela.", "Use **Buscar negócio** e o filtro **Todos os donos** para achar um negócio rápido."] }
+      ] }
+    ],
+    related: ["pipeline-ou-crm", "conhecendo-o-crm"]
+  },
+  {
+    slug: "conhecendo-o-crm", cat: "pipeline-crm",
+    title: "Conhecendo o CRM",
+    summary: "Onde fica cada coisa: funis, atividades, lista, empresas e o menu de opções.",
+    intro: "No menu lateral, clique em **CRM**. A tela abre no funil, com uma coluna por etapa e um card por negócio.",
+    sections: [
+      { id: "topo", title: "A barra do topo", blocks: [
+        { list: [
+          "**Nome do funil**: clique de novo para trocar de funil ou ver **Todos os funis** juntos.",
+          "**Atividades**: ligações, reuniões e tarefas de todos os negócios. O número vermelho mostra as que vencem hoje ou estão atrasadas.",
+          "**Lista**: os mesmos negócios em tabela.",
+          "**Empresas**: o cadastro de empresas e pessoas (clientes).",
+          "**Mais**: **Reagendados**, **Arquivados**, **Contatos**, **Produtos** e **Tags**.",
+          "**Clientes**: abre a lista de clientes ao lado do funil.",
+          "**Buscar negócio, cliente ou telefone** e o ícone de **Filtros** (responsável, situação, tag e os campos do funil)."
+        ] }
+      ] },
+      { id: "opcoes", title: "O menu ⋯ (Mais opções)", blocks: [
+        { list: [
+          "**Nova coluna**, **Automações**, **Modelo de atividades** e **Campos** (só gestor).",
+          "**Importar planilha** e **Relatório em planilha (Excel)**.",
+          "**Mostrar soma das colunas**: mostra o valor total de cada etapa.",
+          "**Baixar CRM (com anexos)**: um .zip com uma pasta por cliente (só gestor).",
+          "**Apagar este funil** (só gestor, quando há mais de um)."
+        ] }
+      ] },
+      { id: "mais", title: "O botão +", blocks: [
+        { p: "O **+** no canto direito cria **uma empresa**, **uma pessoa** ou **um negócio**, e também tem atalhos para **Importar** e **Exportar**." }
+      ] },
+      { id: "card", title: "O que aparece no card", blocks: [
+        { p: "Nome do negócio, cliente, valor, responsável, tags e até 4 campos escolhidos pelo gestor. Ícones mostram anexos, tarefas do checklist e vigência vencida. Os atalhos **Ligar**, **Abrir conversa** e **E-mail** ficam no próprio card." }
+      ] }
+    ],
+    related: ["como-criar-e-configurar-um-funil", "como-cadastrar-negocios-e-clientes", "como-trabalhar-um-negocio-no-crm"]
+  },
+  {
+    slug: "como-criar-e-configurar-um-funil", cat: "pipeline-crm",
+    title: "Como criar e configurar um funil",
+    summary: "Monte as etapas, os campos e a soma de valores do seu processo de venda.",
+    intro: "Cada funil é um processo: pré-vendas, vendas, pós-venda, renovação… O gestor cria quantos precisar.",
+    before: ["Só o gestor cria e muda funis, colunas, campos e automações."],
+    sections: [
+      { id: "criar", title: "1. Crie o funil", blocks: [
+        { steps: [
+          "No CRM, clique no nome do funil (no topo) e em **+ Novo funil**.",
+          "Escolha um modelo pronto (por tipo de empresa) ou comece do zero. Dá para ajustar tudo depois.",
+          "Dê um **Nome do funil** e clique em **Criar funil**."
+        ] }
+      ] },
+      { id: "colunas", title: "2. Ajuste as colunas (etapas)", blocks: [
+        { steps: [
+          "No menu ⋯, clique em **Nova coluna**, dê um nome (ex.: Qualificação) e escolha a cor.",
+          "Para editar ou excluir, use os botões no topo da coluna. As setas mudam a ordem."
+        ] },
+        { tip: "Uma coluna pode ter automações: elas rodam sempre que um card entra nela. Veja [Automações e modelo de atividades](automacoes-do-crm)." }
+      ] },
+      { id: "campos", title: "3. Crie os campos do seu negócio", blocks: [
+        { steps: [
+          "No menu ⋯, clique em **Campos**.",
+          "Clique em **Adicionar campo**, dê o nome (ex.: Apólice, Placa, Vigência) e escolha o tipo: texto, número, valor, data, lista…",
+          "Marque **No card** para o campo aparecer na frente do card (até 4).",
+          "Arraste para mudar a ordem e clique em **Salvar**."
+        ] },
+        { list: [
+          "Campo de lista: **Permitir escrever outra** deixa digitar uma opção que não está na lista. **Etiqueta no topo do card** mostra o valor como etiqueta.",
+          "Campo de data: **Contagem de vencimento** mostra quantos dias faltam, e **Lembrete automático por esta data** avisa a equipe.",
+          "Seguros: **Usar lista completa de seguradoras, ramos e produtos** preenche as opções prontas."
+        ] }
+      ] }
+    ],
+    related: ["conhecendo-o-crm", "automacoes-do-crm", "como-cadastrar-negocios-e-clientes"]
+  },
+  {
+    slug: "como-cadastrar-negocios-e-clientes", cat: "pipeline-crm",
+    title: "Como cadastrar negócios, empresas e pessoas",
+    summary: "Um por um, pela conversa ou importando uma planilha.",
+    intro: "No CRM, o **negócio** é a oportunidade de venda (o card). A **empresa** ou **pessoa** é o cliente, que pode ter vários negócios ao longo do tempo.",
+    sections: [
+      { id: "negocio", title: "Cadastrar um negócio", blocks: [
+        { steps: [
+          "Clique no **+** e em **Adicionar um negócio** (ou em **Adicionar negócio** no fim de uma coluna).",
+          "Em **Quem é o cliente?**, busque por CPF, CNPJ, nome ou telefone. Se não existir, clique em **Cadastrar cliente novo**.",
+          "Preencha **Funil**, **Etapa**, **Responsável** e **Valor**.",
+          "Complete o contato (**WhatsApp**, **E-mail**, **Origem**), os campos do funil, produtos, tags e anotações.",
+          "Clique em **Salvar**."
+        ] },
+        { tip: "Na mesma janela dá para já criar uma tarefa (**Gerar tarefa**) ou **Agendar reunião / call**." }
+      ] },
+      { id: "cliente", title: "Cadastrar uma empresa ou pessoa", blocks: [
+        { steps: ["Clique no **+** e escolha **Adicionar uma empresa** ou **Adicionar uma pessoa**.", "Preencha nome (ou razão social), telefone, e-mail, origem, endereço e o que mais tiver.", "Salve. Depois é só criar negócios para ela."] },
+        { p: "Em **Empresas**, filtre por responsável, origem ou situação (**Com negócio em andamento**, **Nunca teve negócio**, **Já fechou negócio**…), ordene e escolha as colunas." }
+      ] },
+      { id: "importar", title: "Importar uma planilha", blocks: [
+        { steps: [
+          "No menu ⋯ (ou no **+**), clique em **Importar planilha**.",
+          "Clique em **Escolher arquivo** e envie um Excel ou CSV com os títulos na primeira linha.",
+          "Confira as **Colunas da planilha**: o Helora liga cada coluna ao campo certo. Troque o que estiver errado ou marque **Não importar**.",
+          "Escolha o **Responsável** e a etapa de destino e confirme."
+        ] },
+        { note: "Os cards entram no funil que está aberto. Para importar em outro, troque de funil antes." }
+      ] },
+      { id: "conversa", title: "Pela conversa", blocks: [
+        { p: "No painel do cliente, em **Funil** → **CRM**, escolha o funil. O card nasce ligado à conversa. Veja [Pipeline ou CRM](pipeline-ou-crm)." }
+      ] }
+    ],
+    related: ["como-trabalhar-um-negocio-no-crm", "conhecendo-o-crm", "relatorios-e-exportacao-do-crm"]
+  },
+  {
+    slug: "como-trabalhar-um-negocio-no-crm", cat: "pipeline-crm",
+    title: "Como trabalhar um negócio no CRM",
+    summary: "Do primeiro contato ao ganho: ações, checklist, histórico, anexos e reagendamento.",
+    intro: "Clique em qualquer card para abrir o negócio. Tudo o que acontece com o cliente fica registrado ali.",
+    sections: [
+      { id: "mover", title: "1. Mova pelas etapas", blocks: [
+        { p: "Arraste o card para a próxima coluna. Se a coluna tiver automações, elas rodam na hora (mensagem, tarefa, troca de responsável…)." }
+      ] },
+      { id: "acoes", title: "2. Fale com o cliente", blocks: [
+        { p: "Em **Ações**, no topo do negócio:" },
+        { list: [
+          "**Enviar WhatsApp**: escolha o número da empresa, use um modelo (as variáveis como {nome} são trocadas sozinhas) e envie, com anexo se quiser.",
+          "**Enviar e-mail**, **Fazer ligação** e **Gerar proposta**.",
+          "**Ver conversa no WhatsApp**: abre a conversa do cliente no Helora."
+        ] }
+      ] },
+      { id: "atividades", title: "3. Agende as próximas atividades", blocks: [
+        { steps: [
+          "Na área de atividades, escolha o tipo: **Nota**, **E-mail**, **Ligação**, **WhatsApp**, **Proposta**, **Reunião**, **Visita** ou **Tarefa** (o gestor pode criar outros tipos em **Novo tipo**).",
+          "Defina **Responsáveis**, **Prazo** e **Horário**.",
+          "Em reuniões, ligue **Lembretes** para o cliente receber aviso no WhatsApp 1 dia e 1 hora antes. **Horários livres** mostra quando a agenda está vaga.",
+          "Clique em **Agendar** ou **Criar tarefa**."
+        ] },
+        { p: "As **Atividades pendentes** aparecem no topo do negócio. Clique para editar ou em **Finalizar** quando terminar." }
+      ] },
+      { id: "checklist", title: "4. Checklist, anotações e anexos", blocks: [
+        { list: [
+          "**Checklist**: itens como pedir documentos e enviar cotação. Marque conforme for fazendo.",
+          "**Histórico**: escreva o que foi feito e o próximo passo e clique em **Salvar anotação**. Dá para fixar uma anotação no topo.",
+          "**Anexos**: arraste arquivos (apólice, proposta, documentos) para dentro do negócio."
+        ] }
+      ] },
+      { id: "fechar", title: "5. Feche: ganho ou perdido", blocks: [
+        { p: "No topo do negócio, clique em **Ganho** ou **Perdido**. Se mudar de ideia, use **Reabrir**." }
+      ] },
+      { id: "mais", title: "Reagendar, arquivar e excluir", blocks: [
+        { list: [
+          "**Reagendar contato** (no menu ⋯ do negócio): o card some do funil e volta como cliente novo na data escolhida. Bom para \"me liga daqui a 3 meses\". Os reagendados ficam em **Mais** → **Reagendados**.",
+          "**Arquivar card**: tira do funil sem apagar. Fica em **Mais** → **Arquivados**.",
+          "**Excluir negócio**: apaga de vez."
+        ] },
+        { tip: "**Ver cliente** mostra todos os negócios, o histórico, as apólices e as pessoas daquele cliente." }
+      ] }
+    ],
+    related: ["atividades-e-agenda-do-crm", "automacoes-do-crm", "apolices-e-cobrancas"]
+  },
+  {
+    slug: "atividades-e-agenda-do-crm", cat: "pipeline-crm",
+    title: "Atividades e agenda",
+    summary: "Veja as tarefas e reuniões de todos os negócios e ligue o Google Agenda.",
+    intro: "Em **Atividades** ficam todas as ligações, reuniões, visitas e tarefas da equipe, de todos os negócios.",
+    sections: [
+      { id: "ver", title: "Ver o que tem para hoje", blocks: [
+        { steps: [
+          "No CRM, clique em **Atividades**. O número vermelho mostra o que vence hoje ou já está atrasado.",
+          "Escolha **Listagem** ou **Calendário** e filtre por responsável.",
+          "Clique numa atividade para editar ou em **Finalizar** quando terminar. Cobranças têm o botão **Enviar cobrança**."
+        ] }
+      ] },
+      { id: "google", title: "Google Agenda e Meet", blocks: [
+        { steps: [
+          "Ao agendar, clique em **Conectar Google Agenda** (só na primeira vez).",
+          "Marque **Salvar no Google Agenda** e, se quiser, **Criar link do Google Meet** e **Enviar convite ao e-mail do lead**."
+        ] },
+        { p: "Em **Avisar o cliente**, escolha mandar no WhatsApp, por e-mail (.ics) e os lembretes 1 dia e 1 hora antes." }
+      ] }
+    ],
+    related: ["como-trabalhar-um-negocio-no-crm", "automacoes-do-crm"]
+  },
+  {
+    slug: "automacoes-do-crm", cat: "pipeline-crm",
+    title: "Automações e modelo de atividades",
+    summary: "Faça o CRM trabalhar sozinho: mensagens, tarefas e mudanças automáticas.",
+    intro: "Uma automação é uma regra: **quando** algo acontece, o Helora **faz** as ações sozinho. Cada funil tem as suas.",
+    before: ["Só o gestor cria automações e o modelo de atividades."],
+    sections: [
+      { id: "criar", title: "1. Crie a automação", blocks: [
+        { steps: [
+          "No menu ⋯ do funil, clique em **Automações**.",
+          "Comece por um dos **Modelos prontos** (ex.: Boas-vindas para lead novo, Cobrar card parado, Ganhou: pedir indicação) ou clique em **Nova automação**.",
+          "Dê um nome e escolha o gatilho (**Quando**).",
+          "Se quiser, adicione uma **Condição** (ex.: o campo Ramo é igual a Auto).",
+          "Adicione uma ou mais **Ações** e salve."
+        ] }
+      ] },
+      { id: "gatilhos", title: "Gatilhos disponíveis", blocks: [
+        { list: [
+          "Um card é criado, ganho ou perdido.",
+          "Um card entra numa etapa.",
+          "Um campo é alterado (ou muda para um valor).",
+          "Um card fica parado X dias numa etapa.",
+          "Chega uma data do card (no dia, X dias antes ou depois). Ex.: 30 dias antes do fim da vigência.",
+          "Uma empresa ou pessoa é adicionada."
+        ] }
+      ] },
+      { id: "acoes", title: "Ações disponíveis", blocks: [
+        { list: [
+          "Enviar mensagem no WhatsApp ou enviar e-mail.",
+          "Mover para uma etapa, trocar o responsável, adicionar tag ou preencher um campo.",
+          "Agendar atividade ou follow-up.",
+          "Criar card em outro funil (ex.: ganhou em Vendas → cria em Pós-venda).",
+          "Reagendar ou arquivar o card."
+        ] },
+        { warn: "Mensagens automáticas saem do WhatsApp da empresa. Use com moderação e com texto personalizado, para proteger o número." }
+      ] },
+      { id: "cadencia", title: "Modelo de atividades (roteiro por etapa)", blocks: [
+        { steps: [
+          "No menu ⋯, clique em **Modelo de atividades**.",
+          "Para cada etapa, crie as atividades que o vendedor deve fazer (ex.: Abordagem inicial: ligar no dia 1, WhatsApp no dia 2).",
+          "Salve. No negócio, o roteiro aparece em **Atividades da etapa**."
+        ] }
+      ] }
+    ],
+    related: ["como-criar-e-configurar-um-funil", "como-trabalhar-um-negocio-no-crm"]
+  },
+  {
+    slug: "apolices-e-cobrancas", cat: "pipeline-crm",
+    title: "Apólices, renovações e cobranças",
+    summary: "Para corretoras: registre apólices, parcelas e renovações dentro do negócio.",
+    intro: "Ao ganhar um negócio de seguro, registre a apólice. O Helora acompanha o vencimento das parcelas e agenda a renovação.",
+    sections: [
+      { id: "registrar", title: "1. Registre a apólice", blocks: [
+        { steps: [
+          "No negócio, em **Apólices**, clique em **Registrar apólice**.",
+          "Preencha **Produto**, **Seguradora**, **Nº da apólice**, **Tipo de vigência** e as datas de **Início** e **Fim da vigência**.",
+          "Em **Pagamento**, informe a **Forma**, o **Nº de parcelas**, o **Valor da parcela** e o **Dia do vencimento**.",
+          "Em **Renovação**, diga quantos dias antes do vencimento agendar e escolha o **Modelo da mensagem**."
+        ] },
+        { tip: "Marque **Precisa anexar arquivo na hora de enviar** quando a cobrança leva boleto: o Helora pede o arquivo antes de mandar." }
+      ] },
+      { id: "cobrar", title: "2. Cobre e acompanhe", blocks: [
+        { list: [
+          "**Enviar cobrança**: confira a mensagem e clique em **Enviar e marcar paga**.",
+          "Em **Relatórios** → **CRM** ficam as apólices **vencendo** e as **parcelas em atraso**, com **Exportar apólices (Excel)**.",
+          "**Cancelar apólice** e **Reativar** ficam na própria apólice."
+        ] }
+      ] }
+    ],
+    related: ["como-trabalhar-um-negocio-no-crm", "relatorios-e-exportacao-do-crm"]
+  },
+  {
+    slug: "relatorios-e-exportacao-do-crm", cat: "pipeline-crm",
+    title: "Relatórios e exportação",
+    summary: "Conversão, ticket médio, ciclo de vendas e planilhas do CRM.",
+    intro: "Os números do CRM ficam em **Relatórios** → **CRM**, e qualquer funil vira planilha.",
+    sections: [
+      { id: "relatorio", title: "Ver os números", blocks: [
+        { steps: ["No menu lateral, clique em **Relatórios** e abra **CRM**.", "Filtre por **Funil**, **Responsável** e **Situação**."] },
+        { list: ["Leads, ganhos, perdidos, em andamento e **Conversão**.", "**Valor ganho**, **Ticket médio** e **Ciclo médio de vendas**.", "**Taxa ganhos x perdidos** e o valor de cada lado."] },
+        { p: "Em **Relatórios** → **Carteira**, busque qualquer cliente por CPF, CNPJ, nome ou telefone e veja o próximo vencimento." }
+      ] },
+      { id: "exportar", title: "Exportar", blocks: [
+        { list: [
+          "**Relatório em planilha (Excel)** (menu ⋯ do funil): agrupe por mês, seguradora, produto, etapa ou responsável.",
+          "**Exportar tabela** e **Exportar todos os leads**, na tela de relatórios.",
+          "**Baixar CRM (com anexos)**: um .zip com uma pasta por cliente e uma planilha geral. Escolha o período, se inclui anexos e arquivados, e como organizar as pastas."
+        ] }
+      ] }
+    ],
+    related: ["conhecendo-o-crm", "apolices-e-cobrancas"]
   }
 ];
 

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Rocket, MessageCircle, Search, ChevronRight, Lightbulb, AlertTriangle, Info, ThumbsUp, ThumbsDown, LifeBuoy, Clock, X, BookOpen, ArrowRight } from "lucide-react";
+import { Rocket, MessageCircle, Search, ChevronRight, Lightbulb, AlertTriangle, Info, ThumbsUp, ThumbsDown, LifeBuoy, Clock, X, BookOpen, ArrowRight, KanbanSquare } from "lucide-react";
 import { HELP_CATEGORIES, HELP_ARTICLES, HELP_UPDATED, articleBySlug, articlesOf, categoryOf } from "../helpArticles.js";
 
-const CAT_ICON = { rocket: Rocket, chat: MessageCircle };
+const CAT_ICON = { rocket: Rocket, chat: MessageCircle, kanban: KanbanSquare };
 const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** Lê /ajuda, /ajuda/<categoria> e /ajuda/<categoria>/<artigo> do endereço. */
