@@ -422,6 +422,11 @@ export async function watchPresence(channelId, jid) {
 }
 
 /** "Apagar para todos". */
+/** Edita uma mensagem já enviada (o WhatsApp aceita até 15 minutos depois do envio). */
+export async function editWhatsAppMessage(channelId, jid, id, text) {
+  await liveSock(channelId).sendMessage(jid, { text, edit: { remoteJid: jid, id, fromMe: true } });
+}
+
 export async function deleteWhatsAppMessage(channelId, jid, { id, fromMe = true }) {
   if (await getCloudChannel(channelId)) throw new Error("A API oficial do WhatsApp não permite apagar mensagens enviadas.");
   await liveSock(channelId).sendMessage(jid, { delete: { remoteJid: jid, id, fromMe } });

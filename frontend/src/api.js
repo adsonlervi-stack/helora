@@ -150,6 +150,7 @@ export const getGroupMembersApi = (id) => api.get(`/conversations/${id}/group-me
 export const sendSpecialApi = (id, payload) => api.post(`/conversations/${id}/send-special`, payload).then((r) => r.data);
 export const getConversationChannelStatus = (id) => api.get(`/conversations/${id}/channel-status`).then((r) => r.data);
 export const downloadMediaApi = (messageId) => api.post(`/messages/${messageId}/download`).then((r) => r.data);
+export const editMessageApi = (messageId, text) => api.post(`/messages/${messageId}/edit`, { text }).then((r) => r.data);
 export const deleteMessageApi = (messageId) => api.post(`/messages/${messageId}/delete`).then((r) => r.data);
 export const forwardMessageApi = (messageId, conversationIds) =>
   api.post(`/messages/${messageId}/forward`, { conversationIds }).then((r) => r.data);

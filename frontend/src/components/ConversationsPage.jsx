@@ -21,7 +21,7 @@ import {
   reactToMessage,
   markUnreadApi,
   sendSpecialApi,
-  deleteMessageApi,
+  deleteMessageApi, editMessageApi,
   forwardMessageApi,
   downloadMediaApi
 } from "../api.js";
@@ -194,6 +194,14 @@ export default function ConversationsPage({
     }
   };
 
+  const handleEdit = async (messageId, text) => {
+    try {
+      const updated = await editMessageApi(messageId, text);
+      setMessages((list) => list.map((m) => (m.id === messageId ? { ...m, ...updated } : m)));
+    } catch (err) {
+      alertMsg(err.response?.data?.error || err.message);
+    }
+  };
   const handleDelete = async (messageId) => {
     try {
       await deleteMessageApi(messageId);
@@ -338,6 +346,7 @@ export default function ConversationsPage({
         onReact={handleReact}
         onSendSpecial={handleSendSpecial}
         onDeleteMessage={handleDelete}
+        onEditMessage={handleEdit}
         onForwardMessage={handleForward}
         onRetry={handleRetry}
         onStickerSent={() => selectedId && loadMessages(selectedId)}

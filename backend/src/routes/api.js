@@ -160,6 +160,7 @@ import {
   resolveWhatsAppNumber,
   fetchWhatsAppAvatar,
   deleteWhatsAppMessage,
+  editWhatsAppMessage,
   clearCallCache,
   sendWhatsAppMediaUrl,
   getWhatsAppStatus as waStatus,
@@ -1602,6 +1603,36 @@ router.post("/messages/:id/delete", async (req, res) => {
     res.json(await updateMessageFields(req.accountId, message.id, { deleted_at: new Date().toISOString(), deleted_by: req.userName || "atendente" }));
   } catch (err) {
     res.status(400).json({ error: /deleted_at/.test(err.message) ? "Rode a migration 016 no Supabase." : err.message });
+  }
+});
+
+// Editar mensagem enviada (WhatsApp: até 15 minutos depois do envio)
+router.post("/messages/:id/edit", async (req, res) => {
+  const message = await getMessageById(req.accountId, req.params.id);
+  if (!message) return res.status(404).json({ error: "Mensagem não encontrada." });
+  const conversation = await getConversation(req.accountId, message.conversationId);
+  if (!(await assertConversationAccess(req, res, conversation))) return;
+  const body = String(req.body?.text || "").trim();
+  if (!body) return res.status(400).json({ error: "Escreva a mensagem." });
+  if (message.direction !== "out" || message.deletedAt) return res.status(400).json({ error: "Só dá para editar mensagens enviadas pela empresa." });
+  if (message.mediaUrl || message.extra?.type) return res.status(400).json({ error: "Só dá para editar mensagens de texto." });
+  if (Date.now() - new Date(message.timestamp).getTime() > 15 * 60 * 1000) {
+    return res.status(400).json({ error: "O WhatsApp só deixa editar até 15 minutos depois do envio." });
+  }
+  // Mantém a assinatura ("*Nome:*") se a mensagem tinha
+  const sig = /^\*[^*\n]{1,60}:\*\n/.exec(message.text || "")?.[0] || "";
+  const text = sig + body;
+  if (text === message.text) return res.json(message);
+  try {
+    if (conversation.platform !== "whatsapp" || !message.whatsappMessageId) throw new Error("Este canal não permite editar mensagens.");
+    const channelId = conversation.channelId || (await getPrimaryWhatsAppChannel(req.accountId));
+    await editWhatsAppMessage(channelId, conversation.externalId, message.whatsappMessageId, text);
+    res.json(await updateMessageFields(req.accountId, message.id, {
+      text,
+      extra: { ...(message.extra || {}), edited: true, originalText: message.extra?.originalText || (message.text || "").slice(sig.length), editedBy: req.userName || null }
+    }));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

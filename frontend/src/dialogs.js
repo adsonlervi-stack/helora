@@ -22,7 +22,7 @@ export function notify(message, type = "info") {
   setTimeout(close, Math.min(9000, 3200 + String(message).length * 35));
 }
 
-function modal({ title, message, input, okText = "Confirmar", cancelText = "Cancelar", danger = false }) {
+function modal({ title, message, input, multiline, okText = "Confirmar", cancelText = "Cancelar", danger = false }) {
   return new Promise((resolve) => {
     const root = ensureRoot();
     const wrap = document.createElement("div");
@@ -30,7 +30,7 @@ function modal({ title, message, input, okText = "Confirmar", cancelText = "Canc
     wrap.innerHTML = `<div class="hl-modal" role="dialog" aria-modal="true">
       ${title ? `<h3>${esc(title)}</h3>` : ""}
       ${message ? `<p>${esc(message).replace(/\n/g, "<br>")}</p>` : ""}
-      ${input ? `<input class="hl-modal-input" value="${esc(input.value || "")}" placeholder="${esc(input.placeholder || "")}">` : ""}
+      ${input ? (input.multiline ? `<textarea class="hl-modal-input" rows="5" style="resize:vertical;min-height:110px;font:inherit;line-height:1.45">${esc(input.value || "")}</textarea>` : `<input class="hl-modal-input" value="${esc(input.value || "")}" placeholder="${esc(input.placeholder || "")}">`) : ""}
       <div class="hl-modal-actions">
         <button type="button" class="hl-btn ghost" data-a="no">${esc(cancelText)}</button>
         <button type="button" class="hl-btn ${danger ? "danger" : "primary"}" data-a="ok">${esc(okText)}</button>
@@ -48,7 +48,7 @@ function modal({ title, message, input, okText = "Confirmar", cancelText = "Canc
     };
     const onKey = (e) => {
       if (e.key === "Escape") { e.stopPropagation(); done(false); }
-      if (e.key === "Enter") { e.preventDefault(); done(true); }
+      if (e.key === "Enter" && !(e.shiftKey && e.target.tagName === "TEXTAREA")) { e.preventDefault(); done(true); }
     };
     document.addEventListener("keydown", onKey, true);
     wrap.addEventListener("mousedown", (e) => { if (e.target === wrap) done(false); });
@@ -62,7 +62,7 @@ export const askConfirm = (message, opts = {}) =>
   modal({ message, okText: opts.okText || (/excluir|apagar|remover|descartar|desconectar|sair/i.test(message) ? "Confirmar" : "OK"), danger: opts.danger ?? /excluir|apagar|remover|descartar/i.test(message), ...opts });
 
 /** Pede um texto. Devolve null se cancelar. */
-export const askPrompt = (message, value = "", opts = {}) => modal({ title: message, input: { value }, okText: "Salvar", ...opts });
+export const askPrompt = (message, value = "", opts = {}) => modal({ title: message, input: { value, multiline: !!opts.multiline }, okText: "Salvar", ...opts });
 
 // Qualquer alert() que sobrar no código vira aviso do próprio sistema.
 if (typeof window !== "undefined") window.alert = (m) => notify(m);

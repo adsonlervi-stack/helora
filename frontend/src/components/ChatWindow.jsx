@@ -482,6 +482,9 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
             )}
             <button type="button" onClick={() => onAction("forward", message)}><Forward size={15} /> Encaminhar</button>
             {message.text && <button type="button" onClick={() => onAction("copy", message)}><Copy size={15} /> Copiar</button>}
+            {message.direction === "out" && !deleted && message.whatsappMessageId && message.text && !message.mediaUrl && !message.extra?.type && Date.now() - new Date(message.timestamp).getTime() < 15 * 60 * 1000 && (
+              <button type="button" onClick={() => onAction("edit", message)}><Pencil size={15} /> Editar</button>
+            )}
             {message.direction === "out" && (
               <button type="button" className="danger" onClick={() => onAction("delete", message)}><Trash2 size={15} /> Apagar para todos</button>
             )}
@@ -907,6 +910,7 @@ export default function ChatWindow({
   onReact,
   onSendSpecial,
   onDeleteMessage,
+  onEditMessage,
   onForwardMessage,
   onRetry,
   onStartChat,
@@ -1263,6 +1267,12 @@ export default function ChatWindow({
     }
     if (action === "forward") return setForwarding(m);
     if (action === "copy") return navigator.clipboard?.writeText(m.text || "");
+    if (action === "edit") {
+      const sig = /^\*[^*\n]{1,60}:\*\n/.exec(m.text || "")?.[0] || "";
+      const next = await askPrompt("Editar mensagem", (m.text || "").slice(sig.length), { okText: "Salvar edição", multiline: true });
+      if (next != null && next.trim() && next.trim() !== (m.text || "").slice(sig.length).trim()) onEditMessage?.(m.id, next.trim());
+      return;
+    }
     if (action === "delete") {
       if (await askConfirm("Apagar esta mensagem para todos?")) onDeleteMessage?.(m.id);
     }
