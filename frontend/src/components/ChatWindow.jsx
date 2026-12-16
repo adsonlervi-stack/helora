@@ -12,7 +12,7 @@ import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
 import QuickReplies, { fillVars, resetQuickReplies, QuickReplyEditor } from "./QuickReplies.jsx";
 import { SendTemplateSheet } from "./WaTemplates.jsx";
-import { waTemplates } from "../api.js";
+import { waTemplates, api } from "../api.js";
 import Avatar from "./Avatar.jsx";
 import ClientPanel from "./ClientPanel.jsx";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
@@ -425,7 +425,7 @@ function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onS
                 target="_blank"
                 rel="noreferrer"
               >
-                <div className="bubble-location-map"><MapPin size={26} /></div>
+                <LocationMap lat={extra.lat} lng={extra.lng} />
                 <strong>{extra.name || "Localização"}</strong>
                 {extra.address && <span>{extra.address}</span>}
                 <span className="bubble-location-link">Abrir no Google Maps</span>
@@ -741,6 +741,30 @@ function StickerPicker({ onPick, onUpload, onClose }) {
   );
 }
 
+// Mapinho de verdade (OpenStreetMap) com o pino no ponto exato
+function LocationMap({ lat, lng }) {
+  const z = 16, W = 260, H = 130;
+  const la = Number(lat), lo = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return <div className="bubble-location-map"><MapPin size={26} /></div>;
+  const n = 2 ** z;
+  const xf = ((lo + 180) / 360) * n;
+  const yf = ((1 - Math.log(Math.tan((la * Math.PI) / 180) + 1 / Math.cos((la * Math.PI) / 180)) / Math.PI) / 2) * n;
+  const tx = Math.floor(xf), ty = Math.floor(yf);
+  const offX = W / 2 - (xf - tx + 1) * 256, offY = H / 2 - (yf - ty + 1) * 256;
+  const tiles = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) tiles.push([dx, dy]);
+  return (
+    <div className="bubble-location-map real" style={{ width: W, height: H }}>
+      {tiles.map(([dx, dy]) => (
+        <img key={`${dx}${dy}`} alt="" loading="lazy" draggable={false}
+          src={`https://tile.openstreetmap.org/${z}/${((tx + dx) % n + n) % n}/${ty + dy}.png`}
+          style={{ left: offX + (dx + 1) * 256, top: offY + (dy + 1) * 256 }} />
+      ))}
+      <MapPin className="bubble-location-pin" size={30} />
+    </div>
+  );
+}
+
 function SpecialModal({ kind, onClose, onSend }) {
   const [f, setF] = useState({ name: "", phone: "", lat: "", lng: "", address: "", link: "" });
   const [err, setErr] = useState(null);
@@ -753,7 +777,14 @@ function SpecialModal({ kind, onClose, onSend }) {
   const fromLink = (e) => {
     const link = e.target.value;
     const m = /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(link) || /[?&]q=(-?\d+\.\d+),\s*(-?\d+\.\d+)/.exec(link) || /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/.exec(link);
-    setF((v) => ({ ...v, link, ...(m ? { lat: m[1], lng: m[2] } : {}) }));
+    setF((v) => ({ ...v, link, ...(m ? { lat: m[1], lng: m[2] } : { lat: "", lng: "" }) }));
+    setErr(null);
+    // Link curto do celular (maps.app.goo.gl) ou sem coordenadas: o servidor abre e descobre
+    if (!m && /^https?:\/\/\S*(goo\.gl|google\.)/i.test(link.trim())) {
+      api.get("/maps/resolve", { params: { url: link.trim() } })
+        .then(({ data }) => setF((v) => (v.link === link ? { ...v, lat: String(data.lat), lng: String(data.lng), name: v.name || data.name || "" } : v)))
+        .catch((er) => setErr(er.response?.data?.error || "Não consegui ler esse link."));
+    }
   };
   // Enviar contato: só da agenda (Contatos)
   const [q, setQ] = useState("");
@@ -798,7 +829,7 @@ function SpecialModal({ kind, onClose, onSend }) {
           <>
             <button type="button" className="pill-btn" onClick={useMine}><LocateFixed size={14} /> Usar minha localização</button>
             <label className="login-field"><span>Ou cole o link do Google Maps / coordenadas</span><input value={f.link} onChange={fromLink} placeholder="https://maps.google.com/... ou -5.18, -37.34" /></label>
-            {f.lat && <p className="cv-muted">{f.lat}, {f.lng}</p>}
+            {f.lat && f.lng && <div className="loc-preview"><LocationMap lat={f.lat} lng={f.lng} /><span className="cv-muted">{f.lat}, {f.lng}</span></div>}
             <label className="login-field"><span>Nome do local (opcional)</span><input value={f.name} onChange={set("name")} placeholder="Ex: Nossa loja" /></label>
             <label className="login-field"><span>Endereço (opcional)</span><input value={f.address} onChange={set("address")} /></label>
           </>

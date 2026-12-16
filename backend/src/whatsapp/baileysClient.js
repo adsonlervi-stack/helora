@@ -278,7 +278,15 @@ async function handleOwnPhoneMessage(accountId, channelId, msg) {
   const mediaKey = Object.keys(inner).find((k) => MEDIA_TYPE_MAP[k]);
   const text = inner.conversation || inner.extendedTextMessage?.text || (mediaKey ? inner[mediaKey]?.caption || "" : "");
   const mediaType = mediaKey ? MEDIA_TYPE_MAP[mediaKey] : null;
-  if (!text && !mediaType) return;
+  // Localização e contato enviados pelo celular da empresa também entram na conversa
+  const locMsg = inner.locationMessage || inner.liveLocationMessage;
+  const cardMsg = inner.contactMessage;
+  const specialExtra = locMsg
+    ? { type: "location", lat: locMsg.degreesLatitude, lng: locMsg.degreesLongitude, name: locMsg.name || null, address: locMsg.address || null }
+    : cardMsg
+      ? { type: "contact", name: cardMsg.displayName || "Contato", phone: /waid=(\d+)/.exec(cardMsg.vcard || "")?.[1] || null }
+      : null;
+  if (!text && !mediaType && !specialExtra) return;
 
   const isGroup = jid.endsWith("@g.us");
   // ID interno (@lid): tenta descobrir o número real, para cair na conversa do cliente (e não criar uma com o código)
@@ -328,7 +336,7 @@ async function handleOwnPhoneMessage(accountId, channelId, msg) {
     whatsappMessageId: msg.key.id,
     senderName: "Envio externo (celular)",
     status: "sent",
-    extra: { fromPhone: true },
+    extra: { fromPhone: true, ...(specialExtra || {}) },
     ...(ts ? { timestamp: new Date(ts).toISOString() } : {})
   });
 

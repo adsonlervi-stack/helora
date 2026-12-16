@@ -5482,3 +5482,7 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .cv-sort:hover { background-color: #f2f2f7; color: #1d1d1f; }
 .msg-mention { color: #0a66d6; font-weight: 600; }
 .bubble.out .msg-mention, .message.out .msg-mention { color: #0a5bc4; }
+.bubble-location-map.real { position: relative; overflow: hidden; border-radius: 10px; margin-bottom: 6px; background: #e8ecef; padding: 0; max-width: 100%; }
+.bubble-location-map.real img { position: absolute; width: 256px; height: 256px; max-width: none; pointer-events: none; }
+.bubble-location-map.real .bubble-location-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); color: #e5383b; fill: #e5383b33; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.loc-preview { display: flex; flex-direction: column; gap: 4px; }

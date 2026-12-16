@@ -1606,6 +1606,38 @@ router.post("/messages/:id/delete", async (req, res) => {
   }
 });
 
+// Link do Google Maps (inclusive o curto, maps.app.goo.gl) -> coordenadas
+router.get("/maps/resolve", async (req, res) => {
+  let url = String(req.query.url || "").trim();
+  const pick = (u) => {
+    const d = decodeURIComponent(u);
+    const m = /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(d) || /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(d) ||
+      /[?&](?:q|ll|query|destination|center)=(-?\d+\.\d+),\s*\+?(-?\d+\.\d+)/.exec(d);
+    return m ? { lat: Number(m[1]), lng: Number(m[2]) } : null;
+  };
+  try {
+    for (let i = 0; i < 5; i++) {
+      const host = new URL(url).hostname;
+      if (!/(^|\.)(google\.[a-z.]+|goo\.gl|app\.goo\.gl)$/.test(host)) return res.status(400).json({ error: "Use um link do Google Maps." });
+      const hit = pick(url);
+      if (hit) {
+        const name = /\/place\/([^/@]+)/.exec(decodeURIComponent(url))?.[1]?.replace(/\+/g, " ") || null;
+        return res.json({ ...hit, name });
+      }
+      const r = await fetch(url, { redirect: "manual", headers: { "User-Agent": "Mozilla/5.0" } });
+      const next = r.headers.get("location");
+      if (next) { url = new URL(next, url).toString(); continue; }
+      const body = await r.text();
+      const inBody = pick(body.slice(0, 200000)) || (/\[null,null,(-?\d+\.\d+),(-?\d+\.\d+)\]/.exec(body) && { lat: Number(RegExp.$1), lng: Number(RegExp.$2) });
+      if (inBody) return res.json(inBody);
+      break;
+    }
+    res.status(404).json({ error: "Não achei as coordenadas nesse link." });
+  } catch {
+    res.status(400).json({ error: "Link inválido." });
+  }
+});
+
 // Editar mensagem enviada (WhatsApp: até 15 minutos depois do envio)
 router.post("/messages/:id/edit", async (req, res) => {
   const message = await getMessageById(req.accountId, req.params.id);
