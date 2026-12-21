@@ -765,6 +765,8 @@ router.post("/channels/:id/whatsapp/pairing-code", requireOwner, async (req, res
 router.post("/channels/:id/whatsapp/logout", requireOwner, async (req, res) => {
   if (!(await loadWhatsAppChannel(req, res))) return;
   await stopWhatsAppForChannel(req.params.id, { logout: true, wipe: true });
+  const { data: chn } = await whDb.from("channels").select("name").eq("id", req.params.id).maybeSingle().catch(() => ({ data: null }));
+  await logAccess(req, `whatsapp_desconectado_no_helora: ${chn?.name || "canal"}`);
   res.json({ status: "disconnected", qr: null, pairingCode: null, phone: null });
 });
 
