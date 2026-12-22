@@ -5547,3 +5547,5 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .cv-scope-chip:hover { background: #e0edff; }
 .cv-scope-chip svg { color: #6e93c9; }
 .cv-listbar .cv-sort { border: 0 !important; background-color: transparent !important; box-shadow: none !important; color: #6e6e73; font-size: 12px; padding-left: 6px; cursor: pointer; }
+.cv-listbar .cv-sort { width: auto !important; min-width: 0 !important; max-width: none !important; flex: 0 0 auto !important; margin-left: auto !important; field-sizing: content; height: auto !important; text-align: right; }
+.cv-listbar > span:empty { display: none; }
