@@ -2782,10 +2782,10 @@ export async function revokeApiKey(accountId, id) {
 
 export async function findApiKey(rawKey) {
   if (!rawKey || !rawKey.startsWith("hl_")) return null;
-  const { data } = await supabase.from("api_keys").select("id, account_id, revoked_at").eq("key_hash", sha256(rawKey)).maybeSingle();
+  const { data } = await supabase.from("api_keys").select("id, account_id, name, revoked_at").eq("key_hash", sha256(rawKey)).maybeSingle();
   if (!data || data.revoked_at) return null;
   supabase.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", data.id).then(() => {});
-  return { keyId: data.id, accountId: data.account_id };
+  return { keyId: data.id, accountId: data.account_id, name: data.name || null };
 }
 
 /** E-mails de todos os usuários (comunicados por e-mail). */

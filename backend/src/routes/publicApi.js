@@ -7,6 +7,7 @@ import { sendTextToConversation, sendMediaUrlToConversation } from "../messaging
 import { resolveWhatsAppNumber } from "../whatsapp/baileysClient.js";
 import { emitEvent } from "../webhooks.js";
 import { runStageAutomations } from "./crm.js";
+import { crmFromApi } from "../apiFlows.js";
 
 /**
  * API Pública v1 (estilo SunChat, mais simples). Já autenticada pela chave (X-API-Key) em public.js.
@@ -83,6 +84,7 @@ r.post("/contatos", wrap(async (req, res) => {
   if (b.observacoes !== undefined) patch.notes = b.observacoes;
   if (Object.keys(patch).length) await supabase.from("contacts").update(patch).eq("account_id", req.accountId).eq("phone", phone);
   const { data } = await supabase.from("contacts").select("*").eq("account_id", req.accountId).eq("phone", phone).maybeSingle();
+  crmFromApi(req, { phone, name: b.nome, email: b.email, note: b.observacoes });
   res.status(201).json(contato(data));
 }));
 r.patch("/contatos/:id", wrap(async (req, res) => {
@@ -135,6 +137,7 @@ r.post("/atendimentos", wrap(async (req, res) => {
   if (b.atendenteId) patch.assignedAgentId = b.atendenteId;
   c = await updateConversation(req.accountId, c.id, patch);
   if (b.mensagem) await sendTextToConversation(req.accountId, c, String(b.mensagem), { senderName: "API" });
+  crmFromApi(req, { phone, name: b.nome });
   res.status(201).json(atendimento(await getConversation(req.accountId, c.id)));
 }));
 r.patch("/atendimentos/:id", wrap(async (req, res) => {

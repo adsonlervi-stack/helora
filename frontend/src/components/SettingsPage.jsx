@@ -20,6 +20,7 @@ import {
 import { SpecialHoursTab } from "./Away.jsx";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
 import KeywordRoutesTab from "./KeywordRoutesTab.jsx";
+import IntegrationsHub from "./IntegrationsHub.jsx";
 import CloseReasonsTab from "./CloseReasonsTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
 import { AwayButton, OnlineDot, presenceApi } from "./Away.jsx";
@@ -1026,9 +1027,12 @@ document.getElementById("lead").onsubmit = async (e) => {
 };
 </script>`;
 
+  const [docs, setDocs] = useState(false);
   return (
     <>
-      <div className="card" style={{ marginBottom: 16 }}>
+      <IntegrationsHub onOpenDocs={() => setDocs((v) => !v)} />
+      {docs && <>
+      <div className="card" style={{ marginBottom: 16, marginTop: 16 }}>
         <div className="card-title">Chaves de API</div>
         <div className="card-subtitle">
           Use em sites, landing pages e sistemas para: criar leads no pipeline, enviar mensagem e disparar campanha.
@@ -1084,6 +1088,7 @@ document.getElementById("lead").onsubmit = async (e) => {
       </div>
       <CrmApiCard base={base} apiKey={key} copy={copy} />
       <WebhooksCard />
+      </>}
     </>
   );
 }

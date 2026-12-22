@@ -1204,6 +1204,45 @@ router.delete("/api-keys/:id", requireOwner, async (req, res) => {
 
 // ---------- Webhooks ----------
 const whMap = (w) => ({ id: w.id, url: w.url, secret: w.secret, events: w.events || [], active: w.active, lastStatus: w.last_status, lastError: w.last_error, lastAt: w.last_at });
+// Integrações: tudo que está ligado na empresa, numa tela só
+router.get("/integrations-overview", requireOwner, async (req, res) => {
+  try {
+    const { getApiFlows, apiCallsOf } = await import("../apiFlows.js");
+    const { getIntegration: gi } = await import("../integrations/store.js");
+    const [keys, hooks, flows, forms, mail, google] = await Promise.all([
+      listApiKeys(req.accountId).catch(() => []),
+      whDb.from("webhooks").select("*").eq("account_id", req.accountId).then(({ data }) => (data || []).map(whMap)),
+      getApiFlows(req.accountId),
+      gi(req.accountId, "forms").catch(() => null),
+      gi(req.accountId, "email").catch(() => null),
+      Promise.resolve(null)
+    ]);
+    const { data: pipes } = await whDb.from("crm_pipelines").select("id, name, stages").eq("account_id", req.accountId);
+    const pipeName = (id) => pipes?.find((p) => p.id === id)?.name || null;
+    const stageName = (pid, sid) => pipes?.find((p) => p.id === pid)?.stages?.find((s) => s.id === sid)?.name || null;
+    res.json({
+      apiKeys: keys.filter((k) => !k.revoked).map((k) => {
+        const f = flows[k.id];
+        return { ...k, calls: apiCallsOf(k.id), flow: f ? { ...f, pipelineName: pipeName(f.pipelineId), stageName: stageName(f.pipelineId, f.stage) } : null };
+      }),
+      webhooks: hooks,
+      forms: (forms?.config?.forms || []).map((f) => ({ id: f.id, name: f.name, count: f.count || 0, pipelineName: pipeName(f.pipelineId), createdAt: f.createdAt })),
+      email: mail ? { user: mail.config?.user || mail.config?.email || null } : null
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+router.put("/api-keys/:id/flow", requireOwner, async (req, res) => {
+  try {
+    const { saveApiFlow, getApiFlows } = await import("../apiFlows.js");
+    const b = req.body || {};
+    const prev = (await getApiFlows(req.accountId))[req.params.id] || {};
+    await saveApiFlow(req.accountId, req.params.id, b.remove ? null : {
+      ...prev, active: b.active !== false, pipelineId: b.pipelineId || null, stage: b.stage || null, ownerId: b.ownerId || null, origem: b.origem || null
+    });
+    res.json({ ok: true });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 router.get("/webhooks", requireOwner, async (req, res) => {
   const { data, error } = await whDb.from("webhooks").select("*").eq("account_id", req.accountId).order("created_at");
   if (error) return res.status(500).json({ error: /webhooks/.test(error.message) ? "Rode a migration 029 no Supabase." : error.message });

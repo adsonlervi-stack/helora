@@ -27,6 +27,7 @@ import {
 } from "../config/db.js";
 import { resolveWhatsAppNumber, sendWhatsAppMessage, sendWhatsAppMediaUrl } from "../whatsapp/baileysClient.js";
 import { runAs } from "../whatsapp/sendGuard.js";
+import { crmFromApi, noteApiCall } from "../apiFlows.js";
 
 const router = Router();
 const STAGES = ["novo_lead", "contato", "negociacao", "proposta", "fechado", "perdido"];
@@ -48,6 +49,10 @@ router.use(async (req, res, next) => {
   if (!(await apiEnabled(found.accountId).catch(() => false))) return res.status(403).json({ error: "API não liberada para esta empresa.", erro: "API não liberada para esta empresa." });
   if (!rateLimit(found.keyId)) return res.status(429).json({ error: "Muitas requisições. Tente de novo em 1 minuto." });
   req.accountId = found.accountId;
+  req.apiKeyId = found.keyId;
+  req.apiKeyName = found.name || null;
+  // Uso recente (para a tela de integrações mostrar o que o sistema externo está chamando)
+  res.on("finish", () => noteApiCall(found.keyId, `${req.method} ${req.baseUrl.replace(/^.*\/public\/v1/, "")}${req.path}`.replace(/\/[0-9a-f-]{36}/g, "/:id"), res.statusCode));
   next();
 });
 
@@ -111,6 +116,7 @@ router.post("/leads", async (req, res) => {
       notes: b.notes
     });
     if (phone.length >= 10) await upsertContacts(req.accountId, null, [{ phone, name: b.name }], "importacao").catch(() => {});
+    crmFromApi(req, { phone, name: b.name, email: b.email, note: b.notes });
     let whatsapp = null;
     if (b.message && phone.length >= 10) whatsapp = await sendOne(req.accountId, phone, String(b.message), { name: b.name, channelId: b.channelId }).catch((e) => ({ error: e.message }));
     res.status(201).json({ lead: { id: deal.id, title: deal.title, stage: deal.stage }, whatsapp });
@@ -126,6 +132,7 @@ router.post("/messages", async (req, res) => {
   if (!b.text && !b.mediaUrl) return res.status(400).json({ error: "Envie text e/ou mediaUrl." });
   try {
     res.status(201).json(await sendOne(req.accountId, phone, b.text || "", { mediaUrl: b.mediaUrl, mediaType: b.mediaType, name: b.name, channelId: b.channelId }));
+    crmFromApi(req, { phone, name: b.name });
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message });
   }
@@ -157,6 +164,7 @@ router.post(["/mensagens/texto", "/mensagens/midia"], async (req, res) => {
   if (midia ? !b.midiaUrl : !b.texto) return res.status(400).json({ erro: midia ? "midiaUrl é obrigatório." : "texto é obrigatório." });
   try {
     res.status(201).json(await sendOne(req.accountId, phone, b.texto || "", { mediaUrl: midia ? b.midiaUrl : undefined, mediaType: b.tipoMidia, name: b.nome, channelId: b.canalId }));
+    crmFromApi(req, { phone, name: b.nome });
   } catch (err) {
     res.status(err.status || 400).json({ erro: err.message });
   }
