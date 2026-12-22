@@ -119,7 +119,7 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                 <input className="au-name" value={r.name} onChange={(e) => upd(r.id, { name: e.target.value })} placeholder="Nome da automação" />
 
                 <div className="au-block">
-                  <span className="au-tag q">QUANDO</span>
+                  <span className="au-step-title"><b>1</b> Quando isso acontecer</span>
                   <div className="au-row">
                     <select value={r.trigger.type} onChange={(e) => updT(r, { type: e.target.value })}>
                       {TRIGGERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -162,9 +162,11 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                   </div>
                 </div>
 
+                {!r.conditions.length ? (
+                  <button type="button" className="au-optional" onClick={() => upd(r.id, { conditions: [{ fieldId: fieldOpts[0]?.[0], op: "eq", value: "" }] })}><Plus size={13} /> Só para alguns cards (opcional)</button>
+                ) : (
                 <div className="au-block">
-                  <span className="au-tag s">SE</span>
-                  {!r.conditions.length && <span className="au-muted">Sempre (sem condição)</span>}
+                  <span className="au-step-title"><b>?</b> Só se <em>(opcional)</em></span>
                   {r.conditions.map((c, i) => (
                     <div key={i} className="au-row">
                       <select value={c.fieldId} onChange={(e) => updC(r, i, { fieldId: e.target.value })}>
@@ -175,7 +177,7 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                       </select>
                       {(c.op === "eq" || c.op === "neq") && (c.fieldId === "__owner" ? (
                         <select value={c.value || ""} onChange={(e) => updC(r, i, { value: e.target.value })}>
-                          <option value="">—</option>{team.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
+                          <option value="">Sem responsável</option>{team.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
                         </select>
                       ) : c.fieldId === "__outcome" ? (
                         <select value={c.value || ""} onChange={(e) => updC(r, i, { value: e.target.value })}>
@@ -188,11 +190,12 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                       <button type="button" className="fi-icon" onClick={() => upd(r.id, { conditions: r.conditions.filter((_, j) => j !== i) })}><Trash2 size={13} /></button>
                     </div>
                   ))}
-                  <button type="button" className="au-add" onClick={() => upd(r.id, { conditions: [...r.conditions, { fieldId: fieldOpts[0]?.[0], op: "eq", value: "" }] })}><Plus size={13} /> Condição</button>
+                  <button type="button" className="au-add" onClick={() => upd(r.id, { conditions: [...r.conditions, { fieldId: fieldOpts[0]?.[0], op: "eq", value: "" }] })}><Plus size={13} /> Outra condição</button>
                 </div>
+                )}
 
                 <div className="au-block">
-                  <span className="au-tag e">ENTÃO</span>
+                  <span className="au-step-title"><b>2</b> O Helora faz</span>
                   {r.actions.map((a, i) => (
                     <div key={i} className="au-action">
                       <div className="au-row">
@@ -246,17 +249,33 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                         </>
                       )}
                       {a.type === "notify" && (
-                        <>
-                          <div className="au-row">
+                        <div className="au-notify">
+                          <label className="au-field"><span>Mandar no grupo</span>
                             <select value={a.conversationId || ""} onChange={(e) => updA(r, i, { conversationId: e.target.value || undefined })}>
-                              <option value="">Grupo do WhatsApp: nenhum</option>
-                              {groups.map((g) => <option key={g.id} value={g.id}>Grupo: {g.name}</option>)}
+                              <option value="">Nenhum grupo</option>
+                              {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                             </select>
-                            <input value={a.phone || ""} onChange={(e) => updA(r, i, { phone: e.target.value })} placeholder="e/ou números (ex.: 61999998888, 61988887777)" />
+                          </label>
+                          <label className="au-field"><span>E/ou nestes números</span>
+                            <input value={a.phone || ""} onChange={(e) => updA(r, i, { phone: e.target.value })} placeholder="61999998888, 61988887777" />
+                          </label>
+                          <div className="au-field"><span>Mensagem</span>
+                            <div className="au-seg">
+                              <button type="button" className={a.text == null ? "on" : ""} onClick={() => updA(r, i, { text: undefined })}>Resumo automático do card</button>
+                              <button type="button" className={a.text != null ? "on" : ""} onClick={() => updA(r, i, { text: a.text ?? "Novo card: {nome_completo}" })}>Escrever a minha</button>
+                            </div>
                           </div>
-                          <textarea rows={3} value={a.text || ""} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Deixe vazio para mandar o resumo do card (nome, WhatsApp, campos, origem e link para chamar). Ou escreva o seu, com {nome}, {empresa} e os campos do card." />
-                          {!a.conversationId && !a.phone && <span className="au-muted">Escolha um grupo ou digite um número para o aviso sair.</span>}
-                        </>
+                          {a.text == null ? (
+                            <div className="au-preview">
+                              <b>Novo card no CRM</b> · {pipeline.name} › {stages[0]?.name || "1ª etapa"}<br />
+                              Nome: Maria Souza<br />WhatsApp: +55 61 99999-8888<br />Origem, responsável e campos preenchidos<br />Chamar: wa.me/5561999998888
+                            </div>
+                          ) : (
+                            <textarea rows={3} value={a.text} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Use {nome}, {nome_completo}, {empresa} e os campos do card." />
+                          )}
+                          {!a.conversationId && !a.phone && <span className="au-warn">Escolha um grupo ou digite um número para o aviso sair.</span>}
+                          <span className="au-muted">O aviso vai só para a equipe. O cliente não recebe nada.</span>
+                        </div>
                       )}
                       {a.type === "email" && (
                         <>
@@ -279,7 +298,7 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                       )}
                     </div>
                   ))}
-                  <button type="button" className="au-add" onClick={() => upd(r.id, { actions: [...r.actions, { type: "task", kind: "call", title: "", days: 1 }] })}><Plus size={13} /> Ação</button>
+                  <button type="button" className="au-add" onClick={() => upd(r.id, { actions: [...r.actions, { type: "task", kind: "call", title: "", days: 1 }] })}><Plus size={13} /> Fazer mais uma coisa</button>
                 </div>
 
                 <div className="au-foot">
