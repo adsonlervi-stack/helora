@@ -5560,3 +5560,11 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
   background-repeat: no-repeat !important; background-position: right 1px center !important; background-size: 10px 10px !important; }
 .cv-head .cv-scope-chip { height: 22px; padding: 0 7px; font-size: 12px; white-space: nowrap; }
 @media (max-width: 420px) { .cv-head .cv-scope-chip { font-size: 11.5px; } }
+/* Igual à prévia: triângulo pequeno cheio, chip compacto */
+.cv-head .cv-listbar { padding: 8px 2px 8px !important; }
+.cv-head .cv-listbar .cv-sort { color: #6e6e73 !important; font-size: 12.5px !important; padding: 0 13px 0 4px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath d='M1 2.5h6L4 6z' fill='%2386868b'/%3E%3C/svg%3E") !important;
+  background-size: 8px 8px !important; background-position: right 2px center !important; }
+.cv-head .cv-listbar .cv-sort:hover { background-color: transparent !important; color: #1d1d1f !important; }
+.cv-head .cv-scope-chip { height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; gap: 6px; }
+.cv-head .cv-scope-chip svg { width: 10px; height: 10px; }
