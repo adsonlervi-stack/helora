@@ -74,6 +74,12 @@ const fill = (t, lead) => String(t || "")
 
 /** Abre (ou reaproveita) a conversa de WhatsApp do lead e devolve a conversa. */
 export async function leadConversation(accountId, lead, { departmentId, agentId, channelId: chosen } = {}) {
+  // Card já ligado a uma conversa (ex.: veio da API pelo número da Benvir): usa ela, no mesmo número
+  if (lead.conversation_id && !chosen) {
+    const { getConversation } = await import("../config/db.js");
+    const linked = await getConversation(accountId, lead.conversation_id).catch(() => null);
+    if (linked) return updateConversation(accountId, linked.id, { status: "open", mode: "human", isNew: false, ...(agentId ? { assignedAgentId: agentId } : {}), ...(departmentId ? { departmentId } : {}) });
+  }
   const phone = onlyDigits(lead.phone);
   if (phone.length < 10) throw new Error("O lead não tem WhatsApp válido.");
   const channelId = chosen || (await getPrimaryWhatsAppChannel(accountId));

@@ -137,7 +137,7 @@ r.post("/atendimentos", wrap(async (req, res) => {
   if (b.atendenteId) patch.assignedAgentId = b.atendenteId;
   c = await updateConversation(req.accountId, c.id, patch);
   if (b.mensagem) await sendTextToConversation(req.accountId, c, String(b.mensagem), { senderName: "API" });
-  crmFromApi(req, { phone, name: b.nome });
+  crmFromApi(req, { phone, name: b.nome, conversationId: c.id });
   res.status(201).json(atendimento(await getConversation(req.accountId, c.id)));
 }));
 r.patch("/atendimentos/:id", wrap(async (req, res) => {

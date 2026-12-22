@@ -116,9 +116,9 @@ router.post("/leads", async (req, res) => {
       notes: b.notes
     });
     if (phone.length >= 10) await upsertContacts(req.accountId, null, [{ phone, name: b.name }], "importacao").catch(() => {});
-    crmFromApi(req, { phone, name: b.name, email: b.email, note: b.notes });
     let whatsapp = null;
     if (b.message && phone.length >= 10) whatsapp = await sendOne(req.accountId, phone, String(b.message), { name: b.name, channelId: b.channelId }).catch((e) => ({ error: e.message }));
+    crmFromApi(req, { phone, name: b.name, email: b.email, note: b.notes, conversationId: whatsapp?.conversationId || null });
     res.status(201).json({ lead: { id: deal.id, title: deal.title, stage: deal.stage }, whatsapp });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -131,8 +131,9 @@ router.post("/messages", async (req, res) => {
   if (phone.length < 10) return res.status(400).json({ error: "phone inválido (use DDI + DDD + número, ex: 5584999998888)." });
   if (!b.text && !b.mediaUrl) return res.status(400).json({ error: "Envie text e/ou mediaUrl." });
   try {
-    res.status(201).json(await sendOne(req.accountId, phone, b.text || "", { mediaUrl: b.mediaUrl, mediaType: b.mediaType, name: b.name, channelId: b.channelId }));
-    crmFromApi(req, { phone, name: b.name });
+    const sent = await sendOne(req.accountId, phone, b.text || "", { mediaUrl: b.mediaUrl, mediaType: b.mediaType, name: b.name, channelId: b.channelId });
+    res.status(201).json(sent);
+    crmFromApi(req, { phone, name: b.name, conversationId: sent?.conversationId });
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message });
   }
@@ -163,8 +164,9 @@ router.post(["/mensagens/texto", "/mensagens/midia"], async (req, res) => {
   const midia = req.path.endsWith("midia");
   if (midia ? !b.midiaUrl : !b.texto) return res.status(400).json({ erro: midia ? "midiaUrl é obrigatório." : "texto é obrigatório." });
   try {
-    res.status(201).json(await sendOne(req.accountId, phone, b.texto || "", { mediaUrl: midia ? b.midiaUrl : undefined, mediaType: b.tipoMidia, name: b.nome, channelId: b.canalId }));
-    crmFromApi(req, { phone, name: b.nome });
+    const sent = await sendOne(req.accountId, phone, b.texto || "", { mediaUrl: midia ? b.midiaUrl : undefined, mediaType: b.tipoMidia, name: b.nome, channelId: b.canalId });
+    res.status(201).json(sent);
+    crmFromApi(req, { phone, name: b.nome, conversationId: sent?.conversationId });
   } catch (err) {
     res.status(err.status || 400).json({ erro: err.message });
   }
