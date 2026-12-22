@@ -288,7 +288,9 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                           {a.text == null ? (
                             <div className="au-preview">
                               <b>Novo card no CRM</b> · {pipeline.name} › {stages[0]?.name || "1ª etapa"}<br />
-                              Nome: Maria Souza<br />WhatsApp: +55 61 99999-8888<br />Origem, responsável e campos preenchidos<br />Chamar: wa.me/5561999998888
+                              Nome: Maria Souza<br />WhatsApp: +55 61 99999-8888<br />Origem: Cotador Site<br />
+                              {fields.length ? fields.slice(0, 8).map((f) => <React.Fragment key={f.id}>{f.label}: …<br /></React.Fragment>) : <>Campos do card (CPF, Placa, Veículo…) quando preenchidos<br /></>}
+                              Chamar: wa.me/5561999998888
                             </div>
                           ) : (
                             <>
