@@ -5568,3 +5568,6 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .cv-head .cv-listbar .cv-sort:hover { background-color: transparent !important; color: #1d1d1f !important; }
 .cv-head .cv-scope-chip { height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; gap: 6px; }
 .cv-head .cv-scope-chip svg { width: 10px; height: 10px; }
+/* Linha colada nas abas (conferido no app) */
+.cv-head .cv-tabs { margin-bottom: 0 !important; }
+.cv-head .cv-listbar { margin-top: -10px !important; margin-bottom: -10px !important; padding: 6px 2px !important; border-bottom: 0 !important; }
