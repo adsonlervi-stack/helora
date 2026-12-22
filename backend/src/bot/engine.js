@@ -39,6 +39,15 @@ const CSAT_THANKS_TEXT = "Muito obrigado pela sua avaliação! 🙏";
 export const CSAT_PROMPT_TEXT =
   "Antes de encerrar: de 1 a 5, como você avalia esse atendimento? (responda só com o número)";
 
+/** Textos da pesquisa de satisfação que a empresa pode editar (Configurações → Pesquisa de satisfação). */
+export async function csatTexts(accountId) {
+  try {
+    const { getIntegration } = await import("../integrations/store.js");
+    const c = (await getIntegration(accountId, "csat_config"))?.config || {};
+    return { question: c.question || CSAT_PROMPT_TEXT, thanks: c.thanks || CSAT_THANKS_TEXT, lowThanks: c.lowThanks || null };
+  } catch { return { question: CSAT_PROMPT_TEXT, thanks: CSAT_THANKS_TEXT, lowThanks: null }; }
+}
+
 function normalize(text = "") {
   return stripSignature(text)
     // ignora a assinatura do atendente e a formatação do WhatsApp
@@ -189,7 +198,8 @@ async function handleIncomingInner(accountId, conversation, rawText, send) {
     if (!expired && Number.isInteger(rating)) {
       await addCsatResponse({ accountId, conversationId: conversation.id, rating });
       await updateConversation(accountId, conversation.id, { awaitingCsat: false });
-      return CSAT_THANKS_TEXT;
+      const t = await csatTexts(accountId);
+      return rating <= 2 && t.lowThanks ? t.lowThanks : t.thanks;
     }
     // Não respondeu a nota (ou passaram 24h): não insiste — segue o atendimento normal.
     await updateConversation(accountId, conversation.id, { awaitingCsat: false }).catch(() => {});

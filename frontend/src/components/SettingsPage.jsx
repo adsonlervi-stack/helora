@@ -24,7 +24,10 @@ import IntegrationsHub from "./IntegrationsHub.jsx";
 import CloseReasonsTab from "./CloseReasonsTab.jsx";
 import { GoalsTab } from "./Goals.jsx";
 import { AwayButton, OnlineDot, presenceApi } from "./Away.jsx";
-import { Sheet, Group, Row, Button } from "./ui.jsx";
+import { Sheet, Group, Row, Button, Switch } from "./ui.jsx";
+import { notify } from "../dialogs.js";
+import { api } from "../api.js";
+import { Star } from "lucide-react";
 import { QuickReplyEditor, scopeLabel } from "./QuickReplies.jsx";
 import { getAllCannedResponses, updateCannedResponseApi } from "../api.js";
 import { getWebhooks, createWebhook, updateWebhook, deleteWebhook, testWebhook } from "../api.js";
@@ -70,14 +73,8 @@ import { SOUNDS, NOTIFY_EVENTS, getNotifyPrefs, setNotifyPrefs, playSound, enabl
 
 const CARDS = [
   { key: "aiagents", group: "adv", label: "Atendentes IA", desc: "IA que responde sozinha em cada canal", icon: Bot, ownerOnly: true },
-  {
-    key: "attendance",
-    group: "cad",
-    label: "Horário e avaliação",
-    desc: "Horário de atendimento e pesquisa de satisfação (nota de 1 a 5 ao fechar)",
-    icon: Clock3,
-    ownerOnly: true
-  },
+  { key: "attendance", group: "cad", label: "Pesquisa de satisfação", desc: "Ligar, desligar e editar a pesquisa (nota de 1 a 5 ao encerrar)", icon: Star, ownerOnly: true },
+  { key: "hours", group: "cad", label: "Horário de atendimento", desc: "Dias, horários e a mensagem automática fora do horário", icon: Clock3, ownerOnly: true },
   {
     key: "notify",
     group: "atd",
@@ -133,13 +130,13 @@ const CARDS = [
 ];
 
 const CFG_GROUPS = [
-  { key: "cad", label: "Cadastros", icon: Database, order: ["devices", "departments", "team", "perms", "attendance", "special"] },
+  { key: "cad", label: "Cadastros", icon: Database, order: ["devices", "departments", "team", "perms", "hours", "attendance", "special"] },
   { key: "atd", label: "Atendimento", icon: Headphones, order: ["canned", "auto", "labels", "closereasons", "keywords", "scheduled", "notify"] },
   { key: "vnd", label: "Vendas", icon: ShoppingCart, order: ["goals"] },
   { key: "adv", label: "Avançado", icon: SlidersHorizontal, order: ["aiagents", "api", "access"] }
 ];
 
-const CFG_SLUGS = { aiagents: "atendentes-ia", attendance: "atendimento", notify: "notificacoes", auto: "respostas-automaticas", canned: "respostas-rapidas", perms: "abas-do-atendente", goals: "metas", access: "log-de-acessos", labels: "etiquetas", departments: "setores", team: "equipe", scheduled: "mensagens-agendadas", special: "horario-especial", keywords: "palavras-chave", devices: "dispositivos", api: "api" };
+const CFG_SLUGS = { aiagents: "atendentes-ia", attendance: "pesquisa-de-satisfacao", hours: "horario-de-atendimento", notify: "notificacoes", auto: "respostas-automaticas", canned: "respostas-rapidas", perms: "abas-do-atendente", goals: "metas", access: "log-de-acessos", labels: "etiquetas", departments: "setores", team: "equipe", scheduled: "mensagens-agendadas", special: "horario-especial", keywords: "palavras-chave", devices: "dispositivos", api: "api" };
 const CFG_BY_SLUG = Object.fromEntries(Object.entries(CFG_SLUGS).map(([k, v]) => [v, k]));
 
 export default function SettingsPage({ onGoToChannels, canManage = false, apiEnabled = false, profile = null }) {
@@ -207,7 +204,8 @@ export default function SettingsPage({ onGoToChannels, canManage = false, apiEna
       {tab === "aiagents" && canManage && <Attendants isManager={canManage} />}
       {tab === "auto" && <AutoRepliesTab />}
       {tab === "canned" && <CannedResponsesTab canManage={canManage} profile={profile} />}
-      {tab === "attendance" && canManage && <AttendanceTab />}
+      {tab === "attendance" && canManage && <CsatTab />}
+      {tab === "hours" && canManage && <AttendanceTab />}
       {tab === "notify" && <NotifyTab />}
       {tab === "labels" && <LabelsTab />}
       {tab === "closereasons" && <CloseReasonsTab canManage={canManage} />}
@@ -395,14 +393,6 @@ function AttendanceTab() {
   if (!st) return msg ? <div className="admin-feedback error">{msg.text}</div> : <div className="cv-muted">Carregando…</div>;
   return (
     <>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-title">Pesquisa de satisfação</div>
-        <div className="card-subtitle">Ao encerrar, o cliente avalia o atendimento de 1 a 5.</div>
-        <label className="bh-switch">
-          <input type="checkbox" checked={st.csatEnabled} onChange={(e) => save({ csatEnabled: e.target.checked })} />
-          <span>{st.csatEnabled ? "Ativada" : "Desativada"}</span>
-        </label>
-      </div>
       <div className="card">
         <div className="card-title">Horário de atendimento da empresa</div>
         <div className="card-subtitle">
@@ -412,6 +402,64 @@ function AttendanceTab() {
         <button className="connect-btn" style={{ marginTop: 12 }} onClick={() => save({ businessHours: st.businessHours })}>Salvar horário</button>
       </div>
       {msg && <div className={`admin-feedback ${msg.ok ? "success" : "error"}`} style={{ marginTop: 10 }}>{msg.text}</div>}
+    </>
+  );
+}
+
+/** Pesquisa de satisfação: liga/desliga e edita os textos. */
+function CsatTab() {
+  const [st, setSt] = useState(null);
+  const [tx, setTx] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    getAccountSettingsApi().then(setSt).catch((e) => notify(e.response?.data?.error || e.message, "error"));
+    api.get("/csat-config").then((r) => setTx(r.data)).catch(() => setTx({ question: "", thanks: "", lowThanks: "" }));
+  }, []);
+  if (!st || !tx) return <div className="cv-muted">Carregando…</div>;
+  const toggle = async (v) => {
+    try { setSt(await updateAccountSettingsApi({ csatEnabled: v })); notify(v ? "Pesquisa ligada." : "Pesquisa desligada.", "success"); }
+    catch (e) { notify(e.response?.data?.error || e.message, "error"); }
+  };
+  const saveTexts = async () => {
+    setBusy(true);
+    try { setTx({ ...tx, ...(await api.put("/csat-config", tx)).data }); notify("Pesquisa salva.", "success"); }
+    catch (e) { notify(e.response?.data?.error || e.message, "error"); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="csat-head">
+          <div>
+            <div className="card-title">Pesquisa de satisfação</div>
+            <div className="card-subtitle">Ao encerrar um atendimento, o cliente recebe a pergunta e responde com uma nota de 1 a 5. As notas aparecem em Relatórios.</div>
+          </div>
+          <Switch checked={!!st.csatEnabled} onChange={toggle} />
+        </div>
+      </div>
+      <div className={`card${st.csatEnabled ? "" : " csat-off"}`}>
+        <div className="card-title">Mensagens da pesquisa</div>
+        <div className="card-subtitle">Edite o que o cliente recebe. Deixe em branco para usar o texto padrão.</div>
+        <label className="csat-field"><span>Pergunta (enviada ao encerrar)</span>
+          <textarea rows={3} value={tx.question || ""} onChange={(e) => setTx({ ...tx, question: e.target.value })} placeholder={tx.defaults?.question} />
+          <small>Peça para o cliente responder só com o número de 1 a 5.</small>
+        </label>
+        <label className="csat-field"><span>Agradecimento (depois da nota)</span>
+          <textarea rows={2} value={tx.thanks || ""} onChange={(e) => setTx({ ...tx, thanks: e.target.value })} placeholder="Muito obrigado pela sua avaliação!" />
+        </label>
+        <label className="csat-field"><span>Resposta para nota baixa (1 ou 2) <em>opcional</em></span>
+          <textarea rows={2} value={tx.lowThanks || ""} onChange={(e) => setTx({ ...tx, lowThanks: e.target.value })} placeholder="Sentimos muito. Um gestor vai entrar em contato para entender o que aconteceu." />
+          <small>Em branco, a nota baixa recebe o mesmo agradecimento.</small>
+        </label>
+        <div className="csat-preview">
+          <span>Como o cliente vê</span>
+          <div className="csat-bubble out">{tx.question || tx.defaults?.question}</div>
+          <div className="csat-bubble in">5</div>
+          <div className="csat-bubble out">{tx.thanks || "Muito obrigado pela sua avaliação! 🙏"}</div>
+        </div>
+        <button className="connect-btn" style={{ marginTop: 14, width: "auto", padding: "0 22px", height: 38 }} disabled={busy} onClick={saveTexts}>{busy ? "Salvando…" : "Salvar pesquisa"}</button>
+      </div>
+      <p className="cv-muted" style={{ marginTop: 12 }}>Dá para não mandar a pesquisa em casos específicos em Motivos de fechamento (por motivo).</p>
     </>
   );
 }

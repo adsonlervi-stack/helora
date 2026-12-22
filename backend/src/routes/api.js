@@ -180,7 +180,7 @@ import { uploadCrmFile, removeCrmFile } from "../storage.js";
 import { getInvoicePix } from "../billing.js";
 import { mailWelcomeUser } from "../emails.js";
 import { sendMetaMessage } from "../meta/metaClient.js";
-import { CSAT_PROMPT_TEXT } from "../bot/engine.js";
+import { CSAT_PROMPT_TEXT, csatTexts } from "../bot/engine.js";
 import { sendTextToConversation, sendSpecialToConversation, baileysQuoted } from "../messaging.js";
 import { requireAuth, requireOwner } from "../middleware/auth.js";
 import { enforceTabs, logAccess, listConversationAudit, notifySupport, emailContract, invalidateTabs, listAccessLogs } from "../governance.js";
@@ -348,6 +348,18 @@ router.get("/account-settings", async (req, res) => {
   res.json(await getAccountSettings(req.accountId));
 });
 
+router.get("/csat-config", async (req, res) => {
+  res.json({ ...(await csatTexts(req.accountId)), defaults: { question: CSAT_PROMPT_TEXT } });
+});
+router.put("/csat-config", requireOwner, async (req, res) => {
+  try {
+    const { saveIntegration } = await import("../integrations/store.js");
+    const b = req.body || {};
+    const clean = (v) => (String(v || "").trim() ? String(v).trim().slice(0, 1000) : null);
+    await saveIntegration(req.accountId, "csat_config", { question: clean(b.question), thanks: clean(b.thanks), lowThanks: clean(b.lowThanks) });
+    res.json(await csatTexts(req.accountId));
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
 router.patch("/account-settings", requireOwner, async (req, res) => {
   try {
     res.json(await updateAccountSettings(req.accountId, req.body || {}));
@@ -1380,14 +1392,15 @@ router.post("/conversations/:id/status", async (req, res) => {
   const csatOn = (await getAccountSettings(req.accountId).catch(() => ({ csatEnabled: true }))).csatEnabled;
   if (status === "resolved" && before.status !== "resolved" && csatOn && req.body?.csat !== false && !conversation.isGroup) {
     try {
+      const CSAT_Q = (await csatTexts(req.accountId)).question;
       let csatWaId = null;
       if (conversation.platform === "whatsapp") {
         const channelId = conversation.channelId || (await getPrimaryWhatsAppChannel(req.accountId));
-        if (channelId) csatWaId = await sendWhatsAppMessage(channelId, conversation.externalId, CSAT_PROMPT_TEXT);
+        if (channelId) csatWaId = await sendWhatsAppMessage(channelId, conversation.externalId, CSAT_Q);
       } else {
         const channel = await getChannelForAccount(req.accountId, conversation.platform);
         if (channel) {
-          await sendMetaMessage(channel.accessToken, conversation.externalId, CSAT_PROMPT_TEXT, channel.externalPageId);
+          await sendMetaMessage(channel.accessToken, conversation.externalId, CSAT_Q, channel.externalPageId);
         }
       }
       await addMessage({
@@ -1395,7 +1408,7 @@ router.post("/conversations/:id/status", async (req, res) => {
         conversationId: conversation.id,
         direction: "out",
         author: "bot",
-        text: CSAT_PROMPT_TEXT,
+        text: CSAT_Q,
         // Com o ID do WhatsApp, a cópia que volta do celular não vira uma segunda mensagem no painel
         ...(csatWaId ? { whatsappMessageId: csatWaId, status: "sent" } : {})
       });
