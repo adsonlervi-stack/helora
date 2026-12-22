@@ -118,7 +118,7 @@ router.post("/leads", async (req, res) => {
     if (phone.length >= 10) await upsertContacts(req.accountId, null, [{ phone, name: b.name }], "importacao").catch(() => {});
     let whatsapp = null;
     if (b.message && phone.length >= 10) whatsapp = await sendOne(req.accountId, phone, String(b.message), { name: b.name, channelId: b.channelId }).catch((e) => ({ error: e.message }));
-    crmFromApi(req, { phone, name: b.name, email: b.email, note: b.notes, conversationId: whatsapp?.conversationId || null });
+    crmFromApi(req, { phone, name: b.name, email: b.email, note: b.notes, conversationId: whatsapp?.conversationId || null, text: b.message });
     res.status(201).json({ lead: { id: deal.id, title: deal.title, stage: deal.stage }, whatsapp });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -133,7 +133,7 @@ router.post("/messages", async (req, res) => {
   try {
     const sent = await sendOne(req.accountId, phone, b.text || "", { mediaUrl: b.mediaUrl, mediaType: b.mediaType, name: b.name, channelId: b.channelId });
     res.status(201).json(sent);
-    crmFromApi(req, { phone, name: b.name, conversationId: sent?.conversationId });
+    crmFromApi(req, { phone, name: b.name, conversationId: sent?.conversationId, text: b.text });
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message });
   }
@@ -166,7 +166,7 @@ router.post(["/mensagens/texto", "/mensagens/midia"], async (req, res) => {
   try {
     const sent = await sendOne(req.accountId, phone, b.texto || "", { mediaUrl: midia ? b.midiaUrl : undefined, mediaType: b.tipoMidia, name: b.nome, channelId: b.canalId });
     res.status(201).json(sent);
-    crmFromApi(req, { phone, name: b.nome, conversationId: sent?.conversationId });
+    crmFromApi(req, { phone, name: b.nome, conversationId: sent?.conversationId, text: b.texto });
   } catch (err) {
     res.status(err.status || 400).json({ erro: err.message });
   }
