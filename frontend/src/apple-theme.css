@@ -5543,3 +5543,7 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .au-field input, .au-field select, .au-notify input { height: 36px; padding: 0 12px; border: 1px solid #dfe3ea; border-radius: 9px; background: #fff; font: inherit; font-size: 13.5px; box-sizing: border-box; }
 .au-notify textarea { width: 100%; border: 1px solid #dfe3ea; border-radius: 9px; padding: 8px 12px; font: inherit; font-size: 13.5px; box-sizing: border-box; }
 .ap-sheet-foot { align-items: center; }
+.cv-scope-chip { display: inline-flex; align-items: center; gap: 5px; border: 0; background: #eef5ff; color: #0a5bc4; border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.cv-scope-chip:hover { background: #e0edff; }
+.cv-scope-chip svg { color: #6e93c9; }
+.cv-listbar .cv-sort { border: 0 !important; background-color: transparent !important; box-shadow: none !important; color: #6e6e73; font-size: 12px; padding-left: 6px; cursor: pointer; }

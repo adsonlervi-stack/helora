@@ -241,10 +241,8 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
         </div>
 
         <div className="cv-listbar">
-          {canSeeAll ? (
-            <button className={`cv-viewall ${viewAll ? "on" : ""}`} onClick={toggleViewAll} title="Gestor: mostrar os atendimentos de toda a equipe">
-              <span className="cv-switch" /> Ver atendimentos de todos
-            </button>
+          {canSeeAll && viewAll ? (
+            <button className="cv-scope-chip" onClick={toggleViewAll} title="Voltar a ver só os seus atendimentos">Toda a equipe <X size={11} /></button>
           ) : <span />}
           <select className="cv-sort" value={f.sort} onChange={(e) => setF((x) => ({ ...x, sort: e.target.value }))} title="Ordenar a lista">
             <option value="recent">Recentes primeiro</option>
@@ -373,6 +371,11 @@ function FiltersSheet({ f, setF, empty, departments, labels, agents, canSeeAll, 
       width={560}
       footer={<><Button variant="secondary" onClick={() => setD(empty)}>Limpar tudo</Button><Button onClick={() => { setF(d); onClose(); }}>Filtrar</Button></>}
     >
+      {canSeeAll && (
+        <Group title="De quem" hint="Só para gestor. Desligado, mostra só os seus atendimentos.">
+          <Row label="Ver atendimentos de toda a equipe"><Switch checked={viewAll} onChange={toggleViewAll} /></Row>
+        </Group>
+      )}
       <Group title="Ordenação">
         <Row label="Ordenar por">
           <select value={d.sort} onChange={(e) => setD((x) => ({ ...x, sort: e.target.value }))}>
@@ -393,11 +396,6 @@ function FiltersSheet({ f, setF, empty, departments, labels, agents, canSeeAll, 
           </select>
         </Row>
       </Group>
-      {canSeeAll && (
-        <Group title="Escopo">
-          <Row label="(Gestor) Visualizar todos"><Switch checked={viewAll} onChange={toggleViewAll} /></Row>
-        </Group>
-      )}
       {departments.length > 0 && (
         <Group title="Departamento">
           <div className="cvf-chips">
