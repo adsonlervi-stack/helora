@@ -159,7 +159,40 @@ setInterval(() => {
   for (const [id, st] of loopState) if (now - Math.max(st.lastBotAt, st.ins.at(-1)?.t || 0) > 30 * 60e3) loopState.delete(id);
 }, 10 * 60e3).unref?.();
 
+// Uma mensagem por vez por conversa: o cliente manda "Bom dia" e "Não recebi o contrato" no mesmo segundo
+// e o robô respondia o menu duas vezes (as duas chegavam antes do primeiro passo ser salvo).
+const convQueue = new Map();
+const lastBotText = new Map(); // conversa -> { text, at }
+const DUP_MS = 90 * 1000;
 export async function handleIncoming(accountId, conversation, rawText, send) {
+  const key = conversation?.id;
+  if (!key) return handleIncomingGuarded(accountId, conversation, rawText, send);
+  const prev = convQueue.get(key) || Promise.resolve();
+  const waited = convQueue.has(key);
+  const run = prev.catch(() => {}).then(async () => {
+    let conv = conversation;
+    if (waited) {
+      // Pega o estado atualizado (o passo do robô que a mensagem anterior acabou de gravar)
+      const { getConversation } = await import("../config/db.js");
+      const fresh = await getConversation(accountId, key).catch(() => null);
+      if (fresh) conv = { ...conversation, ...fresh };
+    }
+    const isDup = (t) => {
+      const l = lastBotText.get(key);
+      return !!t && !!l && l.text === String(t) && Date.now() - l.at < DUP_MS;
+    };
+    const mark = (t) => { if (t) lastBotText.set(key, { text: String(t), at: Date.now() }); };
+    const guardedSend = send ? async (t, ...rest) => { if (typeof t === "string" && isDup(t)) return null; mark(typeof t === "string" ? t : null); return send(t, ...rest); } : send;
+    const out = await handleIncomingGuarded(accountId, conv, rawText, guardedSend);
+    if (typeof out === "string") { if (isDup(out)) return null; mark(out); }
+    return out;
+  });
+  const tail = run.finally(() => { if (convQueue.get(key) === tail) convQueue.delete(key); });
+  convQueue.set(key, tail);
+  return run;
+}
+
+async function handleIncomingGuarded(accountId, conversation, rawText, send) {
   const v = conversation.flowVars || {};
   const pausedUntil = v.__botLoopUntil ? new Date(v.__botLoopUntil).getTime() : 0;
   if (pausedUntil > Date.now()) return null;
