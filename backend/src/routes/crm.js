@@ -131,7 +131,7 @@ export async function runStageAutomations(accountId, lead, byName, opts = {}) {
 // ---------------------------------------------------------------- Automações de processo (estilo Pipefy)
 // Regra: { id, name, active, trigger:{ type, stageId?, fieldId?, value?, days? }, conditions:[{ fieldId, op, value }], actions:[...] }
 const RULE_TRIGGERS = ["created", "moved", "won", "lost", "field", "idle", "date", "client"];
-const RULE_ACTIONS = ["move", "message", "task", "followup", "owner", "tag", "field", "archive", "snooze", "copy", "email"];
+const RULE_ACTIONS = ["move", "message", "task", "followup", "owner", "tag", "field", "archive", "snooze", "copy", "email", "notify"];
 export function cleanRules(list) {
   if (!Array.isArray(list)) return [];
   const str = (v, n = 200) => (v == null || v === "" ? undefined : String(v).slice(0, n));
@@ -143,7 +143,8 @@ export function cleanRules(list) {
     actions: (Array.isArray(r.actions) ? r.actions : []).slice(0, 8).filter((a) => RULE_ACTIONS.includes(a?.type)).map((a) => ({
       type: a.type, stageId: str(a.stageId, 40), text: str(a.text, 2000), title: str(a.title, 160), days: num(a.days, 0, 730),
       ownerId: str(a.ownerId, 40), tagId: str(a.tagId, 40), fieldId: str(a.fieldId, 40), value: str(a.value, 500),
-      departmentId: str(a.departmentId, 40), pipelineId: str(a.pipelineId, 40), kind: str(a.kind, 20)
+      departmentId: str(a.departmentId, 40), pipelineId: str(a.pipelineId, 40), kind: str(a.kind, 20),
+      conversationId: str(a.conversationId, 40), phone: str(a.phone, 200)
     }))
   }));
 }
@@ -160,6 +161,24 @@ function ruleConditionsOk(rule, lead) {
     if (c.op === "neq") return v.toLowerCase() !== String(c.value || "").trim().toLowerCase();
     return v.toLowerCase() === String(c.value || "").trim().toLowerCase();
   });
+}
+// Resumo do card para avisar a equipe: funil, etapa, contato, campos e link para chamar
+async function leadSummary(accountId, pipe, lead, rule) {
+  const stage = (pipe.stages || []).find((x) => x.id === lead.stage)?.name;
+  const phone = String(lead.phone || "").replace(/\D/g, "");
+  const fields = Object.entries(lead.custom || {}).filter(([, v]) => v !== "" && v != null)
+    .map(([k, v]) => `*${(pipe.fields || []).find((x) => x.id === k)?.label || k}:* ${Array.isArray(v) ? v.join(", ") : v}`).slice(0, 12);
+  let owner = null;
+  if (lead.owner_id) { const { data } = await supabase.from("profiles").select("name").eq("id", lead.owner_id).maybeSingle(); owner = data?.name || null; }
+  return [
+    `*Novo card no CRM* · ${pipe.name}${stage ? ` › ${stage}` : ""}`, "",
+    `*Nome:* ${lead.name || "—"}`,
+    phone && `*WhatsApp:* +${phone}`, lead.email && `*E-mail:* ${lead.email}`, lead.company && `*Empresa:* ${lead.company}`,
+    lead.value && `*Valor:* R$ ${Number(lead.value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
+    lead.source && `*Origem:* ${lead.source}`, owner && `*Responsável:* ${owner}`,
+    ...fields, lead.notes && `*Observações:* ${String(lead.notes).slice(0, 500)}`,
+    phone && "", phone && `Chamar: https://wa.me/${phone}`
+  ].filter((x) => x !== null && x !== undefined && x !== false && x !== 0).join("\n").slice(0, 3500);
 }
 async function runRuleActions(accountId, pipe, rule, lead, byName, depth) {
   for (const a of rule.actions || []) {
@@ -181,6 +200,22 @@ async function runRuleActions(accountId, pipe, rule, lead, byName, depth) {
         const conv = await leadConversation(accountId, lead, { departmentId: a.departmentId, agentId: lead.owner_id });
         await sendTextToConversation(accountId, conv, fill(a.text, lead), { senderName: null, sign: false });
         await pushHistory(lead.id, [{ type: "whats", text: fill(a.text, lead), by: `Automação: ${rule.name}` }]);
+      } else if (a.type === "notify" && (a.conversationId || a.phone)) {
+        // "Avisar a equipe": manda o resumo do card num grupo e/ou números da empresa (não vai para o cliente)
+        const text = a.text ? fill(a.text, lead) : await leadSummary(accountId, pipe, lead, rule);
+        if (a.conversationId) {
+          const { getConversation } = await import("../config/db.js");
+          const conv = await getConversation(accountId, a.conversationId);
+          if (conv) await sendTextToConversation(accountId, conv, text, { senderName: null, sign: false });
+        }
+        for (const raw of String(a.phone || "").split(/[,;\s]+/)) {
+          let n = raw.replace(/\D/g, ""); if (!n) continue; if (n.length === 10 || n.length === 11) n = `55${n}`;
+          const { getPrimaryWhatsAppChannel } = await import("../config/db.js");
+          const { sendWhatsAppMessage } = await import("../whatsapp/baileysClient.js");
+          const ch = await getPrimaryWhatsAppChannel(accountId);
+          if (ch) await sendWhatsAppMessage(ch, `${n}@s.whatsapp.net`, text).catch((e) => console.warn("[Automação] aviso:", e.message));
+        }
+        await pushHistory(lead.id, [{ type: "note", text: "Equipe avisada no WhatsApp", by: `Automação: ${rule.name}` }]);
       } else if (a.type === "task") {
         // "Agendar atividade": cai nas Atividades do CRM (Ligação, WhatsApp, Visita…)
         const at = new Date(Date.now() + (a.days ?? 1) * 86400000); if ((a.days ?? 1) > 0) at.setHours(9, 0, 0, 0);

@@ -279,7 +279,7 @@ r.post("/crm/leads", wrap(async (req, res) => {
   }
   const out = { ...lead(data), funil: pipe.name, produtos: nomes };
   emitEvent(req.accountId, "lead.criado", out);
-  runStageAutomations(req.accountId, data, null).catch(() => {});
+  runStageAutomations(req.accountId, data, null, { created: true }).catch(() => {});
   res.status(201).json(out);
 }));
 r.patch("/crm/leads/:id", wrap(async (req, res) => {

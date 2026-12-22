@@ -45,7 +45,7 @@ export async function crmFromApi(req, { phone, name, email, note } = {}) {
     if (error) throw error;
     emitEvent(req.accountId, "lead.criado", { id: lead.id, funilId: pipe.id, funil: pipe.name, etapa: lead.stage, nome: lead.name, telefone: lead.phone, origem: lead.source });
     const { runStageAutomations } = await import("./routes/crm.js");
-    runStageAutomations(req.accountId, lead, null).catch(() => {});
+    runStageAutomations(req.accountId, lead, null, { created: true }).catch(() => {});
     // contador para a tela de integrações
     const byKey = await getApiFlows(req.accountId);
     if (byKey[req.apiKeyId]) {

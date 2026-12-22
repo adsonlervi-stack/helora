@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Plus, Trash2, Zap, Copy } from "lucide-react";
-import { crm } from "../api.js";
+import { crm, getConversations } from "../api.js";
 import { notify, askConfirm } from "../dialogs.js";
 import { Sheet, Button, Switch } from "./ui.jsx";
 
@@ -20,6 +20,7 @@ const TRIGGERS = [
 const ACT_KINDS = [["call", "Ligação"], ["whatsapp", "WhatsApp"], ["email", "E-mail"], ["visita", "Visita"], ["reuniao", "Reunião"], ["proposta", "Proposta"], ["tarefa", "Tarefa"]];
 const ACTIONS = [
   ["message", "Enviar mensagem no WhatsApp"],
+  ["notify", "Avisar a equipe no WhatsApp"],
   ["move", "Mover para a etapa"],
   ["task", "Agendar atividade"],
   ["email", "Enviar e-mail"],
@@ -43,6 +44,9 @@ function presets(pipe) {
       { type: "message", text: "Olá, {nome}! Recebemos seu contato e já vamos te atender. 😊" },
       { type: "task", title: "Primeiro contato com {nome_completo}", days: 0 }
     ] },
+    { name: "Avisar a equipe quando chegar card novo", trigger: { type: "created" }, conditions: [], actions: [
+      { type: "notify" }
+    ] },
     { name: "Cobrar card parado", trigger: { type: "idle", stageId: second, days: 3 }, conditions: [], actions: [
       { type: "task", title: "Retomar contato com {nome_completo} (parado há 3 dias)", days: 0 }
     ] },
@@ -63,6 +67,12 @@ function presets(pipe) {
 }
 
 export default function AutomationsSheet({ pipeline, pipelines, tags, team, departments, onClose, onSaved }) {
+  // Grupos do WhatsApp para a ação "Avisar a equipe"
+  const [groups, setGroups] = useState([]);
+  useEffect(() => {
+    getConversations().then((l) => setGroups((Array.isArray(l) ? l : l?.conversations || []).filter((c) => c.isGroup && c.platform === "whatsapp")
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR")))).catch(() => {});
+  }, []);
   const [rules, setRules] = useState(() => (pipeline.automations || []).map((r) => ({ ...r, conditions: r.conditions || [], actions: r.actions || [] })));
   const [openId, setOpenId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -233,6 +243,19 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                               <option value="">Setor da conversa: manter</option>{departments.map((d) => <option key={d.id} value={d.id}>Setor: {d.name}</option>)}
                             </select>
                           )}
+                        </>
+                      )}
+                      {a.type === "notify" && (
+                        <>
+                          <div className="au-row">
+                            <select value={a.conversationId || ""} onChange={(e) => updA(r, i, { conversationId: e.target.value || undefined })}>
+                              <option value="">Grupo do WhatsApp: nenhum</option>
+                              {groups.map((g) => <option key={g.id} value={g.id}>Grupo: {g.name}</option>)}
+                            </select>
+                            <input value={a.phone || ""} onChange={(e) => updA(r, i, { phone: e.target.value })} placeholder="e/ou números (ex.: 61999998888, 61988887777)" />
+                          </div>
+                          <textarea rows={3} value={a.text || ""} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Deixe vazio para mandar o resumo do card (nome, WhatsApp, campos, origem e link para chamar). Ou escreva o seu, com {nome}, {empresa} e os campos do card." />
+                          {!a.conversationId && !a.phone && <span className="au-muted">Escolha um grupo ou digite um número para o aviso sair.</span>}
                         </>
                       )}
                       {a.type === "email" && (
