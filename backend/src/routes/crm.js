@@ -70,6 +70,7 @@ function cleanCadence(list) {
 const fmtVal = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v).split("-").reverse().join("/") : String(v ?? ""));
 const fill = (t, lead) => String(t || "")
   .replace(/\{nome\}/g, String(lead.name || "").split(" ")[0]).replace(/\{nome_completo\}/g, lead.name || "").replace(/\{empresa\}/g, lead.company || "")
+  .replace(/\{telefone\}/g, lead.phone ? `+${lead.phone}` : "").replace(/\{email\}/g, lead.email || "").replace(/\{origem\}/g, lead.source || "")
   .replace(/\{([a-z0-9_]+)\}/g, (m, k) => (lead.custom && lead.custom[k] != null ? fmtVal(lead.custom[k]) : m));
 
 /** Abre (ou reaproveita) a conversa de WhatsApp do lead e devolve a conversa. */

@@ -34,6 +34,19 @@ const ACTIONS = [
 ];
 const OPS = [["eq", "é igual a"], ["neq", "é diferente de"], ["filled", "está preenchido"], ["empty", "está vazio"]];
 
+// Variáveis do card: clique para colocar no texto
+function VarChips({ fields, onPick }) {
+  const base = [["nome", "Primeiro nome"], ["nome_completo", "Nome completo"], ["empresa", "Empresa"], ["telefone", "Telefone"], ["email", "E-mail"], ["origem", "Origem"]];
+  const all = [...base, ...fields.map((f) => [f.id, f.label])];
+  return (
+    <div className="au-vars">
+      <span>Inserir do card:</span>
+      {all.map(([k, l]) => <button type="button" key={k} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(`{${k}}`)}>{l}</button>)}
+    </div>
+  );
+}
+const addVar = (txt, v) => `${txt || ""}${txt && !/\s$/.test(txt) ? " " : ""}${v}`;
+
 function presets(pipe) {
   const st = pipe.stages || [];
   const first = st[0]?.id, second = st[1]?.id || first;
@@ -75,6 +88,7 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
   }, []);
   const [rules, setRules] = useState(() => (pipeline.automations || []).map((r) => ({ ...r, conditions: r.conditions || [], actions: r.actions || [] })));
   const [openId, setOpenId] = useState(null);
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const stages = pipeline.stages || [];
   const fields = pipeline.fields || [];
@@ -102,7 +116,12 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
 
   return (
     <Sheet title={`Automações · ${pipeline.name}`} subtitle="Quando algo acontece, o Helora faz as ações sozinho." onClose={onClose} width={720}
-      footer={<><Button variant="secondary" onClick={onClose}>Fechar</Button><Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar automações"}</Button></>}>
+      footer={<>
+        <Button variant="secondary" onClick={() => setPicking((v) => !v)}><Plus size={15} /> Nova automação</Button>
+        <span style={{ flex: 1 }} />
+        <Button variant="secondary" onClick={onClose}>Fechar</Button>
+        <Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar automações"}</Button>
+      </>}>
       <div className="au-list">
         {rules.map((r) => (
           <div key={r.id} className={`au-rule ${openId === r.id ? "open" : ""} ${r.active === false ? "off" : ""}`}>
@@ -240,7 +259,8 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                       </div>
                       {a.type === "message" && (
                         <>
-                          <textarea rows={3} value={a.text || ""} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Olá, {nome}! …  (use {nome}, {nome_completo}, {empresa} e os campos do card, ex.: {vigencia})" />
+                          <textarea rows={3} value={a.text || ""} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Olá, {nome}! Recebemos seu contato…" />
+                          <VarChips fields={fields} onPick={(v) => updA(r, i, { text: addVar(a.text, v) })} />
                           {departments.length > 0 && (
                             <select value={a.departmentId || ""} onChange={(e) => updA(r, i, { departmentId: e.target.value || undefined })}>
                               <option value="">Setor da conversa: manter</option>{departments.map((d) => <option key={d.id} value={d.id}>Setor: {d.name}</option>)}
@@ -271,7 +291,10 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                               Nome: Maria Souza<br />WhatsApp: +55 61 99999-8888<br />Origem, responsável e campos preenchidos<br />Chamar: wa.me/5561999998888
                             </div>
                           ) : (
-                            <textarea rows={3} value={a.text} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Use {nome}, {nome_completo}, {empresa} e os campos do card." />
+                            <>
+                              <textarea rows={3} value={a.text} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Novo card: {nome_completo}" />
+                              <VarChips fields={fields} onPick={(v) => updA(r, i, { text: addVar(a.text, v) })} />
+                            </>
                           )}
                           {!a.conversationId && !a.phone && <span className="au-warn">Escolha um grupo ou digite um número para o aviso sair.</span>}
                           <span className="au-muted">O aviso vai só para a equipe. O cliente não recebe nada.</span>
@@ -280,7 +303,8 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
                       {a.type === "email" && (
                         <>
                           <input value={a.title || ""} onChange={(e) => updA(r, i, { title: e.target.value })} placeholder="Assunto (ex.: Bem-vindo, {nome}!)" />
-                          <textarea rows={4} value={a.text || ""} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Mensagem do e-mail (use {nome}, {empresa} e os campos do card). Sai pelo e-mail da empresa conectado em Conexões." />
+                          <textarea rows={4} value={a.text || ""} onChange={(e) => updA(r, i, { text: e.target.value })} placeholder="Mensagem do e-mail. Sai pelo e-mail da empresa conectado em Conexões." />
+                          <VarChips fields={fields} onPick={(v) => updA(r, i, { text: addVar(a.text, v) })} />
                         </>
                       )}
                       {(a.type === "task" || a.type === "followup") && (
@@ -311,20 +335,21 @@ export default function AutomationsSheet({ pipeline, pipelines, tags, team, depa
         ))}
         {!rules.length && <div className="au-empty">Nenhuma automação neste funil ainda. Comece por um modelo pronto ou crie a sua.</div>}
       </div>
-      <div className="au-new">
-        <Button onClick={() => add()}><Plus size={15} /> Nova automação</Button>
-      </div>
-      <div className="au-presets">
-        <div className="fi-sec-title">Modelos prontos</div>
+      {(picking || !rules.length) && <div className="au-presets">
+        <div className="fi-sec-title">Começar por</div>
         <div className="au-preset-grid">
+          <button type="button" className="blank" onClick={() => { add(); setPicking(false); }}>
+            <strong>Em branco</strong>
+            <small>Monte do seu jeito</small>
+          </button>
           {presets(pipeline).map((p) => (
-            <button key={p.name} type="button" onClick={() => add(p)}>
+            <button key={p.name} type="button" onClick={() => { add(p); setPicking(false); }}>
               <strong>{p.name}</strong>
               <small>{p.actions.map((a) => ACTIONS.find((x) => x[0] === a.type)?.[1]).join(" · ")}</small>
             </button>
           ))}
         </div>
-      </div>
+      </div>}
     </Sheet>
   );
 }
