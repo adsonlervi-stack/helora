@@ -33,11 +33,10 @@ export default function CloseConversationModal({ conversation, reasons, required
           {list.length > 0 && (
             <div className="ccm-sec">
               <div className="ccm-lbl"><Flag size={13} /> Motivo {needReason && <i>*</i>}</div>
-              <div className="ccm-reasons">
-                {list.map((r) => (
-                  <button type="button" key={r.id} className={`ccm-reason ${reasonId === r.id ? "on" : ""}`} onClick={() => setReasonId(r.id)}>{r.name}</button>
-                ))}
-              </div>
+              <select className="ccm-select" value={reasonId} onChange={(e) => setReasonId(e.target.value)} autoFocus>
+                <option value="" disabled>Selecione o motivo…</option>
+                {list.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
               {reason?.closingMessage && <div className="ccm-hint">Vai junto para o cliente: “{reason.closingMessage.slice(0, 140)}{reason.closingMessage.length > 140 ? "…" : ""}”</div>}
             </div>
           )}
