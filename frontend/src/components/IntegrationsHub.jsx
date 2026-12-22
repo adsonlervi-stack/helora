@@ -56,30 +56,30 @@ export default function IntegrationsHub({ onOpenDocs }) {
   ];
 
   return (
-    <div className="card ih">
-      <div className="ih-head">
+    <div className="card igx">
+      <div className="igx-head">
         <div>
-          <div className="card-title">Integrações ativas <span className="ih-count">{rows.length}</span></div>
+          <div className="card-title">Integrações ativas <span className="igx-count">{rows.length}</span></div>
           <div className="card-subtitle">Sistemas, sites e serviços ligados ao Helora. Clique em uma para ver os detalhes.</div>
         </div>
         <button type="button" className="connect-btn" onClick={() => setCreating(true)}><Plus size={15} /> Nova integração</button>
       </div>
       {!rows.length && <div className="ap-empty">Nenhuma integração ainda. Clique em Nova integração para começar.</div>}
-      <div className="ih-list">
+      <div className="igx-list">
         {rows.map((r) => (
-          <button type="button" key={`${r.kind}-${r.id}`} className="ih-row" onClick={() => setOpen(r)}>
-            <span className="ih-ico" style={{ background: r.color }}><r.icon size={17} /></span>
-            <span className="ih-main">
+          <button type="button" key={`${r.kind}-${r.id}`} className="igx-row" onClick={() => setOpen(r)}>
+            <span className="igx-ico" style={{ background: r.color }}><r.icon size={17} /></span>
+            <span className="igx-main">
               <strong>{r.title}</strong>
               <span>{r.sub}</span>
             </span>
-            {r.tag && <span className="ih-tag"><KanbanSquare size={12} /> {r.tag}</span>}
-            <span className={`ih-status${r.warn ? " warn" : ""}`}>{r.warn ? <AlertTriangle size={12} /> : <Check size={12} />} {r.status}</span>
-            <ChevronRight size={16} className="ih-chev" />
+            {r.tag && <span className="igx-tag"><KanbanSquare size={12} /> {r.tag}</span>}
+            <span className={`igx-status${r.warn ? " warn" : ""}`}>{r.warn ? <AlertTriangle size={12} /> : <Check size={12} />} {r.status}</span>
+            <ChevronRight size={16} className="igx-chev" />
           </button>
         ))}
       </div>
-      {onOpenDocs && <button type="button" className="ih-docs" onClick={onOpenDocs}>Documentação da API e exemplos de código</button>}
+      {onOpenDocs && <button type="button" className="igx-docs" onClick={onOpenDocs}>Documentação da API e exemplos de código</button>}
 
       {open?.kind === "key" && <KeySheet k={open.item} onClose={() => setOpen(null)} reload={load} />}
       {open?.kind === "hook" && <HookSheet w={open.item} onClose={() => setOpen(null)} reload={load} />}
@@ -156,7 +156,7 @@ function KeySheet({ k, onClose, reload }) {
       <Group title="O que este sistema chamou" hint={k.calls?.length ? "Desde a última atualização do servidor." : "Nenhuma chamada desde a última atualização do servidor."}>
         {(k.calls || []).map((c) => (
           <Row key={c.route} label={<code style={{ fontSize: 12 }}>{c.route}</code>}>
-            <span className={c.lastStatus >= 400 ? "ih-bad" : ""}>{c.count}× · {ago(c.lastAt)}{c.errors ? ` · ${c.errors} erro(s), último ${c.lastError}` : ""}</span>
+            <span className={c.lastStatus >= 400 ? "igx-bad" : ""}>{c.count}× · {ago(c.lastAt)}{c.errors ? ` · ${c.errors} erro(s), último ${c.lastError}` : ""}</span>
           </Row>
         ))}
       </Group>
@@ -214,12 +214,12 @@ function NewIntegrationSheet({ onClose, onDone }) {
   };
   return (
     <Sheet title="Nova integração" subtitle={!kind ? "O que você quer integrar?" : TYPES.find((t) => t.id === kind)?.title} onClose={onClose} width={600}>
-      {!kind && <div className="ih-types">
+      {!kind && <div className="igx-types">
         {TYPES.map((t) => (
-          <button type="button" key={t.id} className="ih-type" onClick={() => setKind(t.id)}>
-            <span className="ih-ico" style={{ background: t.color }}><t.icon size={17} /></span>
-            <span className="ih-main"><strong>{t.title}</strong><span>{t.desc}</span></span>
-            <ChevronRight size={16} className="ih-chev" />
+          <button type="button" key={t.id} className="igx-type" onClick={() => setKind(t.id)}>
+            <span className="igx-ico" style={{ background: t.color }}><t.icon size={17} /></span>
+            <span className="igx-main"><strong>{t.title}</strong><span>{t.desc}</span></span>
+            <ChevronRight size={16} className="igx-chev" />
           </button>
         ))}
       </div>}
@@ -246,7 +246,7 @@ function NewIntegrationSheet({ onClose, onDone }) {
         <Button disabled={busy} onClick={createHook}>{busy ? "Criando…" : "Criar webhook"}</Button>
       </>}
       {kind === "form" && <p className="cv-muted">Os formulários ficam em <b>Conexões → Formulários do site</b>: lá você cria, escolhe o funil e copia o link. Assim que criar, ele aparece aqui na lista.</p>}
-      {kind && !created && <button type="button" className="ih-docs" onClick={() => setKind(null)}>Voltar</button>}
+      {kind && !created && <button type="button" className="igx-docs" onClick={() => setKind(null)}>Voltar</button>}
     </Sheet>
   );
 }
