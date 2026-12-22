@@ -245,10 +245,10 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
             <button className="cv-scope-chip" onClick={toggleViewAll} title="Voltar a ver só os seus atendimentos">Toda a equipe <X size={11} /></button>
           ) : <span />}
           <select className="cv-sort" value={f.sort} onChange={(e) => setF((x) => ({ ...x, sort: e.target.value }))} title="Ordenar a lista">
-            <option value="recent">Recentes primeiro</option>
-            <option value="waiting">Esperando há mais tempo</option>
-            <option value="old">Antigas primeiro</option>
-            <option value="unread">Não lidas primeiro</option>
+            <option value="recent">Recentes</option>
+            <option value="waiting">Esperando</option>
+            <option value="old">Antigas</option>
+            <option value="unread">Não lidas</option>
             <option value="name">Nome (A–Z)</option>
           </select>
         </div>
