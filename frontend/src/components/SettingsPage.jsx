@@ -464,6 +464,10 @@ function CsatTab() {
   );
 }
 
+// Campos de template = {{...}} que não são variáveis automáticas ({{primeiro_nome}}, {{saudacao}}…)
+const AUTO_VARS = /^(saudacao|primeiro_nome|firstname|nome|name|nome_completo|sobrenome|lastname|protocolo|dia|hora|atendente)$/i;
+const tplFields = (t) => [...new Set((String(t || "").match(/\{\{\s*([^}]+?)\s*\}\}/g) || []).map((x) => x.slice(2, -2).trim()).filter((x) => !AUTO_VARS.test(x)))];
+
 function CannedResponsesTab({ canManage, profile }) {
   const [items, setItems] = useState([]);
   const [team, setTeam] = useState([]);
@@ -500,10 +504,10 @@ function CannedResponsesTab({ canManage, profile }) {
     department: items.filter((r) => r.scope === "department").length,
     mine: items.filter(isMine).length,
     others: items.filter((r) => r.scope === "personal" && r.ownerId !== me).length,
-    templates: items.filter((r) => /\{\{[^}]+\}\}/.test(r.content || "")).length
+    templates: items.filter((r) => tplFields(r.content).length).length
   };
   const list = items.filter((r) =>
-    (filter === "all" || (filter === "templates" ? /\{\{[^}]+\}\}/.test(r.content || "") : filter === "mine" ? isMine(r) : filter === "others" ? r.scope === "personal" && r.ownerId !== me : r.scope === filter)) &&
+    (filter === "all" || (filter === "templates" ? tplFields(r.content).length > 0 : filter === "mine" ? isMine(r) : filter === "others" ? r.scope === "personal" && r.ownerId !== me : r.scope === filter)) &&
     (!q || (r.shortCode + " " + r.content).toLowerCase().includes(q.toLowerCase())));
 
   return (
@@ -536,7 +540,7 @@ function CannedResponsesTab({ canManage, profile }) {
           return (
             <div className="qrt-tr" key={r.id}>
               <span className="qrt-code"><i><Zap size={14} /></i><b>/{r.shortCode}</b></span>
-              <span className="qrt-msg" title={r.content}>{/\{\{[^}]+\}\}/.test(r.content || "") && <em className="qrt-tpl">Template · {new Set((r.content.match(/\{\{[^}]+\}\}/g) || [])).size} campos</em>}{r.content}</span>
+              <span className="qrt-msg" title={r.content}>{tplFields(r.content).length > 0 && <em className="qrt-tpl">Template · {tplFields(r.content).length} {tplFields(r.content).length === 1 ? "campo" : "campos"}</em>}{r.content}</span>
               <span className="qrt-by">{creator ? <><i>{initials(creator === "você" ? profile?.name : creator)}</i>{creator === "você" ? "Você" : creator}</> : <small>—</small>}</span>
               <span><em className={`qrt-vis ${r.scope}`}>{scopeLabel(r, deps, nameOf)}</em></span>
               <span className="qrt-act">
