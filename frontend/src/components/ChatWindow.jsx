@@ -1339,8 +1339,9 @@ export default function ChatWindow({
   const finishTemplate = () => {
     let out = tplFill.text;
     for (const f of tplFill.fields) out = out.split(`{{${f}}}`).join(tplFill.values[f] || "");
-    const a = tplFill.attachment;
+    const a = tplFill.attachment, f = tplFill.file;
     setTplFill(null);
+    if (f) { setText(""); return compressImage(f).then((file) => setPendingFile({ file, url: URL.createObjectURL(file), caption: out })); }
     if (a) return stageCannedFile(a, out);
     setText(out);
     setTimeout(() => inputRef.current?.focus(), 0);
@@ -1625,7 +1626,7 @@ export default function ChatWindow({
             )}
             {tplFill && (
               <Sheet title={`Template /${tplFill.name}`} subtitle="Preencha os campos e confira a mensagem antes de enviar." onClose={() => setTplFill(null)} width={560}
-                footer={<><Button variant="secondary" onClick={() => setTplFill(null)}>Cancelar</Button><Button onClick={finishTemplate}>Colocar na mensagem</Button></>}>
+                footer={<><Button variant="secondary" onClick={() => setTplFill(null)}>Cancelar</Button><Button onClick={finishTemplate}>{tplFill.file ? "Continuar" : "Colocar na mensagem"}</Button></>}>
                 <Group>
                   {tplFill.fields.map((f, i) => (
                     <Row key={f} label={f}>
@@ -1635,6 +1636,13 @@ export default function ChatWindow({
                     </Row>
                   ))}
                 </Group>
+                <input id="tpl-file" type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setTplFill((t) => ({ ...t, file: f })); }} />
+                {tplFill.file ? (
+                  <div className="qre-att" style={{ marginTop: 12 }}><Paperclip size={15} /><b>{tplFill.file.name}</b>
+                    <button type="button" className="qre-att-x" title="Tirar anexo" onClick={() => setTplFill((t) => ({ ...t, file: null }))}><X size={14} /></button></div>
+                ) : (
+                  <button type="button" className="qre-att-add" style={{ marginTop: 12 }} onClick={() => document.getElementById("tpl-file")?.click()}><Paperclip size={15} /> Anexar arquivo</button>
+                )}
                 <div className="tpl-preview">{tplFill.fields.reduce((t, f) => t.split(`{{${f}}}`).join(tplFill.values[f] || `[${f}]`), tplFill.text)}</div>
               </Sheet>
             )}

@@ -132,16 +132,6 @@ export function QuickReplyEditor({ initial = {}, onClose, onSaved, agentName = "
             </div>
           </div>
         </label>
-        <div className="qre-f"><span>Anexo</span>
-          <input ref={fileRef} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { if (f.size > 25 * 1024 * 1024) return setErr("Arquivo acima de 25 MB."); setNewFile(f); setErr(null); } }} />
-          {newFile || att ? (
-            <div className="qre-att"><Paperclip size={15} /><b>{newFile ? newFile.name : att.fileName}</b>
-              <button type="button" className="qre-att-x" title="Tirar anexo" onClick={() => { setNewFile(null); setAtt(null); }}><X size={14} /></button></div>
-          ) : (
-            <button type="button" className="qre-att-add" onClick={() => fileRef.current?.click()}><Paperclip size={15} /> Anexar arquivo</button>
-          )}
-          <small>PDF, imagem ou vídeo. Vai junto com a mensagem, como legenda.</small>
-        </div>
         {content.trim() && <div className="qre-prev"><span>Pré-visualização</span><p>{fillVars(content, "Maria Silva", { id: "a1b2c3d4", agentName })}</p></div>}
         <div className="qre-f"><span>Quem pode usar</span>
           <div className="qre-scope">
