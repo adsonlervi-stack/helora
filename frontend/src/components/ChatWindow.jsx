@@ -1,4 +1,4 @@
-import { askConfirm, askPrompt } from "../dialogs.js";
+import { askConfirm, askPrompt, notify } from "../dialogs.js";
 import { createPortal } from "react-dom";
 import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -1317,17 +1317,32 @@ export default function ChatWindow({
       const first = String(conversation.name || "").split(/[\s|/]+/)[0] || "";
       const pre = {};
       for (const f of fields) if (/^(nome do cliente|nome|cliente)$/i.test(f)) pre[f] = first;
-      setTplFill({ text: base, fields, values: pre, name: canned.shortCode });
+      setTplFill({ text: base, fields, values: pre, name: canned.shortCode, attachment: canned.attachment || null });
       return;
     }
+    if (canned.attachment) return stageCannedFile(canned.attachment, base);
     setText(base);
     inputRef.current?.focus();
+  };
+  // Mensagem rápida com anexo: abre a prévia do arquivo com o texto como legenda, para conferir e enviar.
+  const stageCannedFile = async (a, caption) => {
+    try {
+      const blob = await fetch(a.url).then((r) => { if (!r.ok) throw new Error(); return r.blob(); });
+      const file = new File([blob], a.fileName || "arquivo", { type: a.contentType || blob.type || "application/octet-stream" });
+      setText("");
+      setPendingFile({ file, url: URL.createObjectURL(file), caption });
+    } catch {
+      setText(caption);
+      notify("Não consegui carregar o anexo desta mensagem. O texto foi colocado; anexe o arquivo manualmente.");
+    }
   };
   const finishTemplate = () => {
     let out = tplFill.text;
     for (const f of tplFill.fields) out = out.split(`{{${f}}}`).join(tplFill.values[f] || "");
-    setText(out);
+    const a = tplFill.attachment;
     setTplFill(null);
+    if (a) return stageCannedFile(a, out);
+    setText(out);
     setTimeout(() => inputRef.current?.focus(), 0);
   };
 

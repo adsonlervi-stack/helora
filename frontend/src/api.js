@@ -239,6 +239,8 @@ export const savePipelineStagesApi = (stages) => api.put("/pipeline/stages", { s
 export const removeLabel = (id) => api.delete(`/labels/${id}`);
 
 // ---- Respostas prontas do atendente ----
+export const uploadCannedAttachment = (id, file) => { const f = new FormData(); f.append("file", file); return api.post(`/canned-responses/${id}/attachment`, f).then((r) => r.data); };
+export const removeCannedAttachment = (id) => api.delete(`/canned-responses/${id}/attachment`);
 export const getCannedResponses = () => api.get("/canned-responses").then((r) => r.data);
 export const createCannedResponseApi = (shortCode, content, personal = false) =>
   api.post("/canned-responses", { shortCode, content, personal }).then((r) => r.data);

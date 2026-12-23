@@ -185,6 +185,7 @@ import { sendTextToConversation, sendSpecialToConversation, baileysQuoted } from
 import { requireAuth, requireOwner } from "../middleware/auth.js";
 import { enforceTabs, logAccess, listConversationAudit, notifySupport, emailContract, invalidateTabs, listAccessLogs } from "../governance.js";
 import { uploadMedia, uploadAvatar } from "../storage.js";
+import { getIntegration, saveIntegration } from "../integrations/store.js";
 import { convertToOggOpus, convertToOggOpusDetailed } from "../audio.js";
 import { exportConversation } from "../conversationExport.js";
 import { syncTaskToLead } from "./crm.js";
@@ -2352,8 +2353,27 @@ router.delete("/labels/:id", async (req, res) => {
 const isMgr = (req) => req.role === "owner" || req.isSuperAdmin;
 const scopeFromBody = (b) => (b.scope ? String(b.scope) : b.personal === undefined ? null : b.personal ? "personal" : "team");
 
+// Anexo de mensagem rápida: guardado à parte (integração "canned_attachments"), sem mexer no banco.
+const cannedAtt = async (accountId) => (await getIntegration(accountId, "canned_attachments").catch(() => null))?.config || {};
+router.post("/canned-responses/:id/attachment", upload.single("file"), async (req, res) => {
+  try {
+    const c = await getCannedResponse(req.accountId, req.params.id);
+    if (!c) return res.status(404).json({ error: "Mensagem não encontrada" });
+    const att = await saveUpload(req);
+    if (!att) return res.status(400).json({ error: "Nenhum arquivo enviado." });
+    const all = await cannedAtt(req.accountId);
+    all[c.id] = { ...att, contentType: req.file.mimetype || "application/octet-stream" };
+    await saveIntegration(req.accountId, "canned_attachments", all);
+    res.json(all[c.id]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.delete("/canned-responses/:id/attachment", async (req, res) => {
+  try { const all = await cannedAtt(req.accountId); delete all[req.params.id]; await saveIntegration(req.accountId, "canned_attachments", all); res.sendStatus(204); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.get("/canned-responses", async (req, res) => {
-  try { res.json(await listCannedResponses(req.accountId, req.userId, isMgr(req) && req.query.all === "1", { isManager: isMgr(req) })); }
+  try { const list = await listCannedResponses(req.accountId, req.userId, isMgr(req) && req.query.all === "1", { isManager: isMgr(req) }); const att = await cannedAtt(req.accountId); res.json(list.map((c) => (att[c.id] ? { ...c, attachment: att[c.id] } : c))); }
   catch (err) { res.status(400).json({ error: err.message }); }
 });
 

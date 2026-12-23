@@ -540,7 +540,7 @@ function CannedResponsesTab({ canManage, profile }) {
           return (
             <div className="qrt-tr" key={r.id}>
               <span className="qrt-code"><i><Zap size={14} /></i><b>/{r.shortCode}</b></span>
-              <span className="qrt-msg" title={r.content}>{tplFields(r.content).length > 0 && <em className="qrt-tpl">Template · {tplFields(r.content).length} {tplFields(r.content).length === 1 ? "campo" : "campos"}</em>}{r.content}</span>
+              <span className="qrt-msg" title={r.content}>{tplFields(r.content).length > 0 && <em className="qrt-tpl">Template · {tplFields(r.content).length} {tplFields(r.content).length === 1 ? "campo" : "campos"}</em>}{r.attachment && <em className="qrt-tpl">Anexo</em>}{r.content}</span>
               <span className="qrt-by">{creator ? <><i>{initials(creator === "você" ? profile?.name : creator)}</i>{creator === "você" ? "Você" : creator}</> : <small>—</small>}</span>
               <span><em className={`qrt-vis ${r.scope}`}>{scopeLabel(r, deps, nameOf)}</em></span>
               <span className="qrt-act">
