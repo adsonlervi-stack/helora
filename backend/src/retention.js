@@ -2,8 +2,8 @@ import { supabase } from "./config/db.js";
 
 /**
  * Política de retenção da Helora:
- *  - Conversas (e suas mensagens) ficam 365 dias depois da última mensagem.
- *  - Anexos (fotos, vídeos, áudios, documentos) ficam 365 dias.
+ *  - Cada mensagem (e seu anexo) fica 365 dias a partir do dia em que foi enviada/recebida.
+ *  - A conversa some quando não sobra nenhuma mensagem dela (sem mensagem nova há 365 dias).
  * Roda uma vez por dia. Prazos podem ser ajustados com RETENTION_CONVERSATION_DAYS / RETENTION_MEDIA_DAYS.
  */
 const CONV_DAYS = () => parseInt(process.env.RETENTION_CONVERSATION_DAYS || "365", 10);
@@ -46,19 +46,25 @@ async function purgeMedia() {
 async function purgeConversations() {
   const cutoff = daysAgo(CONV_DAYS());
   let removed = 0;
-  for (let round = 0; round < 40; round++) {
-    const { data, error } = await supabase
-      .from("conversations")
-      .select("id")
-      .lt("last_message_at", cutoff)
-      .limit(200);
+  // 1) Mensagens com mais de 365 dias, uma a uma (conversa ativa perde só o que é antigo)
+  for (let round = 0; round < 80; round++) {
+    const { data, error } = await supabase.from("messages").select("id").lt("timestamp", cutoff).limit(500);
     if (error) throw error;
     if (!data.length) break;
-    const ids = data.map((c) => c.id);
-    // Mensagens e notas saem em cascata (on delete cascade)
-    const { error: delErr } = await supabase.from("conversations").delete().in("id", ids);
+    const { error: delErr } = await supabase.from("messages").delete().in("id", data.map((m) => m.id));
     if (delErr) throw delErr;
-    removed += ids.length;
+    removed += data.length;
+    if (data.length < 500) break;
+  }
+  // 2) Notas internas antigas
+  await supabase.from("notes").delete().lt("created_at", cutoff).then(() => {}, () => {});
+  // 3) Conversas sem mensagem nova há 365 dias (já sem mensagens)
+  for (let round = 0; round < 40; round++) {
+    const { data, error } = await supabase.from("conversations").select("id").lt("last_message_at", cutoff).limit(200);
+    if (error) throw error;
+    if (!data.length) break;
+    const { error: delErr } = await supabase.from("conversations").delete().in("id", data.map((c) => c.id));
+    if (delErr) throw delErr;
     if (data.length < 200) break;
   }
   return removed;
@@ -74,7 +80,7 @@ export async function runRetention() {
   await purgeAudit().catch((e) => console.error("[Retenção] auditoria:", e.message));
   const media = await purgeMedia().catch((e) => { console.error("[Retenção] anexos:", e.message); return 0; });
   const convs = await purgeConversations().catch((e) => { console.error("[Retenção] conversas:", e.message); return 0; });
-  if (media || convs) console.log(`[Retenção] ${media} anexo(s) com mais de ${MEDIA_DAYS()} dias e ${convs} conversa(s) com mais de ${CONV_DAYS()} dias removidos.`);
+  if (media || convs) console.log(`[Retenção] ${media} anexo(s) e ${convs} mensagem(ns) com mais de ${CONV_DAYS()} dias removidos.`);
   return { media, conversations: convs };
 }
 
