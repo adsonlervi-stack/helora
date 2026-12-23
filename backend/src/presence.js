@@ -49,6 +49,15 @@ export const DEFAULT_AWAY = "Olá! No momento estou ausente, mas já já retorno
  * Texto de ausência para a conversa, ou null se quem cuida dela está no horário / nada configurado.
  * Segue à risca o horário definido (do atendente, ou do setor): não olha mais se a pessoa mexeu no Helora.
  */
+async function mainDepartmentCfg(accountId, cfg) {
+  try {
+    const { listDepartments } = await import("./config/db.js");
+    const deps = await listDepartments(accountId);
+    const main = deps.find((x) => /^atendimento/i.test(String(x.name || "").trim()));
+    return main ? cfg.departments[main.id] : null;
+  } catch { return null; }
+}
+
 export async function awayTextFor(accountId, conversation) {
   const cfg = await getAwayConfig(accountId);
   const agent = conversation.assignedAgentId;
@@ -59,7 +68,10 @@ export async function awayTextFor(accountId, conversation) {
   }
   const dep = conversation.departmentId;
   if (dep) {
-    const d = cfg.departments[dep];
+    let d = cfg.departments[dep];
+    if (d && d.enabled === false) return null; // setor com ausência desligada de propósito
+    // Setor sem horário próprio: herda o do setor principal (Atendimento), que vale para todos os fluxos.
+    if (!d?.hours?.enabled) d = await mainDepartmentCfg(accountId, cfg);
     if (!d?.enabled || !d.hours?.enabled) return null;
     return isOpenNow(d.hours) ? null : versions(d);
   }
