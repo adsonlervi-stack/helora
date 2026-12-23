@@ -2,12 +2,12 @@ import { supabase } from "./config/db.js";
 
 /**
  * Política de retenção da Helora:
- *  - Conversas (e suas mensagens) ficam 120 dias depois da última mensagem.
- *  - Anexos (fotos, vídeos, áudios, documentos) ficam 90 dias.
+ *  - Conversas (e suas mensagens) ficam 365 dias depois da última mensagem.
+ *  - Anexos (fotos, vídeos, áudios, documentos) ficam 365 dias.
  * Roda uma vez por dia. Prazos podem ser ajustados com RETENTION_CONVERSATION_DAYS / RETENTION_MEDIA_DAYS.
  */
-const CONV_DAYS = () => parseInt(process.env.RETENTION_CONVERSATION_DAYS || "120", 10);
-const MEDIA_DAYS = () => parseInt(process.env.RETENTION_MEDIA_DAYS || "90", 10);
+const CONV_DAYS = () => parseInt(process.env.RETENTION_CONVERSATION_DAYS || "365", 10);
+const MEDIA_DAYS = () => parseInt(process.env.RETENTION_MEDIA_DAYS || "365", 10);
 const MEDIA_BUCKET = "media";
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
@@ -65,7 +65,7 @@ async function purgeConversations() {
 }
 
 async function purgeAudit() {
-  // a trigger da auditoria só deixa apagar o que já passou do prazo de 120 dias
+  // a trigger da auditoria só deixa apagar o que já passou do prazo de retenção
   const { error } = await supabase.from("message_audit").delete().lt("at", daysAgo(CONV_DAYS()));
   if (error && !/message_audit/.test(error.message)) throw error;
 }
