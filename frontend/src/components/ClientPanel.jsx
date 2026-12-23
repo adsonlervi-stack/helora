@@ -233,7 +233,7 @@ function AuditButton({ conversationId }) {
         <span className="ap-row-control"><span className="ap-row-hint">Ver histórico</span><ChevronRight size={17} /></span>
       </button>
       {open && (
-        <Sheet title="Auditoria da conversa" subtitle="Tudo que foi enviado, editado ou apagado nos últimos 120 dias." onClose={() => setOpen(false)} width={640}>
+        <Sheet title="Auditoria da conversa" subtitle="Tudo que foi enviado, editado ou apagado nos últimos 365 dias." onClose={() => setOpen(false)} width={640}>
           {err && <div className="admin-feedback error">{err}</div>}
           <div className="ap-group-box" style={{ marginTop: 12 }}>
             {rows === null && <div className="ap-empty">Carregando…</div>}

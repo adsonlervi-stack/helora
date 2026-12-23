@@ -64,7 +64,7 @@ export async function uploadAvatar({ accountId, userId, buffer, extension, conte
   return `${heloraFileUrl(AVATAR_BUCKET, path)}?v=${Date.now()}`;
 }
 
-/** Arquivos do CRM ficam num bucket próprio (fora da limpeza de 90 dias dos anexos de chat). */
+/** Arquivos do CRM ficam num bucket próprio (fora da limpeza de 365 dias dos anexos de chat). */
 export async function uploadCrmFile({ accountId, buffer, extension, contentType }) {
   const bucket = "crm-files";
   await ensureBucket(bucket);
