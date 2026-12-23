@@ -1233,6 +1233,7 @@ export default function ChatWindow({
 
   // Arrastar arquivo para a conversa (estado precisa ficar antes de qualquer retorno antecipado)
   const [dragOver, setDragOver] = useState(false);
+  const [tplFill, setTplFill] = useState(null); // template com campos para preencher (antes do return antecipado)
   const dragDepth = useRef(0);
   if (!conversation) {
     return (
@@ -1309,7 +1310,6 @@ export default function ChatWindow({
     }
   };
 
-  const [tplFill, setTplFill] = useState(null); // template com campos para preencher
   const applyCannedResponse = (canned) => {
     const base = fillVars(canned.content, conversation.name, conversation);
     const fields = [...new Set((base.match(/\{\{([^}]+)\}\}/g) || []).map((x) => x.slice(2, -2).trim()))];
