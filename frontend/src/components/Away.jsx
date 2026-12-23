@@ -107,7 +107,7 @@ export function SpecialHoursTab() {
   useEffect(() => { api.get("/channels").then((r) => setChannels(r.data || [])).catch(() => setChannels([])); }, []);
   return (
     <div className="card sp-card">
-      <p className="sp-desc">Feche um ou mais canais por um período fora do normal (ex.: hoje a partir das 12h, feriado, confraternização). Nesse período o fluxo não roda: o cliente recebe só a mensagem de ausência, uma das 3 versões.</p>
+      <p className="sp-desc">Feche um ou mais canais por um período fora do normal (ex.: hoje a partir das 12h, feriado, confraternização). Nesse período o fluxo não roda: o cliente recebe só a mensagem de ausência, uma das versões (até 5).</p>
       {channels ? <SpecialHours channels={channels} /> : <div className="muted">Carregando…</div>}
     </div>
   );
@@ -152,7 +152,7 @@ function SpecialHours({ channels }) {
       </div>
       <div className="sp-f"><span>Mensagem de ausência — 3 versões</span>
         <small className="muted">O Helora sorteia uma a cada cliente, para o WhatsApp não ver sempre o mesmo texto. Cada cliente recebe no máximo uma.</small>
-        {[0, 1, 2].map((i) => <textarea key={i} rows={2} value={form.texts[i] || ""} placeholder={`Versão ${i + 1}`} onChange={(e) => { const t = [...form.texts]; t[i] = e.target.value; setForm({ ...form, texts: t }); }} />)}
+        {[0, 1, 2, 3, 4].map((i) => <textarea key={i} rows={2} value={form.texts[i] || ""} placeholder={`Versão ${i + 1}`} onChange={(e) => { const t = [...form.texts]; t[i] = e.target.value; setForm({ ...form, texts: t }); }} />)}
       </div>
       <div className="sp-actions"><button className="ag-ghost" onClick={() => setForm(null)}>Voltar</button><button className="connect-btn" disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar horário especial"}</button></div>
     </div>

@@ -36,7 +36,7 @@ export async function saveAwayConfig(accountId, cfg) {
   const specials = (Array.isArray(cfg.specials) ? cfg.specials : []).slice(0, 100).filter((x) => x?.from && x?.to).map((x) => ({
     id: String(x.id || Math.random().toString(36).slice(2, 10)), name: String(x.name || "").slice(0, 80), from: x.from, to: x.to,
     channels: (Array.isArray(x.channels) ? x.channels : []).map(String).slice(0, 50),
-    texts: (Array.isArray(x.texts) ? x.texts : []).slice(0, 3).map((t) => String(t || "").slice(0, 1000))
+    texts: (Array.isArray(x.texts) ? x.texts : []).slice(0, 5).map((t) => String(t || "").slice(0, 1000))
   })).filter((x) => new Date(x.to).getTime() > Date.now() - 7 * 86400000); // some sozinho 7 dias depois de acabar
   const out = { users: clean(cfg.users), departments: clean(cfg.departments), channels: clean(cfg.channels), specials };
   await saveIntegration(accountId, "away_messages", out);
