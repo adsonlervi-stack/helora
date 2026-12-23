@@ -43,7 +43,7 @@ function coldLimit(ageDays) {
 // Atendente iniciando conversa com contato que nunca falou com o número:
 // só na 1ª hora depois de ativar o número fica travado; depois, o limite diário normal.
 function humanColdLimit(ageDays) {
-  if (ageDays < 1 / 24) return 0;
+  if (ageDays < 5 / 1440) return 0; // 5 minutos depois de conectar
   return EXTRA.humanColdPerDay;
 }
 const LIMITS = {
@@ -220,7 +220,7 @@ export async function guardedSend(channelId, jid, { text = "", sock = null }, fn
     const age = await ageDays(channelId);
     const lim = humanColdLimit(age);
     if (!(c.hs || {})[who] && c.humanCold >= lim) {
-      if (lim === 0) throw new GuardError(`Este número foi ativado há menos de 1 hora: por enquanto ele só responde quem chamar. Em ${Math.max(1, Math.ceil((1 / 24 - age) * 1440))} min já pode iniciar conversa com contato novo.`, "warmup_no_cold");
+      if (lim === 0) throw new GuardError(`Este número foi ativado há menos de 5 minutos: por enquanto ele só responde quem chamar. Em ${Math.max(1, Math.ceil((5 / 1440 - age) * 1440))} min já pode iniciar conversa com contato novo.`, "warmup_no_cold");
       throw new GuardError(`Número em aquecimento (dia ${Math.floor(age) + 1} de 21): limite de ${lim} conversas novas por hoje atingido. Use outro número ou continue amanhã.`, "human_cold_limit");
     }
   }
