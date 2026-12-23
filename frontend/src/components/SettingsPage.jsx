@@ -499,10 +499,11 @@ function CannedResponsesTab({ canManage, profile }) {
     team: items.filter((r) => r.scope === "team").length,
     department: items.filter((r) => r.scope === "department").length,
     mine: items.filter(isMine).length,
-    others: items.filter((r) => r.scope === "personal" && r.ownerId !== me).length
+    others: items.filter((r) => r.scope === "personal" && r.ownerId !== me).length,
+    templates: items.filter((r) => /\{\{[^}]+\}\}/.test(r.content || "")).length
   };
   const list = items.filter((r) =>
-    (filter === "all" || (filter === "mine" ? isMine(r) : filter === "others" ? r.scope === "personal" && r.ownerId !== me : r.scope === filter)) &&
+    (filter === "all" || (filter === "templates" ? /\{\{[^}]+\}\}/.test(r.content || "") : filter === "mine" ? isMine(r) : filter === "others" ? r.scope === "personal" && r.ownerId !== me : r.scope === filter)) &&
     (!q || (r.shortCode + " " + r.content).toLowerCase().includes(q.toLowerCase())));
 
   return (
@@ -519,7 +520,7 @@ function CannedResponsesTab({ canManage, profile }) {
       <div className="qrt-bar">
         <div className="qrt-search"><Search size={16} /><input placeholder="Buscar por atalho ou mensagem" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="qrt-seg">
-          {[["all", "Todas"], ["team", "Equipe"], ["department", "Setor"], ["mine", "Minhas"], ...(canManage && counts.others ? [["others", "De outros"]] : [])].map(([k, l]) => (
+          {[["all", "Todas"], ["templates", "Templates"], ["team", "Equipe"], ["department", "Setor"], ["mine", "Minhas"], ...(canManage && counts.others ? [["others", "De outros"]] : [])].map(([k, l]) => (
             <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l}<em>{counts[k]}</em></button>
           ))}
         </div>
@@ -535,7 +536,7 @@ function CannedResponsesTab({ canManage, profile }) {
           return (
             <div className="qrt-tr" key={r.id}>
               <span className="qrt-code"><i><Zap size={14} /></i><b>/{r.shortCode}</b></span>
-              <span className="qrt-msg" title={r.content}>{r.content}</span>
+              <span className="qrt-msg" title={r.content}>{/\{\{[^}]+\}\}/.test(r.content || "") && <em className="qrt-tpl">Template · {new Set((r.content.match(/\{\{[^}]+\}\}/g) || [])).size} campos</em>}{r.content}</span>
               <span className="qrt-by">{creator ? <><i>{initials(creator === "você" ? profile?.name : creator)}</i>{creator === "você" ? "Você" : creator}</> : <small>—</small>}</span>
               <span><em className={`qrt-vis ${r.scope}`}>{scopeLabel(r, deps, nameOf)}</em></span>
               <span className="qrt-act">

@@ -5571,3 +5571,5 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 /* Linha colada nas abas (conferido no app) */
 .cv-head .cv-tabs { margin-bottom: 0 !important; }
 .cv-head .cv-listbar { margin-top: -10px !important; margin-bottom: -10px !important; padding: 6px 2px !important; border-bottom: 0 !important; }
+.qrt-tpl { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 5px; background: rgba(114,72,185,.1); color: #7248b9; font-size: 11px; font-style: normal; font-weight: 600; }
+.tpl-preview { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #d9fdd3; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; color: #1d1d1f; }

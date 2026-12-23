@@ -920,7 +920,7 @@ function NewQuickReplySheet({ initial, onClose, onCreated }) {
           <textarea rows={4} value={content} placeholder="Olá {nome}, tudo bem?" onChange={(e) => setContent(e.target.value)} />
         </Row>
       </Group>
-      <Group hint="Use {nome} para o primeiro nome do cliente. Marcando “Para toda a equipe”, a resposta fica salva na empresa e todos veem.">
+      <Group hint="Use {nome} para o primeiro nome do cliente. Para virar template com campos, escreva o campo entre chaves duplas, ex.: {{Apólice}} — na hora de usar, o Helora pede para preencher. Marcando “Para toda a equipe”, a resposta fica salva na empresa e todos veem.">
         <Row label="Para toda a equipe">
           <Switch checked={team} onChange={setTeam} />
         </Row>
@@ -1309,9 +1309,26 @@ export default function ChatWindow({
     }
   };
 
+  const [tplFill, setTplFill] = useState(null); // template com campos para preencher
   const applyCannedResponse = (canned) => {
-    setText(fillVars(canned.content, conversation.name, conversation));
+    const base = fillVars(canned.content, conversation.name, conversation);
+    const fields = [...new Set((base.match(/\{\{([^}]+)\}\}/g) || []).map((x) => x.slice(2, -2).trim()))];
+    if (fields.length) {
+      const first = String(conversation.name || "").split(/[\s|/]+/)[0] || "";
+      const pre = {};
+      for (const f of fields) if (/^(nome do cliente|nome|cliente)$/i.test(f)) pre[f] = first;
+      setTplFill({ text: base, fields, values: pre, name: canned.shortCode });
+      return;
+    }
+    setText(base);
     inputRef.current?.focus();
+  };
+  const finishTemplate = () => {
+    let out = tplFill.text;
+    for (const f of tplFill.fields) out = out.split(`{{${f}}}`).join(tplFill.values[f] || "");
+    setText(out);
+    setTplFill(null);
+    setTimeout(() => inputRef.current?.focus(), 0);
   };
 
   const handleFileChange = async (e) => {
@@ -1590,6 +1607,21 @@ export default function ChatWindow({
                   setNewQr(null);
                 }}
               />
+            )}
+            {tplFill && (
+              <Sheet title={`Template /${tplFill.name}`} subtitle="Preencha os campos e confira a mensagem antes de enviar." onClose={() => setTplFill(null)} width={560}
+                footer={<><Button variant="secondary" onClick={() => setTplFill(null)}>Cancelar</Button><Button onClick={finishTemplate}>Colocar na mensagem</Button></>}>
+                <Group>
+                  {tplFill.fields.map((f, i) => (
+                    <Row key={f} label={f}>
+                      <input autoFocus={i === 0} value={tplFill.values[f] || ""} placeholder={f}
+                        onChange={(e) => setTplFill({ ...tplFill, values: { ...tplFill.values, [f]: e.target.value } })}
+                        onKeyDown={(e) => { if (e.key === "Enter" && i === tplFill.fields.length - 1) finishTemplate(); }} />
+                    </Row>
+                  ))}
+                </Group>
+                <div className="tpl-preview">{tplFill.fields.reduce((t, f) => t.split(`{{${f}}}`).join(tplFill.values[f] || `[${f}]`), tplFill.text)}</div>
+              </Sheet>
             )}
             {pendingFile && createPortal(
               <div className="modal-backdrop" onClick={() => setPendingFile(null)}>
