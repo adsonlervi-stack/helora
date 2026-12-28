@@ -1237,6 +1237,7 @@ export default function ChatWindow({
 
   // Arrastar arquivo para a conversa (estado precisa ficar antes de qualquer retorno antecipado)
   const [dragOver, setDragOver] = useState(false);
+  const moreFilesRef = useRef(null); // "Adicionar mais" na prévia de arquivos
   const [tplFill, setTplFill] = useState(null); // template com campos para preencher (antes do return antecipado)
   // Busca dentro da conversa (como no WhatsApp): destaca o termo e navega da mais recente para a mais antiga.
   const [findOpen, setFindOpen] = useState(false);
@@ -1389,13 +1390,22 @@ export default function ChatWindow({
     setTimeout(() => inputRef.current?.focus(), 0);
   };
 
+  // Vários arquivos de uma vez: o primeiro aparece na prévia (com a legenda) e os outros vão juntos, em sequência.
+  const stageFiles = async (list) => {
+    const raws = [...(list || [])].slice(0, 10);
+    if (!raws.length || offline) return;
+    const files = await Promise.all(raws.map((r) => compressImage(r)));
+    setPendingFile((cur) => {
+      const add = files.map((f) => ({ file: f, url: URL.createObjectURL(f) }));
+      if (cur) return { ...cur, more: [...(cur.more || []), ...add].slice(0, 9) };
+      const [first, ...rest] = add;
+      return { ...first, caption: "", more: rest };
+    });
+  };
   const handleFileChange = async (e) => {
-    const raw = e.target.files?.[0];
+    const list = [...(e.target.files || [])];
     e.target.value = "";
-    if (!raw || offline) return;
-    const file = await compressImage(raw);
-    // mostra o preview antes de enviar
-    setPendingFile({ file, url: URL.createObjectURL(file), caption: "" });
+    await stageFiles(list);
   };
   const confirmPendingFile = async () => {
     const pf = pendingFile;
@@ -1405,6 +1415,7 @@ export default function ChatWindow({
     setReplyTo(null);
     await onSendMedia(pf.file, pf.caption.trim() || undefined, q);
     URL.revokeObjectURL(pf.url);
+    for (const x of pf.more || []) { await onSendMedia(x.file, undefined, null); URL.revokeObjectURL(x.url); }
   };
 
   const startRecording = async () => {
@@ -1449,10 +1460,7 @@ export default function ChatWindow({
       if (!hasFiles(e)) return;
       e.preventDefault();
       dragDepth.current = 0; setDragOver(false);
-      const raw = e.dataTransfer.files?.[0];
-      if (!raw || offline) return;
-      const file = await compressImage(raw);
-      setPendingFile({ file, url: URL.createObjectURL(file), caption: "" });
+      await stageFiles(e.dataTransfer.files);
     }
   };
 
@@ -1711,15 +1719,24 @@ export default function ChatWindow({
             {pendingFile && createPortal(
               <div className="modal-backdrop" onClick={() => setPendingFile(null)}>
                 <div className="modal lg-modal media-preview" onClick={(e) => e.stopPropagation()}>
-                  <div className="modal-header"><h3>Enviar arquivo</h3><button type="button" className="icon-btn" onClick={() => setPendingFile(null)}><X size={16} /></button></div>
+                  <div className="modal-header"><h3>{pendingFile.more?.length ? `Enviar ${pendingFile.more.length + 1} arquivos` : "Enviar arquivo"}</h3><button type="button" className="icon-btn" onClick={() => setPendingFile(null)}><X size={16} /></button></div>
                   <div className="media-preview-body">
                     {pendingFile.file.type.startsWith("image/") ? <img src={pendingFile.url} alt="" />
                       : pendingFile.file.type.startsWith("video/") ? <video src={pendingFile.url} controls />
                       : pendingFile.file.type.startsWith("audio/") ? <audio src={pendingFile.url} controls />
                       : <div className="media-preview-doc"><FileText size={40} /><strong>{pendingFile.file.name}</strong><span className="cv-muted">{(pendingFile.file.size / 1024 / 1024).toFixed(2)} MB</span></div>}
                   </div>
+                  <div className="mp-files">
+                    {[{ file: pendingFile.file, main: true }, ...(pendingFile.more || [])].map((x, i) => (
+                      <span key={i} className="qre-att mp-file"><FileText size={14} /><b>{x.file.name}</b>
+                        {!x.main && <button type="button" className="qre-att-x" title="Tirar" onClick={() => setPendingFile((p) => ({ ...p, more: p.more.filter((_, j) => j !== i - 1) }))}><X size={13} /></button>}
+                      </span>
+                    ))}
+                    {(pendingFile.more || []).length < 9 && <button type="button" className="qre-att-add" onClick={() => moreFilesRef.current?.click()}><Plus size={14} /> Adicionar mais</button>}
+                    <input type="file" multiple hidden ref={moreFilesRef} onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; stageFiles(l); }} />
+                  </div>
                   {!pendingFile.file.type.startsWith("audio/") && (
-                    <textarea className="response" rows={2} autoFocus placeholder="Legenda (opcional). Shift+Enter pula linha" value={pendingFile.caption}
+                    <textarea className="response" rows={2} autoFocus placeholder={pendingFile.more?.length ? "Legenda do primeiro arquivo (opcional)" : "Legenda (opcional). Shift+Enter pula linha"} value={pendingFile.caption}
                       onChange={(e) => setPendingFile((p) => ({ ...p, caption: e.target.value }))}
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); confirmPendingFile(); } }} />
                   )}
@@ -1756,7 +1773,7 @@ export default function ChatWindow({
               </button>
             ) : (
             <form className={`composer ${offline ? "disabled" : ""}`} onSubmit={handleSubmit}>
-              <input type="file" ref={fileInputRef} onChange={handleFileChange} style={{ display: "none" }} />
+              <input type="file" multiple ref={fileInputRef} onChange={handleFileChange} style={{ display: "none" }} />
               <div className="attach-wrap">
                 <button
                   type="button"
