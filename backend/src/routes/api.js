@@ -625,8 +625,21 @@ router.put("/channels/:id/calls", requireOwner, async (req, res) => {
   res.json(item);
 });
 
+// Cor do canal na lista de conversas (guardada à parte, sem mexer no banco).
+const COLOR_RE = /^#[0-9a-f]{6}$/i;
+async function channelColors(accountId) { return (await getIntegration(accountId, "channel_colors").catch(() => null))?.config || {}; }
+async function setChannelColor(accountId, id, color) {
+  if (color === undefined || !id) return;
+  const all = await channelColors(accountId);
+  if (color && COLOR_RE.test(color)) all[id] = color; else delete all[id];
+  await saveIntegration(accountId, "channel_colors", all);
+}
+router.get("/channel-colors", async (req, res) => { try { res.json(await channelColors(req.accountId)); } catch (e) { res.status(500).json({ error: e.message }); } });
+
 router.get("/channels", async (req, res) => {
   const channels = await listChannels(req.accountId);
+  const colors = await channelColors(req.accountId).catch(() => ({}));
+  channels.forEach((c) => { c.color = colors[c.id] || null; });
   const withStatus = await Promise.all(
     channels.map(async (c) => ({
       ...c,
@@ -677,13 +690,16 @@ router.post("/channels", requireOwner, async (req, res) => {
     });
   }
 
+  await setChannelColor(req.accountId, channel?.id, req.body.color).catch(() => {});
   res.status(201).json(channel);
 });
 
 router.post("/channels/:id", requireOwner, async (req, res) => {
   const { name, departmentId, flowId, externalPageId, accessToken, phoneNumberId, wabaId } = req.body;
   try {
-    res.json(await updateChannel(req.accountId, req.params.id, { name, departmentId, flowId, externalPageId, accessToken, phoneNumberId, wabaId }));
+    const out = await updateChannel(req.accountId, req.params.id, { name, departmentId, flowId, externalPageId, accessToken, phoneNumberId, wabaId });
+    await setChannelColor(req.accountId, req.params.id, req.body.color);
+    res.json(out);
   } catch (err) {
     res.status(400).json({ error: /flow_id/.test(err.message) ? "Rode a migration 016 no Supabase para escolher o fluxo do canal." : err.message });
   }

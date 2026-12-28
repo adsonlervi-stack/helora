@@ -205,6 +205,7 @@ export const setProfileDepartmentsApi = (profileId, departmentIds) =>
 
 // ---- Canais (dispositivos WhatsApp / Messenger / Instagram) ----
 export const setConversationAvatarApi = (id, avatar) => api.post(`/conversations/${id}/avatar`, { avatar }).then((r) => r.data);
+export const getChannelColors = () => api.get("/channel-colors").then((r) => r.data);
 export const getChannels = () => api.get("/channels").then((r) => r.data);
 export const createChannelApi = (platform, name, departmentId, flowId, extra = {}) =>
   api.post("/channels", { platform, name, departmentId, flowId, ...extra }).then((r) => r.data);

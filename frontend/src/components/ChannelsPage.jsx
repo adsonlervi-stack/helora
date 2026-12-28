@@ -147,6 +147,7 @@ function NewChannelModal({ departments, flows, initial, preset, onClose, onCreat
   const [phoneNumberId, setPhoneNumberId] = useState(initial?.phoneNumberId || "");
   const [wabaId, setWabaId] = useState(initial?.wabaId || "");
   const [accessToken, setAccessToken] = useState("");
+  const [color, setColor] = useState(initial?.color || "");
   const isMeta = platform !== "whatsapp";
   const isCloud = platform === "whatsapp" && provider === "cloud";
   const webhookUrl = `${API_BASE.replace(/\/$/, "")}/webhook/meta`;
@@ -165,7 +166,8 @@ function NewChannelModal({ departments, flows, initial, preset, onClose, onCreat
         externalPageId: isMeta ? externalPageId.trim() : undefined,
         phoneNumberId: isCloud ? phoneNumberId.trim() : undefined,
         wabaId: isCloud ? wabaId.trim() : undefined,
-        accessToken: accessToken.trim() || undefined
+        accessToken: accessToken.trim() || undefined,
+        color: color || null
       });
     } catch (err) {
       setError(err.response?.data?.error || err.message);
@@ -228,10 +230,20 @@ function NewChannelModal({ departments, flows, initial, preset, onClose, onCreat
           </select>
         </Row>
       </Group>
+      <Group title="Cor na lista de conversas" hint="Ajuda a reconhecer de qual canal é cada conversa.">
+        <div className="ch-colors">
+          <button type="button" className={`ch-sw auto ${!color ? "on" : ""}`} title="Automática" onClick={() => setColor("")}>Auto</button>
+          {CHANNEL_PALETTE.map((c) => (
+            <button type="button" key={c} className={`ch-sw ${color === c ? "on" : ""}`} style={{ "--c": c }} title={c} onClick={() => setColor(c)} />
+          ))}
+        </div>
+      </Group>
       {error && <div className="admin-feedback error" style={{ marginTop: 12 }}>{error}</div>}
     </Sheet>
   );
 }
+
+const CHANNEL_PALETTE = ["#2b82ea", "#0b3d91", "#0f9fb3", "#1f9d6b", "#6b8e23", "#dd8a1f", "#b8860b", "#d94f4f", "#c2418a", "#8e5cd9", "#5e5ce6", "#8e8e93"];
 
 /** Último sinal recebido do WhatsApp: "Último sinal há 12 s" ou "Sem sinal desde 10/12 17:23". */
 function SignalLine({ channel: c }) {

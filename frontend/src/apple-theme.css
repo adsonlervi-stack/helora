@@ -5603,3 +5603,10 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .cv-item.has-ch { position: relative; background: color-mix(in srgb, var(--ch) 5%, var(--surface, #fff)); }
 .cv-item.has-ch::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ch); }
 .cv-item.has-ch .cv-tag.channel { background: color-mix(in srgb, var(--ch) 12%, #fff); color: color-mix(in srgb, var(--ch) 75%, #000); border-color: transparent; }
+
+/* Paleta de cor do canal */
+.ch-colors { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+.ch-sw { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.ch-sw.on { box-shadow: 0 0 0 2px var(--surface, #fff), 0 0 0 4px var(--c, #1c1c1e); }
+.ch-sw.auto { width: auto; padding: 0 12px; border-radius: 14px; background: var(--surface-2, #f2f2f7); font-size: 12px; color: var(--text, #1c1c1e); }
+.ch-sw.auto.on { box-shadow: 0 0 0 2px var(--surface, #fff), 0 0 0 4px #1c1c1e; }

@@ -2,7 +2,7 @@ import { newTabHandlers } from "../newTab.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Search, SquarePen, SlidersHorizontal, X, MessageCircle, Hourglass, Users, CheckCircle2, BellOff, Pin, PinOff, ChevronDown, MailOpen } from "lucide-react";
 import { useMuted } from "../muted.js";
-import { getLabels, getDepartments, prefetchMessages, getPinsApi, savePinsApi } from "../api.js";
+import { getLabels, getDepartments, prefetchMessages, getPinsApi, savePinsApi, getChannelColors } from "../api.js";
 import { priorityMeta } from "./PrioritySelector.jsx";
 import Avatar from "./Avatar.jsx";
 
@@ -192,7 +192,9 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
   // Mais de um canal (número) na empresa: mostra em cada conversa por qual canal ela veio
   // Cor discreta por canal (fixa para cada canal, calculada pelo id).
   const CH_COLORS = ["#2b82ea", "#8e5cd9", "#1f9d6b", "#dd8a1f", "#d94f4f", "#0b3d91", "#0f9fb3", "#c2418a", "#6b8e23", "#b8860b"];
-  const chColor = (c) => { const k = c.channelId || c.channelName; if (!k) return null; let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CH_COLORS[h % CH_COLORS.length]; };
+  const [chCustom, setChCustom] = useState({});
+  useEffect(() => { getChannelColors().then((m) => setChCustom(m || {})).catch(() => {}); }, []);
+  const chColor = (c) => { if (c.channelId && chCustom[c.channelId]) return chCustom[c.channelId]; const k = c.channelId || c.channelName; if (!k) return null; let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CH_COLORS[h % CH_COLORS.length]; };
   const multiChannel = new Set(conversations.map((c) => c.channelName || c.platform).filter(Boolean)).size > 1;
   return (
     <aside className={`conv-panel lg-panel ${className}`}>
