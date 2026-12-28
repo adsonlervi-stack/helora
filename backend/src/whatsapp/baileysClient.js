@@ -1,4 +1,4 @@
-import { guardedSend, noteIncoming, noteConnected, noteDelivered, runAs } from "./sendGuard.js";
+import { guardedSend, noteIncoming, noteConnected, notePaired, noteDelivered, runAs } from "./sendGuard.js";
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
@@ -1146,7 +1146,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
     const { connection, lastDisconnect, qr } = update;
     // Ignora eventos de uma conexão antiga que já foi substituída/desligada.
     if (conn.stopped || connections.get(channelId) !== conn) return;
-    if (update.isNewLogin) { freshPairAt.set(channelId, Date.now()); forcedJids.delete(channelId); }
+    if (update.isNewLogin) { notePaired(channelId); freshPairAt.set(channelId, Date.now()); forcedJids.delete(channelId); }
 
     if (qr) {
       conn.qrShown = true;

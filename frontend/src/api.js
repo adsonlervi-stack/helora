@@ -394,7 +394,7 @@ export const createContactApi = (data) => api.post("/contacts", data).then((r) =
 export const updateContactApi = (id, data) => api.patch(`/contacts/${id}`, data).then((r) => r.data);
 export const removeContactApi = (id) => api.delete(`/contacts/${id}`);
 export const importContactsApi = () => api.post("/contacts/import").then((r) => r.data);
-export const startConversationApi = (data) => api.post("/conversations/start", data).then((r) => r.data);
+export const startConversationApi = (data) => api.post("/conversations/start", data, { savingLabel: "Abrindo conversa…", doneLabel: "Conversa aberta" }).then((r) => r.data);
 
 // ---- Suporte ----
 export const getSupportChat = () => api.get("/support").then((r) => r.data);

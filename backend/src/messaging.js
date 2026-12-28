@@ -73,7 +73,8 @@ export async function sendTextToConversation(
     ...(conversation.isGroup && Array.isArray(mentionNames) && mentionNames.length ? { extra: { mentions: mentionNames } } : {})
   });
 
-  await updateConversation(accountId, conversation.id, { mode: "human" });
+  // Já está em atendimento humano (o normal): não grava de novo nem segura a resposta para a tela.
+  if (conversation.mode !== "human") updateConversation(accountId, conversation.id, { mode: "human" }).catch(() => {});
   return message;
 }
 

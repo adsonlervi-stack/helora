@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Search, Paperclip, X, FileText, Check, MessageSquarePlus, ArrowLeft, ArrowRight, Send, CalendarClock } from "lucide-react";
 import { askConfirm } from "../dialogs.js";
-import { api, getContacts, startConversationApi, createScheduledMessageApi, sendMediaMessage, getDepartments, getChannels } from "../api.js";
+import { api, getContacts, startConversationApi, createScheduledMessageApi, getDepartments, getChannels } from "../api.js";
 import { TemplateChooser, fillVars } from "./WaTemplates.jsx";
 import { waTemplates } from "../api.js";
 import Avatar from "./Avatar.jsx";
@@ -53,6 +53,7 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
   const [text, setText] = useState(initialContact?.text || "");
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [away, setAway] = useState(false); // some da tela e termina em segundo plano; volta preenchida se der erro
   const [error, setError] = useState(null);
   const fileRef = useRef(null);
   const [departments, setDepartments] = useState([]);
@@ -96,16 +97,19 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
   const submit = async () => {
     setBusy(true);
     setError(null);
+    setAway(true);
     try {
       const who = { name, phone };
       const template = isCloud && tplV ? { name: tplV.tpl.name, language: tplV.tpl.language, vars: fillVars(tplV.map, who, tplV.headerMedia && { ...tplV.headerMedia, kind: tplV.kind }) } : undefined;
       if (isCloud && !template) throw new Error("Escolha o template para iniciar a conversa.");
-      const conv = await startOrAsk({ phone, name, text: isCloud ? "" : text.trim(), departmentId, channelId: channelId || undefined, template });
+      const conv = await startOrAsk({ phone, name, text: "", departmentId, channelId: channelId || undefined, template });
       if (!conv) { setBusy(false); return; }
       if (template) waTemplates.saveMap(tplV.key, tplV.map).catch(() => {});
-      if (!isCloud) for (const f of files) await sendMediaMessage(conv.id, f).catch((e) => setError(e.response?.data?.error || e.message));
-      onStarted(conv);
+      // A conversa abre já; a mensagem e os anexos saem dela, com o reloginho até confirmar.
+      onStarted(conv, isCloud ? {} : { text: text.trim(), files });
+      return;
     } catch (err) {
+      setAway(false);
       setError(err.response?.data?.error || err.message);
     }
     setBusy(false);
@@ -138,6 +142,7 @@ export default function NewConversationModal({ onClose, onStarted, initialContac
   const label = isCloud ? "Escolher template" : text.trim() || files.length ? "Iniciar e enviar" : "Abrir conversa";
   const chan = chans.find((c) => c.id === channelId);
 
+  if (away) return null;
   return (
     <div className="nc-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`nc-modal ${step === 2 ? "wide" : ""}`} role="dialog" aria-label="Nova conversa">

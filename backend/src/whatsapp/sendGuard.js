@@ -163,6 +163,8 @@ export function noteSendError(channelId, err) {
 
 // ---------- Conexão e entrega ----------
 const connectedAt = new Map();
+const pairedAt = new Map();
+export function notePaired(channelId) { pairedAt.set(channelId, Date.now()); }
 export function noteConnected(channelId) { connectedAt.set(channelId, Date.now()); }
 /** Recibo de entrega/leitura de uma mensagem nossa. */
 export function noteDelivered(channelId, id) {
@@ -210,8 +212,11 @@ export async function guardedSend(channelId, jid, { text = "", sock = null }, fn
   // Logo depois de ler o QR Code o aparelho ainda troca as chaves com o WhatsApp: mensagem enviada nesse
   // intervalo é aceita mas não chega a ninguém. Segura o envio do atendente por 60 s.
   if ((kind === "reply" || kind === "bot") && !String(jid).endsWith("@g.us")) {
+    // Só vale para QR recém-lido. Reconexão comum (servidor reiniciou, internet oscilou) já tem as chaves:
+    // antes travava o atendente por 60 s a cada atualização do sistema.
+    const fresh = Date.now() - (pairedAt.get(channelId) || 0) < 3 * 60e3;
     const since = Date.now() - (connectedAt.get(channelId) || 0);
-    if (since < 60e3) {
+    if (fresh && since < 60e3) {
       if (kind === "bot") await sleep(60e3 - since);
       else throw new GuardError(`Este número acabou de conectar. Aguarde ${Math.ceil((60e3 - since) / 1000)} segundos e envie de novo (senão a mensagem se perde).`, "just_connected_reply");
     }
@@ -258,10 +263,15 @@ export async function guardedSend(channelId, jid, { text = "", sock = null }, fn
   }
 
   // Fila: um por vez, com intervalo e "digitando…"
-  const q = queues.get(channelId) || { tail: Promise.resolve(), last: 0 };
-  queues.set(channelId, q);
+  // Três filas por número: atendente, robô e automáticas/campanhas. Com uma só, a resposta do atendente
+  // ficava presa atrás de campanha/automática, que espera até 75 s de propósito entre um envio e outro.
+  // Automáticas continuam contando o intervalo a partir do último envio do número, seja de quem for.
+  const lane = kind === "reply" ? "reply" : kind === "bot" ? "bot" : "slow";
+  const all = queues.get(channelId) || { last: 0, reply: { tail: Promise.resolve(), last: 0 }, bot: { tail: Promise.resolve(), last: 0 }, slow: { tail: Promise.resolve(), last: 0 } };
+  queues.set(channelId, all);
+  const q = all[lane];
   const run = q.tail.then(async () => {
-    const wait = q.last + rnd(GAP[kind]) - Date.now();
+    const wait = (lane === "slow" ? all.last : q.last) + rnd(GAP[kind]) - Date.now();
     if (wait > 0) await sleep(wait);
     if (sock && text && kind !== "reply" && !String(jid).endsWith("@g.us")) {
       try {
@@ -295,7 +305,7 @@ export async function guardedSend(channelId, jid, { text = "", sock = null }, fn
       noteSendError(channelId, err);
       throw err;
     } finally {
-      q.last = Date.now();
+      q.last = all.last = Date.now();
     }
   });
   q.tail = run.catch(() => {});

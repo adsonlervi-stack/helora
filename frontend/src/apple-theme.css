@@ -1500,8 +1500,8 @@ img, video { max-width: 100%; }
 .crm-all-section .crm-col { max-height: 520px; }
 
 /* ===== Avisos do sistema (no lugar dos alertas do navegador) ===== */
-.hl-toasts { position: fixed; top: 18px; right: 18px; z-index: 3000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.hl-toast { pointer-events: auto; cursor: pointer; display: flex; align-items: flex-start; gap: 10px; max-width: 360px; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.92); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 12px 32px -8px rgba(0,0,0,.25), 0 0 0 .5px rgba(0,0,0,.08); font-size: 14px; line-height: 1.4; color: #1d1d1f; opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s; }
+.hl-toasts { position: fixed; bottom: 18px; right: 18px; z-index: 3000; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.hl-toast { pointer-events: auto; cursor: pointer; display: flex; align-items: flex-start; gap: 10px; max-width: 360px; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.92); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 12px 32px -8px rgba(0,0,0,.25), 0 0 0 .5px rgba(0,0,0,.08); font-size: 14px; line-height: 1.4; color: #1d1d1f; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; }
 .hl-toast.in { opacity: 1; transform: none; }
 .hl-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #0071e3; margin-top: 6px; flex-shrink: 0; }
 .hl-toast.error .hl-toast-dot { background: #ff3b30; }
@@ -1518,7 +1518,7 @@ img, video { max-width: 100%; }
 .hl-btn.ghost { background: rgba(118,118,128,.12); color: #1d1d1f; }
 .hl-btn.primary { background: #0071e3; color: #fff; }
 .hl-btn.danger { background: #ff3b30; color: #fff; }
-@media (max-width: 720px) { .hl-toasts { left: 12px; right: 12px; top: 12px; } .hl-toast { max-width: none; } }
+@media (max-width: 720px) { .hl-toasts { left: 12px; right: 12px; bottom: 78px; align-items: stretch; } .hl-toast { max-width: none; } }
 
 /* ===== Card do CRM (layout padronizado) ===== */
 .crm-card.cc { padding: 12px 12px 10px; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 0 0 .5px rgba(0,0,0,.07); display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
@@ -5684,3 +5684,6 @@ body .modal.live-modal { background: #fff !important; backdrop-filter: none !imp
 
 .live-msgs .bubble { cursor: default; }
 .live-msgs .bubble-row { flex: none; }
+
+/* "Salvando…" aberto junto com um aviso: o aviso sobe para não cobrir */
+body:has(.saving-pill.show) .hl-toasts { bottom: 62px; }

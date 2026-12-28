@@ -941,7 +941,10 @@ router.post("/conversations/start", async (req, res) => {
   if (isCloudCh && !tplReq?.name) return res.status(400).json({ error: "No WhatsApp oficial, a conversa começa com um template aprovado." });
 
   try {
-    const jid = await resolveWhatsAppNumber(channelId, phone);
+    // Já existe conversa com este número neste canal: não precisa perguntar de novo ao WhatsApp se ele existe.
+    const direct = `${phone}@s.whatsapp.net`;
+    const known = await whDb.from("conversations").select("id").eq("account_id", req.accountId).eq("channel_id", channelId).eq("external_id", direct).limit(1).then((r) => !!r.data?.length, () => false);
+    const jid = known ? direct : await resolveWhatsAppNumber(channelId, phone);
     const name = req.body?.name?.trim() || phone;
     let conversation = await findOrCreateConversation({
       accountId: req.accountId,
@@ -968,8 +971,8 @@ router.post("/conversations/start", async (req, res) => {
       ...(req.body?.departmentId ? { departmentId: req.body.departmentId } : {})
     });
     // Grava com o número oficial do WhatsApp (no Brasil às vezes sem o 9 extra).
-    await upsertContacts(req.accountId, channelId, [{ phone: jid.split("@")[0], name: req.body?.name?.trim() || null }], "manual");
-    fetchWhatsAppAvatar(channelId, jid).then((url) => url && setConversationAvatar(conversation.id, url));
+    upsertContacts(req.accountId, channelId, [{ phone: jid.split("@")[0], name: req.body?.name?.trim() || null }], "manual").catch((e) => console.warn("[Nova conversa] contato:", e.message));
+    fetchWhatsAppAvatar(channelId, jid).then((url) => url && setConversationAvatar(conversation.id, url)).catch(() => {});
     if (isCloudCh) {
       const { fetchTemplate, sendTemplateTo, renderText } = await import("../meta/waTemplates.js");
       const tpl = await fetchTemplate(cloudRow, tplReq.name, tplReq.language);

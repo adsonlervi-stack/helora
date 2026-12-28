@@ -1,6 +1,11 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
-  "build": { "builder": "RAILPACK" },
+  "build": {
+    "builder": "RAILPACK",
+    "watchPatterns": [
+      "/backend/**"
+    ]
+  },
   "deploy": {
     "startCommand": "node src/index.js",
     "healthcheckPath": "/health",

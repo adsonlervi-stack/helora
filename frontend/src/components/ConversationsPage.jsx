@@ -186,39 +186,49 @@ export default function ConversationsPage({
     );
   };
 
-  const handleSend = async (text, sign = true, quoted = null, opts = null) => {
-    if (!selectedId) return;
-    const convId = selectedId;
+  // Falhou depois que a pessoa já abriu outra conversa: avisa, senão ninguém fica sabendo.
+  const sendFailed = (convId, tempId, err) => {
+    const msg = err.response?.data?.error || err.message;
+    resolvePending(tempId, null, msg);
+    if (selectedRef.current !== convId) notify("Uma mensagem não foi enviada: " + msg, "error");
+  };
+  // Prévia e horário na lista mudam na hora; o resto chega pelo tempo real (sem baixar a lista inteira a cada envio).
+  const bumpList = (convId, preview) => patchConversation(convId, { lastMessagePreview: preview, lastMessageAt: new Date().toISOString(), lastDirection: "out" });
+
+  const handleSend = async (text, sign = true, quoted = null, opts = null, toId = null) => {
+    const convId = toId || selectedId;
+    if (!convId) return;
     const conv = conversations.find((c) => c.id === convId);
     // Respondeu = assumiu (o servidor também faz isso)
     if (conv && !conv.isGroup && conv.assignedAgentId !== currentUserId)
       patchConversation(convId, { assignedAgentId: currentUserId, assignedAgentName: currentUserName, mode: "human", status: "open" });
-    const tempId = addPending({ text: sign && currentUserName ? `*${currentUserName}:*\n${text}` : text, extra: opts?.mentionNames?.length ? { mentions: opts.mentionNames } : undefined, senderName: currentUserName, quotedId: quoted?.id, quotedText: quoted?.text, quotedAuthor: quoted?.author });
+    const shown = sign && currentUserName ? `*${currentUserName}:*\n${text}` : text;
+    const tempId = addPending({ conversationId: convId, text: shown, extra: opts?.mentionNames?.length ? { mentions: opts.mentionNames } : undefined, senderName: currentUserName, quotedId: quoted?.id, quotedText: quoted?.text, quotedAuthor: quoted?.author });
+    bumpList(convId, shown);
     try {
       const real = await sendMessage(convId, text, sign, quoted?.id || null, opts);
       resolvePending(tempId, real);
-      refreshConversations();
     } catch (err) {
-      resolvePending(tempId, null, err.response?.data?.error || err.message);
+      sendFailed(convId, tempId, err);
     }
   };
 
-  const handleSendMedia = async (file, caption, quoted = null) => {
-    if (!selectedId) return;
+  const handleSendMedia = async (file, caption, quoted = null, toId = null) => {
+    const convId = toId || selectedId;
+    if (!convId) return;
     const kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : "document";
-    const tempId = addPending({ text: caption || "", mediaType: kind, mediaUrl: kind !== "document" ? URL.createObjectURL(file) : null });
+    const tempId = addPending({ conversationId: convId, text: caption || "", mediaType: kind, mediaUrl: kind !== "document" ? URL.createObjectURL(file) : null });
     try {
-      const real = await sendMediaMessage(selectedId, file, caption, quoted?.id);
+      const real = await sendMediaMessage(convId, file, caption, quoted?.id);
       resolvePending(tempId, real);
-      refreshConversations();
     } catch (err) {
-      resolvePending(tempId, null, err.response?.data?.error || err.message);
+      sendFailed(convId, tempId, err);
     }
   };
 
   const handleSendSpecial = async (payload) => {
     if (!selectedId) return;
-    const tempId = addPending({ extra: payload });
+    const tempId = addPending({ conversationId: selectedId, extra: payload });
     try {
       resolvePending(tempId, await sendSpecialApi(selectedId, payload));
       refreshConversations();
@@ -252,7 +262,9 @@ export default function ConversationsPage({
 
   const handleRetry = (m) => {
     setMessages((list) => list.filter((x) => x.id !== m.id));
-    if (m.text) handleSend(m.text, false);
+    // O texto da falha já traz "*Nome:*": tira e deixa o envio assinar de novo (senão sai assinado duas vezes).
+    const sig = currentUserName ? `*${currentUserName}:*\n` : "";
+    if (m.text) sig && m.text.startsWith(sig) ? handleSend(m.text.slice(sig.length), true) : handleSend(m.text, false);
   };
 
   const handleSendAudio = async (blob) => {
@@ -450,13 +462,23 @@ export default function ConversationsPage({
             setStartContact(null);
             onNewConversationHandled?.();
           }}
-          onStarted={(conv) => {
+          onStarted={(conv, first = {}) => {
             setShowNew(false);
             setStartContact(null);
             onNewConversationHandled?.();
-            refreshConversations();
+            if (conv.name) setExtraConv(conv);
+            if (conversations.some((c) => c.id === conv.id)) { if (conv.name) patchConversation(conv.id, { status: conv.status, mode: conv.mode, assignedAgentId: conv.assignedAgentId, assignedAgentName: currentUserName, departmentId: conv.departmentId, departmentName: conv.departmentName }); }
+            else refreshConversations();
+            const c = cachedMessages(conv.id);
+            setMessages(c?.messages || []);
+            setMsgLoading(!c && !first.text && !first.files?.length);
+            setHasMore(!!c?.hasMore);
             setSelectedId(conv.id);
             loadMessages(conv.id);
+            (async () => {
+              if (first.text) await handleSend(first.text, true, null, null, conv.id);
+              for (const f of first.files || []) await handleSendMedia(f, undefined, null, conv.id);
+            })();
           }}
         />
       )}
