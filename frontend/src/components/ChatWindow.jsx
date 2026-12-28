@@ -12,7 +12,7 @@ import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
 import QuickReplies, { fillVars, resetQuickReplies, QuickReplyEditor } from "./QuickReplies.jsx";
 import { SendTemplateSheet } from "./WaTemplates.jsx";
-import { waTemplates, api } from "../api.js";
+import { waTemplates, api, getSignPolicy } from "../api.js";
 import Avatar from "./Avatar.jsx";
 import ClientPanel from "./ClientPanel.jsx";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
@@ -1087,7 +1087,10 @@ export default function ChatWindow({
       return true;
     }
   });
-  const toggleSign = () =>
+  // Assinatura obrigatória: atendente só desliga se o administrador liberar.
+  const [signLocked, setSignLocked] = useState(false);
+  useEffect(() => { getSignPolicy().then((p) => { if (!p?.canToggle) { setSignLocked(true); setSignOn(true); } }).catch(() => {}); }, []);
+  const toggleSign = () => signLocked ? notify("A assinatura é obrigatória. Só o administrador pode liberar para desligar.") :
     setSignOn((v) => {
       try {
         localStorage.setItem("helora_sign", v ? "off" : "on");
@@ -1719,7 +1722,7 @@ export default function ChatWindow({
                     <button type="button" onClick={() => { setAttachOpen(false); fileInputRef.current?.click(); }}><FileText size={16} /> Foto, vídeo ou arquivo</button>
                     <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); startRecording(); }}><Mic size={16} /> Gravar áudio</button>
                     <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); setEmojiOpen(true); }}><Smile size={16} /> Emojis</button>
-                    <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); toggleSign(); }}><PenLine size={16} /> Assinatura: {signOn ? "ligada" : "desligada"}</button>
+                    <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); toggleSign(); }}><PenLine size={16} /> Assinatura: {signLocked ? "obrigatória" : signOn ? "ligada" : "desligada"}</button>
                     {conversation.platform === "whatsapp" && (
                       <>
                         <button type="button" onClick={() => { setAttachOpen(false); setSpecial("contact"); }}><UserRound size={16} /> Contato</button>
@@ -1738,7 +1741,7 @@ export default function ChatWindow({
               <button
                 type="button"
                 className={`composer-icon-btn sign-btn desk-only ${signOn ? "on" : ""}`}
-                title={signOn ? "Assinatura ligada: o cliente vê seu nome. Clique para desligar" : "Assinatura desligada. Clique para ligar"}
+                title={signLocked ? "Assinatura obrigatória (definida pelo administrador)" : signOn ? "Assinatura ligada: o cliente vê seu nome. Clique para desligar" : "Assinatura desligada. Clique para ligar"}
                 onClick={toggleSign}
               >
                 <PenLine size={17} />

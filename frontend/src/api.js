@@ -445,6 +445,8 @@ export const setAccountAIPlanAdmin = (id, body) => api.put(`/admin/accounts/${id
 export const setAccountPlanAdmin = (accountId, planId) => api.post(`/admin/accounts/${accountId}/plan`, { planId });
 
 // ---- V6: abas liberadas ----
+export const getSignPolicy = () => api.get("/sign-policy").then((r) => r.data);
+export const saveSignPolicy = (unlocked) => api.put("/sign-policy", { unlocked }).then((r) => r.data);
 export const getAccountTabsApi = () => api.get("/account/tabs").then((r) => r.data);
 export const setAgentTabsApi = (tabs) => api.put("/account/agent-tabs", { tabs }).then((r) => r.data);
 
