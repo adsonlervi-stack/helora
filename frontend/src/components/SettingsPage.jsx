@@ -1269,8 +1269,8 @@ function SignPolicyCard() {
   };
   return (
     <div className="card" style={{ marginTop: 16 }}>
-      <div className="card-title">Assinatura nas mensagens</div>
-      <div className="card-subtitle">A assinatura é obrigatória para os atendentes. Só o administrador pode desligar. Libere abaixo quem também pode.</div>
+      <div style={{ fontSize: 15, fontWeight: 600 }}>Assinatura nas mensagens</div>
+      <div style={{ fontSize: 13, color: "var(--muted, #6e6e73)", marginTop: 4 }}>A assinatura é obrigatória para os atendentes. Só o administrador pode desligar. Marque quem também pode.</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
         {team === null ? <div className="cv-muted">Carregando…</div> : !team.length ? <div className="cv-muted">Nenhum atendente cadastrado.</div> :
           team.map((m) => <label key={m.id} className="bh-switch"><input type="checkbox" checked={unlocked.includes(m.id)} onChange={() => toggle(m.id)} /> {m.name || m.email} pode desligar a assinatura</label>)}
