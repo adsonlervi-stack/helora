@@ -172,11 +172,14 @@ export default function App() {
 
   // ---------- Sessão (login) ----------
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    // O Supabase avisa "logado" de novo a cada volta para a aba. Mesmo usuário = mantém o mesmo objeto,
+    // senão perfil, conta e lista inteira eram baixados outra vez (as chamadas pegam o token atual sozinhas).
+    const apply = (next) => setSession((cur) => (cur && next && cur.user?.id === next.user?.id ? cur : next));
+    supabase.auth.getSession().then(({ data }) => apply(data.session));
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
       if (event === "PASSWORD_RECOVERY") setRecovery(true);
-      setSession(newSession);
+      apply(newSession);
     });
 
     return () => sub.subscription.unsubscribe();
@@ -391,7 +394,20 @@ export default function App() {
       supabase.removeChannel(transferChannel);
       supabase.removeChannel(supportChannel);
     };
-  }, [session, profile, refreshConversations, refreshOneConversation]);
+  }, [session, profile?.id, profile?.accountId, profile?.role, profile?.isSuperAdmin, refreshConversations, refreshOneConversation]);
+
+  // Aba ficou escondida mais de 5 min (ou o computador dormiu): ao voltar, atualiza a lista uma vez.
+  useEffect(() => {
+    if (!session) return;
+    let hiddenAt = document.hidden ? Date.now() : 0;
+    const on = () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 5 * 60e3) refreshConversations();
+      hiddenAt = 0;
+    };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, [session, refreshConversations]);
 
   // Contador de não lidas: só o que aparece nas abas (Ativos, Pendentes, Grupos).
   // Conversa fechada, silenciada ou de outro atendente (sem "Ver de todos") não conta.
