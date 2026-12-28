@@ -22,12 +22,14 @@ import {
   Target,
   Sparkles,
   Plug,
-  CalendarDays
+  CalendarDays,
+  Radio
 } from "lucide-react";
 
 export const NAV_ITEMS = [
   { key: "home", label: "Início", icon: Home },
   { key: "conversations", label: "Conversas", icon: MessageCircle },
+  { key: "live", label: "Ao vivo", icon: Radio, ownerOnly: true },
   { key: "overview", label: "Painel", icon: LayoutDashboard },
   { key: "deals", label: "Pipeline", icon: KanbanSquare },
   { key: "contacts", label: "Contatos", icon: Contact },
@@ -66,6 +68,7 @@ export const SECTION_TITLES = {
   deals: "Pipeline",
   agents: "Fluxos",
   conversations: "Conversas",
+  live: "Ao vivo",
   contacts: "Contatos",
   campaigns: "Campanhas",
   api: "API",

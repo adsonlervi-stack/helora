@@ -33,6 +33,7 @@ import { subscribePush } from "./notifications.js";
 import { NAV_ITEMS, ADMIN_NAV_ITEM, GESTAO_NAV_ITEMS, MOBILE_NAV_KEYS } from "./navConfig.js";
 import ProfileModal from "./components/ProfileModal.jsx";
 import ReportsPage from "./components/ReportsPage.jsx";
+import LivePage from "./components/LivePage.jsx";
 import TasksPage from "./components/TasksPage.jsx";
 import CrmPage from "./components/CrmPage.jsx";
 import FinancePage from "./components/FinancePage.jsx";
@@ -469,7 +470,7 @@ export default function App() {
     if (profile.isSuperAdmin) return true;
     if (key === "help") return true;
     if (key === "agenda") return tabAllowed("crm");
-    if (tabs.enabledTabs && !["home", "conversations", "settings", "finance", "ia", "connections"].includes(key) && !tabs.enabledTabs.includes(key)) return false;
+    if (tabs.enabledTabs && !["home", "conversations", "live", "settings", "finance", "ia", "connections"].includes(key) && !tabs.enabledTabs.includes(key)) return false;
     if (!isManager) return key === "conversations" || (tabs.agentTabs || []).includes(key);
     return true;
   };
@@ -527,7 +528,7 @@ export default function App() {
             <button onClick={leaveAccount}>Sair da empresa</button>
           </div>
         )}
-        {!["home", "channels", "campaigns", "agents", "connections", "ia", "conversations", "settings", "contacts", "help", "agenda"].includes(activeSection) && <TopBar section={activeSection} hideNotifications={isHeloraPanel} />}
+        {!["home", "live", "channels", "campaigns", "agents", "connections", "ia", "conversations", "settings", "contacts", "help", "agenda"].includes(activeSection) && <TopBar section={activeSection} hideNotifications={isHeloraPanel} />}
 
         <div className="shell-content">
           {!isHeloraPanel && isManager && activeSection !== "channels" && <ChannelAlert onOpen={() => setSection("channels")} />}
@@ -563,6 +564,7 @@ export default function App() {
           {activeSection === "agenda" && <AgendaPage profile={profile} onOpenConversation={openConversation} />}
           {activeSection === "help" && <HelpPage onOpenSupport={() => setShowSupport(true)} />}
           {activeSection === "reports" && <ReportsPage />}
+          {activeSection === "live" && isManager && <LivePage conversations={conversations} refreshConversations={refreshConversations} onOpenConversation={openConversation} />}
           {activeSection === "tasks" && <TasksPage profile={profile} onOpenConversation={openConversation} />}
           {activeSection === "crm" && <CrmPage profile={profile} onOpenConversation={openConversation} />}
           {activeSection === "ia" && <IaHeloraPage isManager={isManager} onGo={navTo} />}
