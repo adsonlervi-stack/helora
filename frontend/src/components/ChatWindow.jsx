@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, PanelRight, Paperclip, Mic, Square, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
   RotateCcw, Users, Check, CheckCheck, Clock, AlertCircle, Forward, Reply, Copy, Trash2, Ban, UserRound, MapPin, X,
-  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough, MoreHorizontal, ChevronDown, Repeat, Pencil, ExternalLink, Paperclip as Clip,
+  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough, MoreHorizontal, ChevronDown, ChevronUp, Repeat, Pencil, ExternalLink, Paperclip as Clip,
   StickyNote,
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
@@ -1237,6 +1237,44 @@ export default function ChatWindow({
   // Arrastar arquivo para a conversa (estado precisa ficar antes de qualquer retorno antecipado)
   const [dragOver, setDragOver] = useState(false);
   const [tplFill, setTplFill] = useState(null); // template com campos para preencher (antes do return antecipado)
+  // Busca dentro da conversa (como no WhatsApp): destaca o termo e navega da mais recente para a mais antiga.
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQ, setFindQ] = useState("");
+  const [findIdx, setFindIdx] = useState(0);
+  const normFind = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const findHits = React.useMemo(() => {
+    const q = normFind(findQ.trim());
+    if (!findOpen || q.length < 2) return [];
+    return (messages || []).filter((m) => m.author !== "system" && normFind(m.text).includes(q)).map((m) => m.id).reverse();
+  }, [findOpen, findQ, messages]);
+  const stepFind = (d) => setFindIdx((i) => (findHits.length ? (i + d + findHits.length) % findHits.length : 0));
+  const closeFind = () => { setFindOpen(false); setFindQ(""); setFindIdx(0); };
+  useEffect(() => { closeFind(); }, [conversation?.id]);
+  useEffect(() => {
+    const H = typeof CSS !== "undefined" && CSS.highlights;
+    const root = listRef.current;
+    if (H) { H.delete("helora-find"); H.delete("helora-find-cur"); }
+    document.querySelectorAll(".bubble-row.find-cur").forEach((el) => el.classList.remove("find-cur"));
+    const q = normFind(findQ.trim());
+    if (!findOpen || q.length < 2 || !root) return;
+    const curId = findHits[findIdx];
+    const curEl = curId && document.getElementById(`msg-${curId}`);
+    if (curEl) { curEl.classList.add("find-cur"); curEl.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    if (!H || typeof Highlight === "undefined") return;
+    const all = [], cur = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.parentElement?.closest(".bubble")) continue;
+      const t = normFind(n.nodeValue);
+      if (t.length !== n.nodeValue.length) continue;
+      for (let i = t.indexOf(q); i >= 0; i = t.indexOf(q, i + q.length)) {
+        const r = new Range(); r.setStart(n, i); r.setEnd(n, i + q.length);
+        (curEl && curEl.contains(n) ? cur : all).push(r);
+      }
+    }
+    H.set("helora-find", new Highlight(...all));
+    if (cur.length) H.set("helora-find-cur", new Highlight(...cur));
+  }, [findOpen, findQ, findIdx, findHits]);
   const dragDepth = useRef(0);
   if (!conversation) {
     return (
@@ -1496,6 +1534,9 @@ export default function ChatWindow({
             </button>
           </div>}
 
+          <button className={`icon-btn ${findOpen ? "active" : ""}`} title="Buscar na conversa" onClick={() => (findOpen ? closeFind() : setFindOpen(true))}>
+            <Search size={16} />
+          </button>
           <button
             className={`icon-btn ${panelOpen ? "active" : ""}`}
             title="Detalhes da conversa"
@@ -1513,6 +1554,18 @@ export default function ChatWindow({
               {l.title}
             </span>
           ))}
+        </div>
+      )}
+
+      {findOpen && (
+        <div className="chat-find">
+          <Search size={15} />
+          <input autoFocus value={findQ} placeholder="Buscar mensagens nesta conversa" onChange={(e) => { setFindQ(e.target.value); setFindIdx(0); }}
+            onKeyDown={(e) => { if (e.key === "Escape") closeFind(); if (e.key === "Enter") { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); } }} />
+          {findQ.trim() && <span className="chat-find-n">{findHits.length ? `${findIdx + 1} de ${findHits.length}` : "Nenhuma"}</span>}
+          <button type="button" title="Mais antiga" disabled={findHits.length < 2} onClick={() => stepFind(1)}><ChevronUp size={16} /></button>
+          <button type="button" title="Mais recente" disabled={findHits.length < 2} onClick={() => stepFind(-1)}><ChevronDown size={16} /></button>
+          <button type="button" title="Fechar" onClick={closeFind}><X size={16} /></button>
         </div>
       )}
 
