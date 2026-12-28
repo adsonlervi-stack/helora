@@ -325,7 +325,7 @@ function placeMenu(el) {
   if (el.getBoundingClientRect().bottom > limit - 8) el.classList.add("up");
 }
 
-function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onStartChat, isGroup, onDownload, onButton }) {
+export function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onStartChat, isGroup, onDownload, onButton }) {
   if (message.author === "system" || message.extra?.type === "event") return <EventPill message={message} />;
   const deleted = !!message.deletedAt;
   // Grupo: quem mandou (novo formato em extra.sender; antigo vinha "*Nome:* texto")

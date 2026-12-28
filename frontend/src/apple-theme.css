@@ -5681,3 +5681,6 @@ body .conv-panel .cv-item.has-ch.active { background: color-mix(in srgb, var(--c
 body .modal.live-modal { background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 !important; gap: 0; }
 [data-theme="dark"] .modal.live-modal { background: #1c1c1e !important; }
 .live-modal .live-msgs { height: 56vh; flex: none; }
+
+.live-msgs .bubble { cursor: default; }
+.live-msgs .bubble-row { flex: none; }

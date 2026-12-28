@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X, ArrowRightLeft, MessageCircle, CheckCircle2, Users, Building2, RefreshCw, Inbox } from "lucide-react";
-import { getTeam, getDepartments, getChannelColors, getConversationMessages, cachedMessages, getCloseReasons, setConversationStatus } from "../api.js";
+import { getTeam, getDepartments, getChannelColors, getConversationMessages, cachedMessages, downloadMediaApi, getCloseReasons, setConversationStatus } from "../api.js";
 import { presenceApi } from "./Away.jsx";
 import Avatar from "./Avatar.jsx";
+import { MessageBubble } from "./ChatWindow.jsx";
 import TransferModal from "./TransferModal.jsx";
 import CloseConversationModal from "./CloseConversationModal.jsx";
 import { notify } from "../dialogs.js";
@@ -166,15 +167,8 @@ function LivePreview({ conversation: c, team, deps, onClose, onGo, onChanged }) 
         </div>
         <div className="live-msgs">
           {msgs === null && <div className="msg-skeleton">{["in w60", "out w45", "in w75"].map((k, i) => <div key={i} className={`msg-sk ${k}`} />)}</div>}
-          {msgs?.map((m) => m.author === "system" ? (
-            <div key={m.id} className="live-ev">{m.text}</div>
-          ) : (
-            <div key={m.id} className={`live-b ${m.direction}`}>
-              {m.direction === "out" && m.senderName && <small>{m.author === "bot" ? "Bot" : m.senderName}</small>}
-              <p>{clean(m.text) || (m.mediaType ? `[${m.mediaType === "image" ? "Imagem" : m.mediaType === "audio" ? "Áudio" : m.mediaType === "video" ? "Vídeo" : "Arquivo"}]` : "")}</p>
-              <span>{when(m.timestamp || m.createdAt)}</span>
-            </div>
-          ))}
+          {/* Mesmo balão da conversa: assinatura, tracinhos, áudio, foto e arquivo iguais. Só leitura (sem menu). */}
+          {msgs?.map((m) => <MessageBubble key={m.id} message={m} onToggleMenu={() => {}} onDownload={(id) => downloadMediaApi(id)} />)}
         </div>
         <div className="live-mf">
           <button className="pill-btn" onClick={onClose}>Sair</button>
