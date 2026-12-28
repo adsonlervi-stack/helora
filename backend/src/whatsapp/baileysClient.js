@@ -1340,6 +1340,13 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         if (recentIn.has(k)) continue;
         recentIn.set(k, Date.now());
         if (recentIn.size > 5000) recentIn.delete(recentIn.keys().next().value);
+        // Dois tracinhos para quem mandou. Como o Helora não fica "online" (para o celular continuar tocando),
+        // a biblioteca só avisa "inactive" e, com o celular da empresa desligado/sem internet, o cliente via 1 traço.
+        // Este é só o "entregue": não é o tique azul e não muda a presença.
+        const rj = msg.key.remoteJid || "";
+        if (/@(s\.whatsapp\.net|lid)$/.test(rj) && typeof sock.sendReceipt === "function") {
+          sock.sendReceipt(rj, undefined, [msg.key.id], undefined).catch((e) => console.warn("[WhatsApp] aviso de entrega:", e.message));
+        }
       }
       const tsMs = Number(msg.messageTimestamp?.low ?? msg.messageTimestamp ?? 0) * 1000 || Date.now();
       if (offline) {
