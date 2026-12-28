@@ -14,7 +14,7 @@ export const netBusy = { n: 0, emit() { window.dispatchEvent(new CustomEvent("he
 // Aviso discreto "Salvando…" no canto inferior direito enquanto algo é gravado (POST/PUT/PATCH/DELETE).
 const saving = (() => {
   const QUIET = /\/(presence|read|typing|seen|mark-read|pins)(\/|$|\?)/;
-  let n = 0, el = null, showT = null, hideT = null;
+  let n = 0, el = null, showT = null, hideT = null, lastDone = "Salvo";
   const node = () => {
     if (el || typeof document === "undefined") return el;
     el = document.createElement("div");
@@ -27,12 +27,12 @@ const saving = (() => {
   const hide = () => { if (el) el.className = "saving-pill"; };
   const counts = (c) => c && c.method && c.method !== "get" && !QUIET.test(c.url || "");
   return {
-    start(c) { if (!counts(c)) return; c.__saving = true; n++; clearTimeout(hideT); if (n === 1) { clearTimeout(showT); showT = setTimeout(() => n && set("Salvando…"), 250); } },
+    start(c) { if (!counts(c)) return; c.__saving = true; n++; clearTimeout(hideT); if (n === 1) { clearTimeout(showT); showT = setTimeout(() => n && set(c.savingLabel || "Salvando…"), 250); } lastDone = c.doneLabel || "Salvo"; },
     end(c, ok) {
       if (!c?.__saving) return; n = Math.max(0, n - 1); if (n) return;
       const shown = el && el.classList.contains("show");
       clearTimeout(showT);
-      if (ok && shown) { set("Salvo", "done"); hideT = setTimeout(hide, 1200); } else hide();
+      if (ok && shown) { set(lastDone, "done"); hideT = setTimeout(hide, 1200); } else hide();
     }
   };
 })();
@@ -183,7 +183,7 @@ export const forwardMessageApi = (messageId, conversationIds) =>
 export const setConversationMode = (id, mode) =>
   api.post(`/conversations/${id}/mode`, { mode }).then((r) => r.data);
 export const setConversationStatus = (id, status, csat, close = {}) =>
-  api.post(`/conversations/${id}/status`, { status, ...(csat === false ? { csat: false } : {}), ...(close.reasonId ? { closeReasonId: close.reasonId } : {}), ...(close.note ? { closeNote: close.note } : {}) }).then((r) => r.data);
+  api.post(`/conversations/${id}/status`, { status, ...(csat === false ? { csat: false } : {}), ...(close.reasonId ? { closeReasonId: close.reasonId } : {}), ...(close.note ? { closeNote: close.note } : {}) }, status === "resolved" ? { savingLabel: "Encerrando…", doneLabel: "Encerrado" } : { savingLabel: "Reabrindo…", doneLabel: "Reaberto" }).then((r) => r.data);
 export const getCloseReasons = () => api.get("/close-reasons").then((r) => r.data);
 export const createCloseReasonApi = (b) => api.post("/close-reasons", b).then((r) => r.data);
 export const updateCloseReasonApi = (id, b) => api.patch(`/close-reasons/${id}`, b).then((r) => r.data);
@@ -401,7 +401,7 @@ export const deleteFlowApi = (id) => api.delete(`/flows/${id}`);
 export const simulateFlowApi = (id, data) => api.post(`/flows/${id}/simulate`, data).then((r) => r.data);
 
 // ---- Atendimento: transferir, não lido, painel do cliente ----
-export const transferConversationApi = (id, data) => api.post(`/conversations/${id}/transfer`, data).then((r) => r.data);
+export const transferConversationApi = (id, data) => api.post(`/conversations/${id}/transfer`, data, { savingLabel: "Transferindo…", doneLabel: "Transferido" }).then((r) => r.data);
 export const markUnreadApi = (id) => api.post(`/conversations/${id}/unread`);
 export const getPinsApi = () => api.get("/me/pins").then((r) => r.data || []);
 export const savePinsApi = (ids) => api.put("/me/pins", { ids }).then((r) => r.data || []);

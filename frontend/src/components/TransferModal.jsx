@@ -23,7 +23,6 @@ export default function TransferModal({ conversation, departments, team, onClose
     setError(null);
     const body = { departmentId: departmentId || null, agentId: agentId || null, note: note.trim() || null };
     onClose();
-    notify("Conversa transferida.");
     transferConversationApi(conversation.id, body).then(() => onDone()).catch((err) => notify("Não foi possível transferir: " + (err.response?.data?.error || err.message), "error"));
   };
 
