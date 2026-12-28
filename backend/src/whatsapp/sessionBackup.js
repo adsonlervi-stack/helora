@@ -86,8 +86,11 @@ async function backupNow(channelId, folder) {
 }
 
 /** Agenda um backup (junta várias gravações seguidas num envio só). */
-export function scheduleBackup(channelId, folder, wait = 3000) {
-  clearTimeout(timers.get(channelId));
+// Agrupa as gravações em no máximo uma a cada 30 s por número: com o WhatsApp recebendo mensagens o tempo
+// todo, gravar a cada poucos segundos sobrecarregava o banco (e deixava o sistema lento para todo mundo).
+// Ao desligar o servidor, flushBackup grava na hora o que faltar.
+export function scheduleBackup(channelId, folder, wait = 30000) {
+  if (timers.has(channelId)) { if (wait >= 5000) return; clearTimeout(timers.get(channelId)); } // urgente (ex.: acabou de conectar) grava logo
   timers.set(channelId, setTimeout(() => {
     timers.delete(channelId);
     backupNow(channelId, folder).catch((e) => console.warn("[WhatsApp] backup:", e.message));
