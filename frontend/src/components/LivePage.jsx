@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Search, X, ArrowRightLeft, MessageCircle, CheckCircle2, Users, Building2, RefreshCw, Inbox } from "lucide-react";
-import { getTeam, getDepartments, getChannelColors, getConversationMessages, cachedMessages, downloadMediaApi, getCloseReasons, setConversationStatus } from "../api.js";
+import { Search, X, MessageCircle, Users, Building2, RefreshCw, Inbox } from "lucide-react";
+import { getTeam, getDepartments, getChannelColors, getConversationMessages, cachedMessages, downloadMediaApi } from "../api.js";
 import { presenceApi } from "./Away.jsx";
 import Avatar from "./Avatar.jsx";
 import { MessageBubble } from "./ChatWindow.jsx";
-import TransferModal from "./TransferModal.jsx";
-import CloseConversationModal from "./CloseConversationModal.jsx";
-import { notify } from "../dialogs.js";
 
 // Mesma cor por canal da lista de conversas
 const CH_COLORS = ["#2b82ea", "#8e5cd9", "#1f9d6b", "#dd8a1f", "#d94f4f", "#0b3d91", "#0f9fb3", "#c2418a", "#6b8e23", "#b8860b"];
@@ -123,37 +120,26 @@ export default function LivePage({ conversations, refreshConversations, onOpenCo
       {open && (
         <LivePreview
           conversation={open}
-          team={team}
-          deps={deps}
           onClose={() => setOpen(null)}
           onGo={() => { const id = open.id; setOpen(null); onOpenConversation?.(id); }}
-          onChanged={() => { setOpen(null); refreshConversations?.(); }}
         />
       )}
     </div>
   );
 }
 
-function LivePreview({ conversation: c, team, deps, onClose, onGo, onChanged }) {
+// Só um espelho leve: as últimas mensagens, sem ações. Para atender, "Ir para conversa".
+const MIRROR = 8;
+function LivePreview({ conversation: c, onClose, onGo }) {
   const [msgs, setMsgs] = useState(null);
-  const [transfer, setTransfer] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [reasons, setReasons] = useState([]);
   useEffect(() => {
     // peek: olhar pelo Ao vivo não marca como lida nem manda o tique azul para o cliente
     const hit = cachedMessages(c.id);
-    if (hit) setMsgs(hit.messages || []);
-    getConversationMessages(c.id, { limit: 30, peek: 1 }).then((d) => setMsgs(d.messages || [])).catch(() => setMsgs((m) => m || []));
-    getCloseReasons().then(setReasons).catch(() => {});
+    if (hit) { setMsgs((hit.messages || []).slice(-MIRROR)); if (Date.now() - (hit.at || 0) < 15000) return; }
+    getConversationMessages(c.id, { limit: MIRROR, peek: 1 }).then((d) => setMsgs(d.messages || [])).catch(() => setMsgs((m) => m || []));
   }, [c.id]);
   useEffect(() => { const el = document.querySelector(".live-msgs"); if (el) el.scrollTop = el.scrollHeight; }, [msgs]);
-  const confirmClose = ({ reasonId, note, csat }) => {
-    setClosing(false);
-    onChanged();
-    setConversationStatus(c.id, "resolved", csat === false ? false : undefined, { reasonId, note })
-      .then(() => notify("Atendimento encerrado."))
-      .catch((e) => notify("Não foi possível encerrar: " + (e.response?.data?.error || e.message), "error"));
-  };
+  useEffect(() => { const on = (e) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }, [onClose]);
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal live-modal" onClick={(e) => e.stopPropagation()}>
@@ -167,19 +153,13 @@ function LivePreview({ conversation: c, team, deps, onClose, onGo, onChanged }) 
         </div>
         <div className="live-msgs">
           {msgs === null && <div className="msg-skeleton">{["in w60", "out w45", "in w75"].map((k, i) => <div key={i} className={`msg-sk ${k}`} />)}</div>}
-          {/* Mesmo balão da conversa: assinatura, tracinhos, áudio, foto e arquivo iguais. Só leitura (sem menu). */}
           {msgs?.map((m) => <MessageBubble key={m.id} message={m} onToggleMenu={() => {}} onDownload={(id) => downloadMediaApi(id)} />)}
         </div>
         <div className="live-mf">
-          <button className="pill-btn" onClick={onClose}>Sair</button>
           <span style={{ flex: 1 }} />
-          <button className="pill-btn" onClick={() => setTransfer(true)}><ArrowRightLeft size={14} /> Transferir</button>
-          <button className="pill-btn" onClick={onGo}><MessageCircle size={14} /> Ir para conversa</button>
-          <button className="pill-btn primary" onClick={() => setClosing(true)}><CheckCircle2 size={14} /> Fechar atendimento</button>
+          <button className="pill-btn primary" onClick={onGo}><MessageCircle size={14} /> Ir para conversa</button>
         </div>
       </div>
-      {transfer && <TransferModal conversation={c} departments={deps} team={team} onClose={() => setTransfer(false)} onDone={onChanged} />}
-      {closing && <CloseConversationModal conversation={c} reasons={reasons} required csatOn onCancel={() => setClosing(false)} onConfirm={confirmClose} />}
     </div>,
     document.body
   );
