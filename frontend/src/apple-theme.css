@@ -5667,3 +5667,11 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 body .conv-panel .cv-item.has-ch { background: color-mix(in srgb, var(--ch) 3.5%, #fff) !important; }
 body .conv-panel .cv-item.has-ch:hover { background: color-mix(in srgb, var(--ch) 6%, #fff) !important; }
 body .conv-panel .cv-item.has-ch.active { background: color-mix(in srgb, var(--ch) 9%, #fff) !important; box-shadow: none !important; }
+
+/* "Salvando…" discreto no canto inferior direito */
+.saving-pill { position: fixed; right: 18px; bottom: 18px; z-index: 99999; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; background: rgba(28,28,30,.88); color: #fff; font-size: 12.5px; font-weight: 500; box-shadow: 0 4px 14px rgba(0,0,0,.18); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .18s, transform .18s; }
+.saving-pill.show { opacity: 1; transform: none; }
+.saving-pill .sv-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: svSpin .7s linear infinite; }
+.saving-pill .sv-ok { width: 12px; height: 7px; border-left: 2px solid #34c759; border-bottom: 2px solid #34c759; transform: rotate(-45deg) translate(1px,-2px); }
+@keyframes svSpin { to { transform: rotate(360deg); } }
+@media (max-width: 760px) { .saving-pill { bottom: 78px; right: 12px; } }

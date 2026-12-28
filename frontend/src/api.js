@@ -11,10 +11,36 @@ export const api = axios.create({
 // backend sabe quem está logado e de qual conta (multi-tenant).
 // Contador de chamadas em andamento (para o "Carregando" ao trocar de aba)
 export const netBusy = { n: 0, emit() { window.dispatchEvent(new CustomEvent("helora:net", { detail: this.n })); } };
-api.interceptors.request.use((config) => { netBusy.n++; netBusy.emit(); config.__counted = true; return config; });
-api.interceptors.response.use((r) => { if (r.config?.__counted) { netBusy.n = Math.max(0, netBusy.n - 1); netBusy.emit(); } return r; },
+// Aviso discreto "Salvando…" no canto inferior direito enquanto algo é gravado (POST/PUT/PATCH/DELETE).
+const saving = (() => {
+  const QUIET = /\/(presence|read|typing|seen|mark-read|pins)(\/|$|\?)/;
+  let n = 0, el = null, showT = null, hideT = null;
+  const node = () => {
+    if (el || typeof document === "undefined") return el;
+    el = document.createElement("div");
+    el.className = "saving-pill";
+    el.setAttribute("role", "status");
+    document.body.appendChild(el);
+    return el;
+  };
+  const set = (txt, cls) => { const e = node(); if (!e) return; e.innerHTML = cls === "done" ? '<i class="sv-ok"></i>' + txt : '<i class="sv-spin"></i>' + txt; e.className = "saving-pill show " + (cls || ""); };
+  const hide = () => { if (el) el.className = "saving-pill"; };
+  const counts = (c) => c && c.method && c.method !== "get" && !QUIET.test(c.url || "");
+  return {
+    start(c) { if (!counts(c)) return; c.__saving = true; n++; clearTimeout(hideT); if (n === 1) { clearTimeout(showT); showT = setTimeout(() => n && set("Salvando…"), 250); } },
+    end(c, ok) {
+      if (!c?.__saving) return; n = Math.max(0, n - 1); if (n) return;
+      const shown = el && el.classList.contains("show");
+      clearTimeout(showT);
+      if (ok && shown) { set("Salvo", "done"); hideT = setTimeout(hide, 1200); } else hide();
+    }
+  };
+})();
+api.interceptors.request.use((config) => { netBusy.n++; netBusy.emit(); config.__counted = true; saving.start(config); return config; });
+api.interceptors.response.use((r) => { if (r.config?.__counted) { netBusy.n = Math.max(0, netBusy.n - 1); netBusy.emit(); } saving.end(r.config, true); return r; },
   async (e) => {
     if (e.config?.__counted) { netBusy.n = Math.max(0, netBusy.n - 1); netBusy.emit(); }
+    saving.end(e.config, false);
     // Servidor reiniciando (atualização) ou fora do ar por instantes: tenta de novo sozinho antes de mostrar erro.
     const c = e.config, st = e.response?.status;
     const retryable = c && (!c.method || c.method === "get") && (!e.response || [500, 502, 503, 504].includes(st));
