@@ -5664,6 +5664,6 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .live-mf { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border, #eeeef1); flex-wrap: wrap; }
 .live-mf .pill-btn { display: inline-flex; align-items: center; gap: 6px; }
 /* Opção B: fundo tingido pela cor do canal (vence o fundo transparente da lista) */
-body .conv-panel .cv-item.has-ch { background: color-mix(in srgb, var(--ch) 7%, #fff) !important; }
-body .conv-panel .cv-item.has-ch:hover { background: color-mix(in srgb, var(--ch) 11%, #fff) !important; }
-body .conv-panel .cv-item.has-ch.active { background: color-mix(in srgb, var(--ch) 15%, #fff) !important; box-shadow: none !important; }
+body .conv-panel .cv-item.has-ch { background: color-mix(in srgb, var(--ch) 3.5%, #fff) !important; }
+body .conv-panel .cv-item.has-ch:hover { background: color-mix(in srgb, var(--ch) 6%, #fff) !important; }
+body .conv-panel .cv-item.has-ch.active { background: color-mix(in srgb, var(--ch) 9%, #fff) !important; box-shadow: none !important; }

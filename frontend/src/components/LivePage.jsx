@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X, ArrowRightLeft, MessageCircle, CheckCircle2, Users, Building2, RefreshCw, Inbox } from "lucide-react";
-import { getTeam, getDepartments, getChannelColors, getConversationMessages, getCloseReasons, setConversationStatus } from "../api.js";
+import { getConversations, getTeam, getDepartments, getChannelColors, getConversationMessages, getCloseReasons, setConversationStatus } from "../api.js";
 import { presenceApi } from "./Away.jsx";
 import Avatar from "./Avatar.jsx";
 import TransferModal from "./TransferModal.jsx";
@@ -22,7 +22,11 @@ const fmtWait = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} 
 const clean = (t) => String(t || "").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1");
 
 /** Ao vivo (só administradores): todos os atendimentos abertos, por atendente ou por setor. */
-export default function LivePage({ conversations, refreshConversations, onOpenConversation }) {
+export default function LivePage({ conversations: fromApp, refreshConversations: refreshApp, onOpenConversation }) {
+  // Busca a própria lista (a do app só carrega quando a aba Conversas é aberta).
+  const [conversations, setConversations] = useState(fromApp || []);
+  const refreshConversations = () => { getConversations().then((l) => setConversations(Array.isArray(l) ? l : [])).catch(() => {}); refreshApp?.(); };
+  useEffect(() => { refreshConversations(); }, []);
   const [team, setTeam] = useState([]);
   const [deps, setDeps] = useState([]);
   const [online, setOnline] = useState([]);
