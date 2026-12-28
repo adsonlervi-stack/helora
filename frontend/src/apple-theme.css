@@ -5663,3 +5663,7 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .live-ev { align-self: center; font-size: 11.5px; color: #1f7a3a; background: #e8f6ec; padding: 3px 10px; border-radius: 999px; }
 .live-mf { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border, #eeeef1); flex-wrap: wrap; }
 .live-mf .pill-btn { display: inline-flex; align-items: center; gap: 6px; }
+/* Opção B: fundo tingido pela cor do canal (vence o fundo transparente da lista) */
+body .conv-panel .cv-item.has-ch { background: color-mix(in srgb, var(--ch) 7%, #fff) !important; }
+body .conv-panel .cv-item.has-ch:hover { background: color-mix(in srgb, var(--ch) 11%, #fff) !important; }
+body .conv-panel .cv-item.has-ch.active { background: color-mix(in srgb, var(--ch) 15%, #fff) !important; box-shadow: none !important; }
