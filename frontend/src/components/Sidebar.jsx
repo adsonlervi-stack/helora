@@ -190,6 +190,9 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
   const activeFilters = (f.sort !== "recent" ? 1 : 0) + (f.window !== "all" ? 1 : 0) + f.depts.length + f.labels.length + f.agents.length + (f.unanswered ? 1 : 0) + (f.unread ? 1 : 0);
 
   // Mais de um canal (número) na empresa: mostra em cada conversa por qual canal ela veio
+  // Cor discreta por canal (fixa para cada canal, calculada pelo id).
+  const CH_COLORS = ["#2b82ea", "#8e5cd9", "#1f9d6b", "#dd8a1f", "#d94f4f", "#0b3d91", "#0f9fb3", "#c2418a", "#6b8e23", "#b8860b"];
+  const chColor = (c) => { const k = c.channelId || c.channelName; if (!k) return null; let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CH_COLORS[h % CH_COLORS.length]; };
   const multiChannel = new Set(conversations.map((c) => c.channelName || c.platform).filter(Boolean)).size > 1;
   return (
     <aside className={`conv-panel lg-panel ${className}`}>
@@ -284,7 +287,8 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
           return (
             <button
               key={c.id}
-              className={`cv-item ${selectedId === c.id ? "active" : ""} ${c.unread > 0 ? "unread" : ""} ${waiting ? "waiting" : ""}`}
+              className={`cv-item ${selectedId === c.id ? "active" : ""} ${c.unread > 0 ? "unread" : ""} ${waiting ? "waiting" : ""} ${multiChannel && chColor(c) ? "has-ch" : ""}`}
+              style={multiChannel && chColor(c) ? { "--ch": chColor(c) } : undefined}
               {...newTabHandlers({ c: c.id }, () => onSelect(c.id))}
               onMouseEnter={() => prefetchMessages(c.id)}
               onTouchStart={() => prefetchMessages(c.id)}

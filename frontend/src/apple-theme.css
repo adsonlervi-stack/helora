@@ -5598,3 +5598,8 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .msg-sk.out { align-self: flex-end; }
 .msg-sk.w40 { width: 40%; } .msg-sk.w45 { width: 45%; } .msg-sk.w55 { width: 55%; } .msg-sk.w60 { width: 60%; } .msg-sk.w75 { width: 75%; }
 @keyframes msgSk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Cor por canal na lista de conversas */
+.cv-item.has-ch { position: relative; background: color-mix(in srgb, var(--ch) 5%, var(--surface, #fff)); }
+.cv-item.has-ch::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ch); }
+.cv-item.has-ch .cv-tag.channel { background: color-mix(in srgb, var(--ch) 12%, #fff); color: color-mix(in srgb, var(--ch) 75%, #000); border-color: transparent; }
