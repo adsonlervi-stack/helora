@@ -1333,7 +1333,8 @@ router.get("/conversations/:id/messages", async (req, res) => {
   const peek = req.query.peek === "1";
   // marcar como vista e buscar as mensagens ao mesmo tempo (antes era um depois do outro)
   const [, messages] = await Promise.all([
-    peek ? null : markConversationSeen(req.accountId, req.params.id).catch(() => {}),
+    // só grava se havia algo para limpar: gravar à toa gera evento em tempo real para todas as telas
+    peek || !(conversation.unread > 0 || conversation.isNew) ? null : markConversationSeen(req.accountId, req.params.id).catch(() => {}),
     listMessages(req.accountId, req.params.id, limit ? { limit } : {})
   ]);
   if (!peek && conversation.unread > 0 && conversation.platform === "whatsapp") {

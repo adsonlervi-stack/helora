@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X, ArrowRightLeft, MessageCircle, CheckCircle2, Users, Building2, RefreshCw, Inbox } from "lucide-react";
-import { getConversations, getTeam, getDepartments, getChannelColors, getConversationMessages, getCloseReasons, setConversationStatus } from "../api.js";
+import { getTeam, getDepartments, getChannelColors, getConversationMessages, cachedMessages, getCloseReasons, setConversationStatus } from "../api.js";
 import { presenceApi } from "./Away.jsx";
 import Avatar from "./Avatar.jsx";
 import TransferModal from "./TransferModal.jsx";
@@ -22,11 +22,8 @@ const fmtWait = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} 
 const clean = (t) => String(t || "").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1");
 
 /** Ao vivo (só administradores): todos os atendimentos abertos, por atendente ou por setor. */
-export default function LivePage({ conversations: fromApp, refreshConversations: refreshApp, onOpenConversation }) {
-  // Busca a própria lista (a do app só carrega quando a aba Conversas é aberta).
-  const [conversations, setConversations] = useState(fromApp || []);
-  const refreshConversations = () => { getConversations().then((l) => setConversations(Array.isArray(l) ? l : [])).catch(() => {}); refreshApp?.(); };
-  useEffect(() => { refreshConversations(); }, []);
+export default function LivePage({ conversations, refreshConversations, onOpenConversation }) {
+  // A lista vem do app, que já a mantém atualizada em tempo real (não baixa tudo de novo aqui).
   const [team, setTeam] = useState([]);
   const [deps, setDeps] = useState([]);
   const [online, setOnline] = useState([]);
@@ -42,7 +39,7 @@ export default function LivePage({ conversations: fromApp, refreshConversations:
     getChannelColors().then((c) => setColors(c || {})).catch(() => {});
     const load = () => presenceApi.online().then(setOnline);
     load();
-    const t = setInterval(() => { load(); refreshConversations?.(); }, 30000);
+    const t = setInterval(load, 30000);
     return () => clearInterval(t);
   }, []);
   useEffect(() => { try { localStorage.setItem("helora_live_by", by); } catch {} }, [by]);
@@ -98,7 +95,7 @@ export default function LivePage({ conversations: fromApp, refreshConversations:
               <span className="live-n">{col.items.length}</span>
             </header>
             <div className="live-list">
-              {!col.items.length && <div className="live-empty">Sem atendimentos no momento</div>}
+              {!col.items.length && <div className="live-empty">{conversations?.length ? "Sem atendimentos no momento" : "Carregando…"}</div>}
               {col.items.map((c) => {
                 const w = waitMin(c.lastMessageAt);
                 const late = c.lastDirection === "in" && w >= 15;
@@ -142,7 +139,10 @@ function LivePreview({ conversation: c, team, deps, onClose, onGo, onChanged }) 
   const [closing, setClosing] = useState(false);
   const [reasons, setReasons] = useState([]);
   useEffect(() => {
-    getConversationMessages(c.id, { limit: 40 }).then((d) => setMsgs(d.messages || [])).catch(() => setMsgs([]));
+    // peek: olhar pelo Ao vivo não marca como lida nem manda o tique azul para o cliente
+    const hit = cachedMessages(c.id);
+    if (hit) setMsgs(hit.messages || []);
+    getConversationMessages(c.id, { limit: 30, peek: 1 }).then((d) => setMsgs(d.messages || [])).catch(() => setMsgs((m) => m || []));
     getCloseReasons().then(setReasons).catch(() => {});
   }, [c.id]);
   useEffect(() => { const el = document.querySelector(".live-msgs"); if (el) el.scrollTop = el.scrollHeight; }, [msgs]);

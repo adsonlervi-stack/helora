@@ -13,7 +13,14 @@ export const api = axios.create({
 export const netBusy = { n: 0, emit() { window.dispatchEvent(new CustomEvent("helora:net", { detail: this.n })); } };
 // Aviso discreto "Salvando…" no canto inferior direito enquanto algo é gravado (POST/PUT/PATCH/DELETE).
 const saving = (() => {
-  const QUIET = /\/(presence|read|typing|seen|mark-read|pins)(\/|$|\?)/;
+// Ações que já mostram o próprio andamento na tela (enviar mensagem, reagir, baixar…) ou rodam sozinhas em segundo plano.
+  const QUIET = /\/(presence|read|typing|seen|mark-read|pins|unread|send|send-media|send-audio|send-special|send-sticker|react|download|load-older|forward|avatar|login|subscribe|unsubscribe|sync|history|spell|correct|suggest)(\/|$|\?)/;
+  // Só mostra o aviso quando a pessoa acabou de clicar ou teclar Enter: gravação automática não aparece.
+  let lastAct = 0;
+  if (typeof window !== "undefined") {
+    window.addEventListener("pointerdown", () => { lastAct = Date.now(); }, true);
+    window.addEventListener("keydown", (e) => { if (e.key === "Enter") lastAct = Date.now(); }, true);
+  }
   let n = 0, el = null, showT = null, hideT = null, lastDone = "Salvo";
   const node = () => {
     if (el || typeof document === "undefined") return el;
@@ -25,7 +32,7 @@ const saving = (() => {
   };
   const set = (txt, cls) => { const e = node(); if (!e) return; e.innerHTML = cls === "done" ? '<i class="sv-ok"></i>' + txt : '<i class="sv-spin"></i>' + txt; e.className = "saving-pill show " + (cls || ""); };
   const hide = () => { if (el) el.className = "saving-pill"; };
-  const counts = (c) => c && c.method && c.method !== "get" && !QUIET.test(c.url || "");
+  const counts = (c) => c && c.method && c.method !== "get" && Date.now() - lastAct < 1500 && !QUIET.test(c.url || "");
   return {
     start(c) { if (!counts(c)) return; c.__saving = true; n++; clearTimeout(hideT); if (n === 1) { clearTimeout(showT); showT = setTimeout(() => n && set(c.savingLabel || "Salvando…"), 250); } lastDone = c.doneLabel || "Salvo"; },
     end(c, ok) {
@@ -156,19 +163,25 @@ export const getConversationSummary = (id) => api.get(`/conversations/${id}/summ
 // já temos e é atualizada logo em seguida. Passar o mouse na lista já busca (sem marcar como lida).
 const msgCache = new Map();
 const msgInflight = new Map();
+export const PAGE = 30; // mensagens por vez; as mais antigas vêm ao rolar para cima
 export const cachedMessages = (id) => msgCache.get(id) || null;
-export const getConversationMessages = (id, params = { limit: 60 }) =>
+export const getConversationMessages = (id, params = { limit: PAGE }) =>
   api.get(`/conversations/${id}/messages`, { params }).then((r) => {
     if (!params.before) { msgCache.set(id, { ...r.data, at: Date.now() }); if (msgCache.size > 80) msgCache.delete(msgCache.keys().next().value); }
     return r.data;
   });
+// Espera o mouse parar um instante na conversa: passar por cima da lista não dispara uma busca por linha.
+let prefetchTimer = null;
 export const prefetchMessages = (id) => {
-  const c = msgCache.get(id);
-  if ((c && Date.now() - c.at < 15000) || msgInflight.has(id)) return;
-  const p = api.get(`/conversations/${id}/messages`, { params: { limit: 60, peek: 1 } })
-    .then((r) => { if (!msgCache.get(id) || msgCache.get(id).at < Date.now() - 1000) msgCache.set(id, { ...r.data, at: Date.now() }); })
-    .catch(() => {}).finally(() => msgInflight.delete(id));
-  msgInflight.set(id, p);
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(() => {
+    const c = msgCache.get(id);
+    if ((c && Date.now() - c.at < 15000) || msgInflight.has(id)) return;
+    const p = api.get(`/conversations/${id}/messages`, { params: { limit: PAGE, peek: 1 } })
+      .then((r) => { if (!msgCache.get(id) || msgCache.get(id).at < Date.now() - 1000) msgCache.set(id, { ...r.data, at: Date.now() }); })
+      .catch(() => {}).finally(() => msgInflight.delete(id));
+    msgInflight.set(id, p);
+  }, 150);
 };
 export const sendMessage = (id, text, sign = true, quotedId = null, opts = null) =>
   api.post(`/conversations/${id}/send`, { text, sign, quotedId, ...(opts || {}) }).then((r) => r.data);

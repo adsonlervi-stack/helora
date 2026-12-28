@@ -1572,6 +1572,7 @@ export default function ChatWindow({
           <input autoFocus value={findQ} placeholder="Buscar mensagens nesta conversa" onChange={(e) => { setFindQ(e.target.value); setFindIdx(0); }}
             onKeyDown={(e) => { if (e.key === "Escape") closeFind(); if (e.key === "Enter") { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); } }} />
           {findQ.trim() && <span className="chat-find-n">{findHits.length ? `${findIdx + 1} de ${findHits.length}` : "Nenhuma"}</span>}
+          {findQ.trim().length > 1 && hasMore && <button type="button" className="chat-find-more" onClick={() => onLoadOlder?.()}>Buscar em mais antigas</button>}
           <button type="button" title="Mais antiga" disabled={findHits.length < 2} onClick={() => stepFind(1)}><ChevronUp size={16} /></button>
           <button type="button" title="Mais recente" disabled={findHits.length < 2} onClick={() => stepFind(-1)}><ChevronDown size={16} /></button>
           <button type="button" title="Fechar" onClick={closeFind}><X size={16} /></button>

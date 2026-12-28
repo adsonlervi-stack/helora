@@ -52,6 +52,8 @@ export default function ConversationsPage({
     if (newConversationContact) setShowNew(true);
   }, [newConversationContact]);
   const [messages, setMessages] = useState([]);
+  const messagesRef = useRef([]);
+  messagesRef.current = messages;
   const [msgLoading, setMsgLoading] = useState(false); // abrindo conversa sem nada em cache: mostra o esqueleto
   const [toast, setToast] = useState(null);
   const alertMsg = (t) => {
@@ -69,14 +71,18 @@ export default function ConversationsPage({
     if (!first?.timestamp) return false;
     loadingOlder.current = true;
     try {
-      const data = await getConversationMessages(selectedId, { limit: 60, before: first.timestamp });
+      const data = await getConversationMessages(selectedId, { limit: 30, before: first.timestamp });
       setHasMore(!!data.hasMore);
       if (data.messages?.length) setMessages((prev) => { const ids = new Set(prev.map((m) => m.id)); return [...data.messages.filter((m) => !ids.has(m.id)), ...prev]; });
       return !!data.messages?.length;
     } catch { return false; } finally { loadingOlder.current = false; }
   }, [selectedId, messages]);
+  const selectedRef = useRef(null);
+  selectedRef.current = selectedId;
   const loadMessages = useCallback((id) => {
+    selectedRef.current = id;
     getConversationMessages(id).then((data) => {
+      if (selectedRef.current !== id) return; // já trocou de conversa: ignora a resposta atrasada
       setMsgLoading(false);
       setHasMore(!!data.hasMore);
       if (data.conversation) setExtraConv(data.conversation);
@@ -89,6 +95,7 @@ export default function ConversationsPage({
         return pending.length && prev[0]?.conversationId === id ? [...base, ...pending] : base;
       });
     }).catch((e) => {
+      if (selectedRef.current !== id) return;
       setMsgLoading(false);
       const st = e?.response?.status;
       alertMsg(st === 403 ? "Você não tem acesso a esta conversa." : st === 404 ? "Conversa não encontrada." : "Não foi possível abrir a conversa.");
@@ -99,9 +106,16 @@ export default function ConversationsPage({
   // lateral de um negócio no Kanban), seleciona ela automaticamente.
   useEffect(() => {
     if (!openConversationId) return;
+    // Igual ao clique na lista: mostra na hora o que já temos (ou o esqueleto), nunca a tela em branco.
+    const c = cachedMessages(openConversationId);
+    setMessages(c?.messages || []);
+    setMsgLoading(!c);
+    setHasMore(!!c?.hasMore);
     setSelectedId(openConversationId);
     loadMessages(openConversationId);
-    refreshConversations?.();
+    // Só recarrega a lista se a conversa ainda não estiver nela (lista completa é pesada).
+    if (!conversations.some((x) => x.id === openConversationId)) refreshConversations?.();
+    else patchConversation?.(openConversationId, { unread: 0, isNew: false });
     onOpenConversationHandled?.();
   }, [openConversationId, loadMessages, onOpenConversationHandled, refreshConversations]);
 
@@ -109,6 +123,8 @@ export default function ConversationsPage({
   // inscrição sempre que o usuário troca de conversa.
   useEffect(() => {
     if (!selectedId) return;
+    let timer = null;
+    const reload = () => { clearTimeout(timer); timer = setTimeout(() => loadMessages(selectedId), 250); };
 
     const channel = supabase
       .channel(`messages_for_${selectedId}`)
@@ -120,11 +136,21 @@ export default function ConversationsPage({
           table: "messages",
           filter: `conversation_id=eq.${selectedId}`
         },
-        () => loadMessages(selectedId)
+        (payload) => {
+          // Só mudou o tique (enviado/entregue/lido): troca aqui mesmo, sem buscar a conversa de novo.
+          const n = payload.new;
+          if (payload.eventType === "UPDATE" && n?.id) {
+            const cur = messagesRef.current.find((m) => m.id === n.id);
+            const same = cur && (cur.text || "") === (n.text || "") && !!cur.mediaUrl === !!n.media_url && !cur.deletedAt === !n.deleted_at
+              && JSON.stringify(cur.reactions || []) === JSON.stringify(n.reactions || []) && cur.status !== n.status;
+            if (same) { setMessages((l) => l.map((m) => (m.id === n.id ? { ...m, status: n.status } : m))); return; }
+          }
+          reload();
+        }
       )
       .subscribe();
 
-    return () => supabase.removeChannel(channel);
+    return () => { clearTimeout(timer); supabase.removeChannel(channel); };
   }, [selectedId, loadMessages]);
 
   const handleSelect = (id) => {

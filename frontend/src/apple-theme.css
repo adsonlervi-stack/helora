@@ -5675,3 +5675,9 @@ body .conv-panel .cv-item.has-ch.active { background: color-mix(in srgb, var(--c
 .saving-pill .sv-ok { width: 12px; height: 7px; border-left: 2px solid #34c759; border-bottom: 2px solid #34c759; transform: rotate(-45deg) translate(1px,-2px); }
 @keyframes svSpin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) { .saving-pill { bottom: 78px; right: 12px; } }
+
+.chat-find button.chat-find-more { width: auto; padding: 0 10px; font-size: 12px; color: var(--accent, #0071e3); white-space: nowrap; }
+/* Prévia do Ao vivo: janela sólida (antes o topo e o rodapé deixavam ver a tela de trás) */
+body .modal.live-modal { background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 !important; gap: 0; }
+[data-theme="dark"] .modal.live-modal { background: #1c1c1e !important; }
+.live-modal .live-msgs { height: 56vh; flex: none; }
