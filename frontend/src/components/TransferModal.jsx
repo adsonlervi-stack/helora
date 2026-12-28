@@ -1,11 +1,9 @@
-import { notify } from "../dialogs.js";
 import React, { useEffect, useState } from "react";
 import { presenceApi } from "./Away.jsx";
 import { X, ArrowRightLeft } from "lucide-react";
-import { transferConversationApi } from "../api.js";
 
 /** Janela de transferência (setor e/ou atendente + observação), como no ClickMassa. */
-export default function TransferModal({ conversation, departments, team, onClose, onDone }) {
+export default function TransferModal({ conversation, departments, team, onClose, onTransfer }) {
   const [departmentId, setDepartmentId] = useState(conversation.departmentId || "");
   const [agentId, setAgentId] = useState("");
   const [note, setNote] = useState("");
@@ -23,7 +21,10 @@ export default function TransferModal({ conversation, departments, team, onClose
     setError(null);
     const body = { departmentId: departmentId || null, agentId: agentId || null, note: note.trim() || null };
     onClose();
-    transferConversationApi(conversation.id, body).then(() => onDone()).catch((err) => notify("Não foi possível transferir: " + (err.response?.data?.error || err.message), "error"));
+    onTransfer(conversation, body, {
+      department: departments.find((d) => d.id === body.departmentId)?.name,
+      agent: agents.find((a) => a.id === body.agentId)?.name
+    });
   };
 
   return (

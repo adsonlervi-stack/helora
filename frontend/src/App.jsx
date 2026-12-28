@@ -249,10 +249,15 @@ export default function App() {
   // ---------- Dados do painel (só depois de logado) ----------
   // Recarrega a lista juntando vários pedidos seguidos num só (evita travadas)
   const refreshTimer = useRef(null);
+  // Mudança já mostrada na tela mas ainda sendo gravada (ex.: transferência): uma lista que chegue
+  // nesse meio-tempo com o dado antigo não pode desfazer o que a pessoa acabou de ver.
+  const heldPatches = useRef(new Map());
+  const withHeld = useCallback((list) => (heldPatches.current.size && Array.isArray(list) ? list.map((c) => (heldPatches.current.has(c.id) ? { ...c, ...heldPatches.current.get(c.id) } : c)) : list), []);
+  const holdConversation = useCallback((id, patch) => { if (patch) heldPatches.current.set(id, patch); else heldPatches.current.delete(id); }, []);
   const refreshConversations = useCallback(() => {
     if (!session) return;
     clearTimeout(refreshTimer.current);
-    refreshTimer.current = setTimeout(() => getConversations().then(setConversations).catch(console.error), 350);
+    refreshTimer.current = setTimeout(() => getConversations().then((l) => setConversations(withHeld(l))).catch(console.error), 350);
   }, [session]);
   // Mensagem nova numa conversa que já está na lista: busca só ela (não a lista inteira).
   // Junta várias mensagens seguidas num pedido por conversa. Conversa nova ou erro: recarrega a lista.
@@ -276,7 +281,7 @@ export default function App() {
             if (i >= 0) next[i] = c; else next.push(c);
           }
           // Mesma ordem do servidor: última mensagem primeiro
-          return next.sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0));
+          return withHeld(next).sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0));
         });
       } catch {
         refreshConversations();
@@ -559,6 +564,7 @@ export default function App() {
               conversations={conversations}
               refreshConversations={refreshConversations}
               patchConversation={patchConversation}
+              holdConversation={holdConversation}
               whatsappStatus={whatsappStatus}
               onOpenConnect={() => setShowConnectModal(true)}
               openConversationId={pendingConversationId}

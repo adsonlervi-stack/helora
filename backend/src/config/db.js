@@ -1012,6 +1012,7 @@ export async function updateConversation(accountId, id, patch) {
     .maybeSingle();
 
   if (error) throw error;
+  invalidateConversations(accountId); // de novo após gravar: uma lista lida durante a gravação ficaria guardada velha
   return mapConversation(data);
 }
 

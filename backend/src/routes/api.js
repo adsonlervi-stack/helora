@@ -1060,12 +1060,12 @@ router.post("/conversations/:id/transfer", async (req, res) => {
   if (departmentId !== undefined) patch.departmentId = departmentId || null;
   patch.assignedAgentId = agentId || null; // sem atendente = vai para Pendentes do setor
   // Responde assim que a conversa muda de dono; nota e registro do evento seguem em segundo plano.
-  const [updated, team, deps] = await Promise.all([
-    updateConversation(req.accountId, req.params.id, patch),
+  const updated = await updateConversation(req.accountId, req.params.id, patch);
+  res.json(updated);
+  const [team, deps] = await Promise.all([
     agentId ? listTeam(req.accountId).catch(() => []) : [],
     departmentId ? listDepartments(req.accountId).catch(() => []) : []
   ]);
-  res.json(updated);
   const to = [deps.find((d) => d.id === departmentId)?.name, team.find((t) => t.id === agentId)?.name].filter(Boolean).join(" / ");
   Promise.all([
     addNote({ accountId: req.accountId, conversationId: req.params.id, content: `Transferido por ${req.userName || "atendente"} para ${to || "a fila"}${note ? `\nObservação: ${note}` : ""}` }),

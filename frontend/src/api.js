@@ -32,7 +32,7 @@ const saving = (() => {
   };
   const set = (txt, cls) => { const e = node(); if (!e) return; e.innerHTML = cls === "done" ? '<i class="sv-ok"></i>' + txt : '<i class="sv-spin"></i>' + txt; e.className = "saving-pill show " + (cls || ""); };
   const hide = () => { if (el) el.className = "saving-pill"; };
-  const counts = (c) => c && c.method && c.method !== "get" && Date.now() - lastAct < 1500 && !QUIET.test(c.url || "");
+  const counts = (c) => c && !c.quietSave && c.method && c.method !== "get" && Date.now() - lastAct < 1500 && !QUIET.test(c.url || "");
   return {
     start(c) { if (!counts(c)) return; c.__saving = true; n++; clearTimeout(hideT); if (n === 1) { clearTimeout(showT); showT = setTimeout(() => n && set(c.savingLabel || "Salvando…"), 250); } lastDone = c.doneLabel || "Salvo"; },
     end(c, ok) {
@@ -414,7 +414,7 @@ export const deleteFlowApi = (id) => api.delete(`/flows/${id}`);
 export const simulateFlowApi = (id, data) => api.post(`/flows/${id}/simulate`, data).then((r) => r.data);
 
 // ---- Atendimento: transferir, não lido, painel do cliente ----
-export const transferConversationApi = (id, data) => api.post(`/conversations/${id}/transfer`, data, { savingLabel: "Transferindo…", doneLabel: "Transferido" }).then((r) => r.data);
+export const transferConversationApi = (id, data) => api.post(`/conversations/${id}/transfer`, data, { quietSave: true }).then((r) => r.data);
 export const markUnreadApi = (id) => api.post(`/conversations/${id}/unread`);
 export const getPinsApi = () => api.get("/me/pins").then((r) => r.data || []);
 export const savePinsApi = (ids) => api.put("/me/pins", { ids }).then((r) => r.data || []);

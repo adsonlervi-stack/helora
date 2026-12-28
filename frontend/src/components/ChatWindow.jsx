@@ -958,7 +958,7 @@ export default function ChatWindow({
   onTakeOver,
   onReturnToQueue,
   onMarkUnread,
-  onTransferred,
+  onTransfer,
   currentUserId,
   onBack,
   className = ""
@@ -1931,7 +1931,7 @@ export default function ChatWindow({
           departments={departments}
           team={team}
           onClose={() => setShowTransfer(false)}
-          onDone={onTransferred}
+          onTransfer={onTransfer}
         />
       )}
     </div>

@@ -3,10 +3,12 @@ import React, { useRef, useCallback, useEffect, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
 import ChatWindow from "./ChatWindow.jsx";
 import NewConversationModal from "./NewConversationModal.jsx";
+import { notify } from "../dialogs.js";
 import CloseConversationModal from "./CloseConversationModal.jsx";
 import {
   getConversationMessages,
   cachedMessages,
+  transferConversationApi,
   sendMessage,
   setConversationMode,
   setConversationStatus,
@@ -31,6 +33,7 @@ export default function ConversationsPage({
   conversations,
   refreshConversations,
   patchConversation = () => {},
+  holdConversation = () => {},
   whatsappStatus,
   onOpenConnect,
   openConversationId,
@@ -317,6 +320,28 @@ export default function ConversationsPage({
     refreshConversations();
   };
 
+  // Transferir: a conversa muda de lugar na hora; a gravação corre por trás. Se falhar, volta e avisa.
+  const handleTransfer = async (conv, body, names) => {
+    const id = conv.id;
+    const patch = { mode: "human", departmentId: body.departmentId, departmentName: names.department || null, assignedAgentId: body.agentId, assignedAgentName: names.agent || null };
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, conv[k] ?? null]));
+    holdConversation(id, patch);
+    patchConversation(id, patch);
+    setExtraConv((c) => (c?.id === id ? { ...c, ...patch } : c));
+    // Atendente que passou para outra pessoa: sai da conversa. Gestor continua vendo.
+    if (!canSeeAll && body.agentId !== currentUserId) setSelectedId((cur) => (cur === id ? null : cur));
+    try {
+      await transferConversationApi(id, body);
+      setTimeout(() => holdConversation(id, null), 3000); // folga para uma lista antiga que ainda esteja chegando
+      notify("Conversa transferida.");
+    } catch (err) {
+      holdConversation(id, null);
+      patchConversation(id, before);
+      setExtraConv((c) => (c?.id === id ? { ...c, ...before } : c));
+      notify("Não foi possível transferir: " + (err.response?.data?.error || err.message), "error");
+    }
+  };
+
   const handleTakeOver = () =>
     optimistic({ assignedAgentId: currentUserId, assignedAgentName: currentUserName, mode: "human" }, (id) =>
       Promise.all([assignConversation(id, currentUserId), setConversationMode(id, "human")])
@@ -401,7 +426,7 @@ export default function ConversationsPage({
         onTakeOver={handleTakeOver}
         onReturnToQueue={handleReturnToQueue}
         onMarkUnread={handleMarkUnread}
-        onTransferred={refreshConversations}
+        onTransfer={handleTransfer}
         currentUserId={currentUserId}
         onBack={() => setSelectedId(null)}
         className={selectedId ? "visible-mobile" : ""}
