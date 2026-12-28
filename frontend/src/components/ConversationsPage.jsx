@@ -52,6 +52,7 @@ export default function ConversationsPage({
     if (newConversationContact) setShowNew(true);
   }, [newConversationContact]);
   const [messages, setMessages] = useState([]);
+  const [msgLoading, setMsgLoading] = useState(false); // abrindo conversa sem nada em cache: mostra o esqueleto
   const [toast, setToast] = useState(null);
   const alertMsg = (t) => {
     setToast(t);
@@ -76,6 +77,7 @@ export default function ConversationsPage({
   }, [selectedId, messages]);
   const loadMessages = useCallback((id) => {
     getConversationMessages(id).then((data) => {
+      setMsgLoading(false);
       setHasMore(!!data.hasMore);
       if (data.conversation) setExtraConv(data.conversation);
       setMessages((prev) => {
@@ -87,6 +89,7 @@ export default function ConversationsPage({
         return pending.length && prev[0]?.conversationId === id ? [...base, ...pending] : base;
       });
     }).catch((e) => {
+      setMsgLoading(false);
       const st = e?.response?.status;
       alertMsg(st === 403 ? "Você não tem acesso a esta conversa." : st === 404 ? "Conversa não encontrada." : "Não foi possível abrir a conversa.");
     });
@@ -128,6 +131,7 @@ export default function ConversationsPage({
     // Mostra na hora o que já está guardado (ou limpa, para não ficar a conversa anterior na tela)
     const c = cachedMessages(id);
     setMessages(c?.messages || []);
+    setMsgLoading(!c);
     setHasMore(!!c?.hasMore);
     setSelectedId(id);
     loadMessages(id);
@@ -339,6 +343,7 @@ export default function ConversationsPage({
       <ChatWindow
         conversation={selectedConversation}
         messages={messages}
+        loadingMessages={msgLoading}
         hasMore={hasMore}
         onLoadOlder={loadOlder}
         onReloadMessages={() => selectedId && loadMessages(selectedId)}

@@ -5591,3 +5591,10 @@ body:has(.notify-prompt) .upd-toast { bottom: 84px; }
 .chat-find button:disabled { opacity: .35; cursor: default; }
 ::highlight(helora-find) { background-color: rgba(255, 204, 0, .45); color: inherit; }
 ::highlight(helora-find-cur) { background-color: #ff9f0a; color: #000; }
+
+/* Esqueleto ao abrir conversa */
+.msg-skeleton { display: flex; flex-direction: column; gap: 14px; padding: 18px 6px; }
+.msg-sk { height: 42px; border-radius: 14px; background: linear-gradient(90deg, rgba(0,0,0,.05) 25%, rgba(0,0,0,.09) 50%, rgba(0,0,0,.05) 75%); background-size: 200% 100%; animation: msgSk 1.2s ease-in-out infinite; }
+.msg-sk.out { align-self: flex-end; }
+.msg-sk.w40 { width: 40%; } .msg-sk.w45 { width: 45%; } .msg-sk.w55 { width: 55%; } .msg-sk.w60 { width: 60%; } .msg-sk.w75 { width: 75%; }
+@keyframes msgSk { from { background-position: 200% 0; } to { background-position: -200% 0; } }

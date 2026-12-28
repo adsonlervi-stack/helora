@@ -930,6 +930,7 @@ function NewQuickReplySheet({ initial, onClose, onCreated }) {
 }
 
 export default function ChatWindow({
+  loadingMessages,
   conversation,
   messages,
   hasMore = false,
@@ -1576,6 +1577,11 @@ export default function ChatWindow({
             {hasMore && <div className="msg-older">Role para cima para ver mensagens anteriores</div>}
             {!hasMore && conversation.platform === "whatsapp" && <OlderFromWhatsApp conversationId={conversation.id} onLoaded={onReloadMessages} />}
             {conversation.isGroup && (GROUP_SENDERS.clear(), messages.forEach((x) => { const sd = x.extra?.sender; if (sd?.name) { const d = String(sd.id || "").split("@")[0].split(":")[0]; if (d) GROUP_SENDERS.set(d, sd.name); if (sd.phone) GROUP_SENDERS.set(sd.phone, sd.name); } }), null)}
+            {loadingMessages && !messages.length && (
+              <div className="msg-skeleton" aria-hidden="true">
+                {["in w60", "out w45", "in w75", "out w55", "in w40"].map((c, i) => <div key={i} className={`msg-sk ${c}`} />)}
+              </div>
+            )}
             {messages.map((m, i) => {
               const day = dayKey(m.timestamp || m.createdAt);
               const prev = i > 0 ? dayKey(messages[i - 1].timestamp || messages[i - 1].createdAt) : null;

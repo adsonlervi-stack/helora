@@ -1,3 +1,4 @@
+import { notify } from "../dialogs.js";
 import React, { useEffect, useState } from "react";
 import { presenceApi } from "./Away.jsx";
 import { X, ArrowRightLeft } from "lucide-react";
@@ -17,16 +18,13 @@ export default function TransferModal({ conversation, departments, team, onClose
 
   const submit = async (e) => {
     e.preventDefault();
+    // Fecha na hora e transfere em segundo plano; só avisa se der erro.
     setBusy(true);
     setError(null);
-    try {
-      await transferConversationApi(conversation.id, { departmentId: departmentId || null, agentId: agentId || null, note: note.trim() || null });
-      onDone();
-      onClose();
-    } catch (err) {
-      setError(err.response?.data?.error || err.message);
-    }
-    setBusy(false);
+    const body = { departmentId: departmentId || null, agentId: agentId || null, note: note.trim() || null };
+    onClose();
+    notify("Conversa transferida.");
+    transferConversationApi(conversation.id, body).then(() => onDone()).catch((err) => notify("Não foi possível transferir: " + (err.response?.data?.error || err.message), "error"));
   };
 
   return (
