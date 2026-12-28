@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
       const existing = d.tag ? await self.registration.getNotifications({ tag: d.tag }) : [];
       return self.registration.showNotification(d.title || "Helora", {
         body: d.body || "",
-        icon: "/icon-192.png",
+        icon: d.icon || "/icon-192.png",
         badge: "/icon-192.png",
         tag: d.tag || undefined,
         renotify: !!d.tag && !existing.length,

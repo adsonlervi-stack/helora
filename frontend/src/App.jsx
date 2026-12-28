@@ -346,7 +346,7 @@ export default function App() {
               notifyEvent(type, conv?.isGroup ? `Grupo ${conv.name}` : `${conv?.name || "Novo cliente"}${type.startsWith("pending") ? " · na fila" : ""}`, String(m.text || " Arquivo recebido").replace(/^\*([^*\n]{1,60})(?::\*|\*:)\s*/, "$1: ").replace(/\*([^*\n]+)\*/g, "$1"), () => {
                 setSection("conversations");
                 setPendingConversationId(m.conversation_id);
-              }, { tag: m.conversation_id, quiet: openNow });
+              }, { tag: m.conversation_id, quiet: openNow, icon: conv?.avatarUrl });
           }
         }
       )
@@ -371,7 +371,7 @@ export default function App() {
           notifyEvent("active_new", "Conversa para você", n.name || "Atendimento transferido", () => {
             setSection("conversations");
             setPendingConversationId(n.id);
-          }, { tag: `transfer-${n.id}` });
+          }, { tag: `transfer-${n.id}`, icon: conversationsRef.current.find((c) => c.id === n.id)?.avatarUrl || n.avatar_url });
         }
       })
       .subscribe();

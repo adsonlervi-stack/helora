@@ -214,7 +214,8 @@ export function notifyEvent(type, title, body, onClick, opts = {}) {
   const tag = opts.tag || `${type}-${title}`;
   const show = (renotify) => {
     try {
-      const n = new Notification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png", tag, renotify, requireInteraction: type === "active_new" || type === "pending_new" });
+      // Foto do cliente (ou do grupo) no aviso, como no WhatsApp; sem foto, o ícone do Helora.
+      const n = new Notification(title, { body, icon: opts.icon || "/icon-192.png", badge: "/icon-192.png", tag, renotify, requireInteraction: type === "active_new" || type === "pending_new" });
       n.onclick = () => { window.focus(); onClick?.(); n.close(); };
     } catch {}
   };

@@ -46,6 +46,7 @@ export async function pushIncoming(accountId, conversationId, preview) {
     const { data: conv } = await supabase.from("conversations").select("name, assigned_agent_id, department_id, mode, is_group").eq("id", conversationId).maybeSingle();
     if (!conv || conv.is_group) return;
     let users = [];
+    let icon = null;
     if (conv.assigned_agent_id) users = [conv.assigned_agent_id];
     else {
       const { data: profs } = await supabase.from("profiles").select("id, role").eq("account_id", accountId);
@@ -60,6 +61,7 @@ export async function pushIncoming(accountId, conversationId, preview) {
     // Só avisa quem pode ver a conversa (canais, setores e grupos liberados para cada pessoa)
     if (users.length) {
       const full = await getConversation(accountId, conversationId);
+      icon = full?.avatarUrl || null;
       const { data: profs } = await supabase.from("profiles").select("id, role, is_super_admin").in("id", users);
       const { data: deps } = await supabase.from("profile_departments").select("profile_id, department_id").in("profile_id", users);
       const depOf = {};
@@ -80,7 +82,7 @@ export async function pushIncoming(accountId, conversationId, preview) {
       const muted = new Set((m || []).filter((r) => (r.config?.ids || []).includes(conversationId)).map((r) => r.provider.slice(6)));
       users = users.filter((u) => !muted.has(u));
     }
-    await pushToUsers(users, { title: conv.name || "Nova mensagem", body: preview || "Nova mensagem", url: `/conversas/${conversationId}`, tag: conversationId });
+    await pushToUsers(users, { title: conv.name || "Nova mensagem", body: preview || "Nova mensagem", url: `/conversas/${conversationId}`, tag: conversationId, ...(icon ? { icon } : {}) });
   } catch (err) {
     console.warn("[Push] incoming:", err.message);
   }
