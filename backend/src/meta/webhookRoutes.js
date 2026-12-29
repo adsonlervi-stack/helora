@@ -206,7 +206,7 @@ async function handleCloudChange(value) {
       const original = await getMessageByWhatsAppId(accountId, m.context.id).catch(() => null);
       if (original) quoted = { quotedId: original.id, quotedText: original.text, quotedAuthor: original.direction === "out" ? "Você" : conversation.name };
     }
-    await addMessage({ accountId, conversationId: conversation.id, direction: "in", author: "user", text, mediaUrl, mediaType, whatsappMessageId: m.id, extra, ...quoted });
+    await addMessage({ accountId, conversationId: conversation.id, direction: "in", author: "user", text, mediaUrl, mediaType, whatsappMessageId: m.id, forwarded: !!(m.context?.forwarded || m.context?.frequently_forwarded), extra, ...quoted });
     cloudMarkRead(channel, m.id);
 
     if (text) {

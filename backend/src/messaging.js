@@ -79,7 +79,7 @@ export async function sendTextToConversation(
 }
 
 /** Contato (vCard) ou localização. */
-export async function sendSpecialToConversation(accountId, conversation, extra, { senderName } = {}) {
+export async function sendSpecialToConversation(accountId, conversation, extra, { senderName, forwarded = false } = {}) {
   if (conversation.platform !== "whatsapp") throw new Error("Contato e localização só funcionam no WhatsApp.");
   const channelId = await whatsappChannel(accountId, conversation);
   let payload;
@@ -95,8 +95,10 @@ export async function sendSpecialToConversation(accountId, conversation, extra, 
     payload = { location: { degreesLatitude: lat, degreesLongitude: lng, name: extra.name || undefined, address: extra.address || undefined } };
     extra = { type: "location", lat, lng, name: extra.name || null, address: extra.address || null };
   } else throw new Error("Tipo inválido.");
+  if (forwarded) payload.contextInfo = { isForwarded: true, forwardingScore: 1 };
   const whatsappMessageId = await sendWhatsAppPayload(channelId, conversation.externalId, payload);
   const message = await addMessage({
+    forwarded,
     accountId,
     conversationId: conversation.id,
     direction: "out",

@@ -339,6 +339,7 @@ async function handleOwnPhoneMessage(accountId, channelId, msg) {
     whatsappMessageId: msg.key.id,
     senderName: "Envio externo (celular)",
     status: "sent",
+    forwarded: isForwardedMsg(inner),
     extra: { fromPhone: true, ...(specialExtra || {}) },
     ...(ts ? { timestamp: new Date(ts).toISOString() } : {})
   });
@@ -443,7 +444,11 @@ export async function deleteWhatsAppMessage(channelId, jid, { id, fromMe = true 
   await liveSock(channelId).sendMessage(jid, { delete: { remoteJid: jid, id, fromMe } });
 }
 
-export async function sendWhatsAppMedia(channelId, jid, { buffer, mediaType, mimetype, caption, fileName, quoted = null, seconds }) {
+/** Marca "Encaminhada" do WhatsApp — sem ela, áudio encaminhado parece gravado por quem enviou. */
+const FORWARDED = { contextInfo: { isForwarded: true, forwardingScore: 1 } };
+const isForwardedMsg = (inner) => Object.values(inner || {}).some((v) => !!v?.contextInfo?.isForwarded);
+
+export async function sendWhatsAppMedia(channelId, jid, { buffer, mediaType, mimetype, caption, fileName, quoted = null, seconds, forwarded = false }) {
   const cloud = await getCloudChannel(channelId);
   if (cloud) {
     const ext = (fileName || "").split(".").pop() || (mediaType === "audio" ? "ogg" : "bin");
@@ -461,7 +466,7 @@ export async function sendWhatsAppMedia(channelId, jid, { buffer, mediaType, mim
           ? { audio: buffer, mimetype: "audio/ogg; codecs=opus", ptt: true, ...(seconds ? { seconds } : {}) }
           : { document: buffer, mimetype, fileName: fileName || "arquivo", caption };
 
-  const sent = await guardedSend(channelId, jid, { text: caption || "", sock: conn.sock }, () => conn.sock.sendMessage(jid, payload, quoted ? { quoted } : undefined));
+  const sent = await guardedSend(channelId, jid, { text: caption || "", sock: conn.sock }, () => conn.sock.sendMessage(jid, forwarded ? { ...payload, ...FORWARDED } : payload, quoted ? { quoted } : undefined));
   return sent?.key?.id || null;
 }
 
@@ -1570,6 +1575,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
         mediaUrl,
         mediaType,
         whatsappMessageId: msg.key.id,
+        forwarded: isForwardedMsg(inner),
         senderName: groupSender ? groupSender.name || (groupSender.phone ? `+${groupSender.phone}` : null) : null,
         extra: groupSender ? { ...(extra || {}), sender: groupSender } : extra,
         ...(quoted || {}),
@@ -1801,7 +1807,7 @@ const photoTried = new Map();
 
 const MIMES = { pdf: "application/pdf", ogg: "audio/ogg", mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "video/mp4", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", csv: "text/csv", txt: "text/plain", zip: "application/zip" };
 function guessMime(name = "") { const e = String(name).split("?")[0].split(".").pop().toLowerCase(); return MIMES[e] || "application/octet-stream"; }
-export async function sendWhatsAppMediaUrl(channelId, jid, { url, mediaType, caption, fileName, mimetype }) {
+export async function sendWhatsAppMediaUrl(channelId, jid, { url, mediaType, caption, fileName, mimetype, forwarded = false }) {
   const cloud = await getCloudChannel(channelId);
   if (cloud) return cloudSendMediaLink(cloud, jid, { url, mediaType, caption });
   const conn = connections.get(channelId);
@@ -1811,7 +1817,7 @@ export async function sendWhatsAppMediaUrl(channelId, jid, { url, mediaType, cap
     mediaType === "audio" ? { audio: { url }, mimetype: mimetype || "audio/ogg; codecs=opus", ptt: true } :
     mediaType === "document" ? { document: { url }, caption, fileName: fileName || url.split("/").pop().split("?")[0] || "arquivo", mimetype: mimetype || guessMime(fileName || url) } :
     { image: { url }, caption };
-  const sent = await guardedSend(channelId, jid, { text: caption || "", sock: conn.sock }, () => conn.sock.sendMessage(jid, payload));
+  const sent = await guardedSend(channelId, jid, { text: caption || "", sock: conn.sock }, () => conn.sock.sendMessage(jid, forwarded ? { ...payload, ...FORWARDED } : payload));
   return sent?.key?.id || null;
 }
 

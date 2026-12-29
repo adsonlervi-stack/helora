@@ -1770,7 +1770,7 @@ router.post("/messages/:id/forward", async (req, res) => {
       const target = await getConversation(req.accountId, id);
       if (!target) throw new Error("Conversa não encontrada");
       if (message.extra?.type) {
-        await sendSpecialToConversation(req.accountId, target, message.extra, { senderName: req.userName });
+        await sendSpecialToConversation(req.accountId, target, message.extra, { senderName: req.userName, forwarded: true });
       } else if (message.mediaUrl) {
         const channelId = target.channelId || (await getPrimaryWhatsAppChannel(req.accountId));
         let waId;
@@ -1778,10 +1778,10 @@ router.post("/messages/:id/forward", async (req, res) => {
           // áudio encaminhado vai como nota de voz, nunca como documento
           const raw = Buffer.from(await (await fetch(message.mediaUrl)).arrayBuffer());
           const { buffer: ogg, seconds } = await convertToOggOpusDetailed(raw);
-          waId = await sendWhatsAppMedia(channelId, target.externalId, { buffer: ogg, mediaType: "audio", seconds });
+          waId = await sendWhatsAppMedia(channelId, target.externalId, { buffer: ogg, mediaType: "audio", seconds, forwarded: true });
         } else {
           waId = await sendWhatsAppMediaUrl(channelId, target.externalId, {
-            url: message.mediaUrl, mediaType: message.mediaType, caption: message.text || undefined
+            url: message.mediaUrl, mediaType: message.mediaType, caption: message.text || undefined, forwarded: true
           });
         }
         await addMessage({
