@@ -311,7 +311,7 @@ export default function ConversationsPage({
   const confirmClose = ({ reasonId, note, csat }) => {
     setClosing(null);
     // Encerrou: tira a conversa da tela e atualiza a lista na hora, sem precisar recarregar.
-    return Promise.resolve(optimistic({ status: "resolved" }, (id) => setConversationStatus(id, "resolved", csat === false ? false : undefined, { reasonId, note })))
+    return Promise.resolve(optimistic({ status: "resolved", flowVars: { ...(conv?.flowVars || {}), __closedBy: currentUserId } }, (id) => setConversationStatus(id, "resolved", csat === false ? false : undefined, { reasonId, note })))
       .finally(() => { setSelectedId(null); refreshConversations(); });
   };
 

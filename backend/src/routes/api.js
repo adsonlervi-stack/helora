@@ -1403,7 +1403,9 @@ router.post("/conversations/:id/status", async (req, res) => {
     }
   }
 
-  const conversation = await updateConversation(req.accountId, req.params.id, { status });
+  // Guarda quem encerrou: em Fechados cada um vê só as que ele mesmo fechou.
+  const closing = status === "resolved" && before.status !== "resolved";
+  const conversation = await updateConversation(req.accountId, req.params.id, { status, ...(closing ? { flowVars: { ...(before.flowVars || {}), __closedBy: req.userId } } : {}) });
   if (before.status !== status) {
     if (status === "resolved") await setConversationCloseInfo(req.accountId, req.params.id, reason?.id, req.body?.closeNote).catch(() => {});
     const note = String(req.body?.closeNote || "").trim();

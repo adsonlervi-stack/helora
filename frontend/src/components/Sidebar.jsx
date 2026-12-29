@@ -47,7 +47,9 @@ function inQueue(c, q, userId, viewAll) {
   const mine = c.assignedAgentId === userId;
   if (q === "active") return open && (viewAll ? !!c.assignedAgentId : mine);
   if (q === "pending") return open && !c.assignedAgentId;
-  if (q === "closed") return !open && (viewAll || mine || !c.assignedAgentId);
+  // Fechados: só as que a própria pessoa encerrou (as antigas, sem esse registro, valem pelo atendente).
+  // Administrador com "Toda a equipe" ligado vê todas.
+  if (q === "closed") return !open && (viewAll || (c.flowVars?.__closedBy || c.assignedAgentId) === userId);
   return false;
 }
 
@@ -355,7 +357,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
             {queue === "active" && (viewAll ? "Ninguém da equipe está em atendimento agora." : "Nenhum atendimento com você agora. Veja em Pendentes.")}
             {queue === "pending" && "Nada pendente. Ninguém esperando atendimento."}
             {queue === "groups" && "Nenhum grupo ainda. As mensagens de grupos do WhatsApp conectado aparecem aqui."}
-            {queue === "closed" && "Nenhum atendimento encerrado ainda."}
+            {queue === "closed" && (viewAll ? "Nenhum atendimento encerrado ainda." : "Nenhum atendimento encerrado por você.")}
           </div>
         )}
       </div>
