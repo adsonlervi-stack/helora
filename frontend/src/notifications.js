@@ -190,6 +190,8 @@ function claimOnce(key) {
 }
 
 export function notifyEvent(type, title, body, onClick, opts = {}) {
+  // Várias abas: a que a pessoa está usando avisa primeiro (as outras esperam e aí já está avisado).
+  if (!document.hasFocus() && !opts.waited) { setTimeout(() => notifyEvent(type, title, body, onClick, { ...opts, waited: true }), 250); return; }
   type = OLD[type] || type;
   if (!getNotifyMaster()) return; // usuário desligou todas as notificações
   const p = getNotifyPrefs()[type];
@@ -198,14 +200,14 @@ export function notifyEvent(type, title, body, onClick, opts = {}) {
   // Conversa que a pessoa está olhando agora: só um som discreto (igual WhatsApp), sem janela de aviso.
   if (opts.quiet) { playSoft(); return; }
   playSound(p.sound);
-  // Notificação do próprio sistema (Windows: canto inferior direito; Mac: canto superior direito), mesmo com o Helora aberto.
-  // Sem permissão do navegador, mostra o aviso dentro do Helora.
-  if (!notifyEnabled()) {
-    if (!document.hidden) { try { window.dispatchEvent(new CustomEvent("helora:toast-notify", { detail: { type, title, body, onClick } })); } catch {} }
+  // Usando o Helora agora: aviso dentro dele, no canto inferior direito (o do sistema, no Mac, sai em cima).
+  if (!document.hidden && (document.hasFocus() || !notifyEnabled())) {
+    try { window.dispatchEvent(new CustomEvent("helora:toast-notify", { detail: { type, title, body, onClick, icon: opts.icon, tag: opts.tag } })); } catch {}
     return;
   }
-  // Sempre mostra a notificação do sistema (aparece por cima de qualquer programa, mesmo com o Helora
-  // minimizado). Usa a mesma "etiqueta" do push (id da conversa): o sistema substitui em vez de duplicar.
+  if (!notifyEnabled()) return;
+  // Em outro programa ou com o Helora minimizado: notificação do sistema, que aparece por cima de tudo
+  // (Windows: canto inferior direito; Mac: canto superior direito, o Mac não deixa mudar). Usa a mesma "etiqueta" do push (id da conversa): o sistema substitui em vez de duplicar.
   const tag = opts.tag || `${type}-${title}`;
   const show = (renotify) => {
     try {
