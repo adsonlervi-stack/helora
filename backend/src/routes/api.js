@@ -776,7 +776,7 @@ router.post("/channels/:id/whatsapp/history", requireOwner, async (req, res) => 
 router.post("/channels/:id/whatsapp/recover", requireOwner, async (req, res) => {
   if (!(await loadWhatsAppChannel(req, res))) return;
   const hours = Math.min(168, Math.max(1, Number(req.body?.hours) || 48));
-  recoverRecentMessages(req.params.id, req.accountId, hours).catch((e) => console.warn("[Recuperar]", e.message));
+  recoverRecentMessages(req.params.id, req.accountId, hours, req.body?.conversationId || null).catch((e) => console.warn("[Recuperar]", e.message));
   res.json({ ok: true, hours });
 });
 
@@ -794,7 +794,7 @@ router.post("/channels/:id/whatsapp/pairing-code", requireOwner, async (req, res
 router.post("/channels/:id/whatsapp/logout", requireOwner, async (req, res) => {
   if (!(await loadWhatsAppChannel(req, res))) return;
   await stopWhatsAppForChannel(req.params.id, { logout: true, wipe: true });
-  const { data: chn } = await whDb.from("channels").select("name").eq("id", req.params.id).maybeSingle().catch(() => ({ data: null }));
+  const { data: chn } = await whDb.from("channels").select("name").eq("id", req.params.id).maybeSingle().then((r) => r, () => ({ data: null }));
   await logAccess(req, `whatsapp_desconectado_no_helora: ${chn?.name || "canal"}`);
   res.json({ status: "disconnected", qr: null, pairingCode: null, phone: null });
 });

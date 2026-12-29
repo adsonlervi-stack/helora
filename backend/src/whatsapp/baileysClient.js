@@ -1,4 +1,5 @@
 import { guardedSend, noteIncoming, noteConnected, notePaired, noteDelivered, runAs } from "./sendGuard.js";
+import crypto from "crypto";
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
@@ -42,7 +43,8 @@ import {
   getCloudChannel,
   mergeDuplicateConversations,
   dedupeContacts,
-  markEditedByWaId
+  markEditedByWaId,
+  invalidateConversations
 } from "../config/db.js";
 import { cloudSendText, cloudSendMediaLink, cloudSendLocation, cloudSendContact, cloudReact } from "../meta/cloudClient.js";
 import { toWebp } from "../imageTools.js";
@@ -510,6 +512,7 @@ export async function stopWhatsAppForChannel(channelId, { logout = false, wipe =
   if (conn) {
     conn.stopped = true;
     clearTimeout(conn.reconnectTimer);
+    if (wipe) await noteGap(conn, channelId).catch(() => {});
     if (logout) {
       try {
         await conn.sock?.logout();
@@ -584,6 +587,37 @@ async function saveHistoryImport(accountId, channelId, cfg) {
   );
 }
 export const HISTORY_DAYS = 15;
+
+// ---------------------------------------------------------------- Buraco de uma desconexão
+// Quando o número é desvinculado (pelo celular, pelo WhatsApp ou pelo botão), o que chega até a nova leitura do QR
+// fica só no celular. Guardamos desde quando ficou fora e, ao parear de novo o MESMO número, aproveitamos o
+// histórico que o celular manda na conexão para trazer essas mensagens (antes era descartado).
+const gapKey = (channelId) => `wa_gap_${channelId}`;
+const recoverWin = new Map(); // channelId -> { since, until } janela em que mensagem recuperada reabre a conversa
+async function readGaps(accountId, channelId) {
+  const { data } = await supabase.from("account_integrations").select("config").eq("account_id", accountId).eq("provider", gapKey(channelId)).maybeSingle();
+  return data?.config?.phones || {};
+}
+const writeGaps = (accountId, channelId, phones) => supabase.from("account_integrations").upsert(
+  { account_id: accountId, provider: gapKey(channelId), config: { phones }, status: "connected", updated_at: new Date().toISOString() }, { onConflict: "account_id,provider" }).then(() => {}, () => {});
+async function noteGap(conn, channelId) {
+  if (!conn?.accountId || !conn.phone) return;
+  const phones = await readGaps(conn.accountId, channelId).catch(() => ({}));
+  if (phones[conn.phone] && Date.now() - phones[conn.phone] < 7 * 86400000) return; // já fora do ar: vale o começo
+  phones[conn.phone] = conn.lastSignalAt || Date.now();
+  await writeGaps(conn.accountId, channelId, phones);
+}
+/** Ao conectar: se este número estava fora, abre a janela de recuperação (máx. 7 dias). */
+async function openGap(accountId, channelId, phone) {
+  const phones = await readGaps(accountId, channelId).catch(() => ({}));
+  const since = phones[phone];
+  if (!since) return;
+  delete phones[phone];
+  recoverWin.set(channelId, { since: Math.max(since - 5 * 60000, Date.now() - 7 * 86400000), until: Date.now() + 40 * 60000 });
+  await writeGaps(accountId, channelId, phones);
+  console.log(`[Recuperar] ${channelId}: número ficou fora desde ${new Date(since).toISOString()}; buscando o que chegou nesse período`);
+}
+const recoverOf = (channelId) => { const w = recoverWin.get(channelId); return w && w.until > Date.now() ? w : null; };
 // Importação em andamento por canal (com o número conectado): contadores ficam aqui e vão para o banco aos poucos
 const histJobs = new Map(); // channelId -> { accountId, since, imported, conversations, done, total, stop }
 
@@ -635,7 +669,7 @@ function startOnDemandImport(channelId, accountId, cfg) {
         const oldest = await oldestOf(c.id);
         if (!oldest || new Date(oldest.timestamp).getTime() <= since) break; // já cobre os 15 dias (ou não há ponto de partida)
         const sock = liveSock(channelId); // para se o número cair
-        await sock.fetchMessageHistory(50, { remoteJid: c.external_id, id: oldest.whatsapp_message_id, fromMe: oldest.direction === "out" }, Math.floor(new Date(oldest.timestamp).getTime() / 1000));
+        await sock.fetchMessageHistory(50, { remoteJid: c.external_id, id: oldest.whatsapp_message_id, fromMe: oldest.direction === "out" }, new Date(oldest.timestamp).getTime());
         // Espera a resposta do celular chegar e ser gravada
         let moved = false;
         for (let w = 0; w < 6 && !moved; w++) {
@@ -822,7 +856,7 @@ export async function fixHistoryDates(accountId, channelId) {
 }
 
 /** Grava mensagens antigas vindas da sincronização do WhatsApp. */
-async function importHistoryMessages(sock, accountId, channelId, messages, { days = 90, pairs = null } = {}) {
+async function importHistoryMessages(sock, accountId, channelId, messages, { days = 90, pairs = null, reopenSince = null } = {}) {
   for (const m of messages || []) unwrapMessage(m);
   const since = Date.now() - days * 86400000;
   const byJid = new Map();
@@ -901,7 +935,11 @@ async function importHistoryMessages(sock, accountId, channelId, messages, { day
       }
       // Conversa criada só pelo histórico: entra encerrada, sem ir para a fila nem notificar ninguém
       if (!before) Object.assign(patch, { status: "resolved", is_new: false, mode: "human", unread: 0 });
-      if (Object.keys(patch).length) await supabase.from("conversations").update(patch).eq("id", conversation.id);
+      // Cliente escreveu enquanto o número estava fora e ninguém respondeu depois: volta para a fila.
+      if (reopenSince && !isGroup && last.direction === "in" && new Date(last.timestamp).getTime() >= reopenSince
+        && (!before || conversation.status === "resolved") && !(before && cur?.last_message_at && new Date(cur.last_message_at) > new Date(last.timestamp)))
+        Object.assign(patch, { status: "open", is_new: true, mode: "human", assigned_agent_id: null, bot_node_id: null, unread: Math.max(1, patch.unread || recentIn || 0) });
+      if (Object.keys(patch).length) { await supabase.from("conversations").update(patch).eq("id", conversation.id); invalidateConversations(accountId); }
     } catch (err) {
       console.warn(`[Histórico] ${jid}:`, err.message);
     }
@@ -913,7 +951,7 @@ async function importHistoryMessages(sock, accountId, channelId, messages, { day
 export async function requestOlderMessages(channelId, jid, oldest) {
   const sock = liveSock(channelId);
   if (!oldest?.whatsappMessageId) throw new Error("Esta conversa ainda não tem mensagens do WhatsApp para servir de ponto de partida.");
-  const ts = Math.floor(new Date(oldest.timestamp).getTime() / 1000);
+  const ts = new Date(oldest.timestamp).getTime();
   return sock.fetchMessageHistory(50, { remoteJid: jid, id: oldest.whatsappMessageId, fromMe: oldest.direction === "out" }, ts);
 }
 
@@ -938,23 +976,29 @@ async function blockDuplicateNumber(channelId, conn) {
  * nas últimas `hours` horas, pede ao celular as 50 mensagens anteriores à mais nova que o Helora tem.
  * Chegam pelo evento de histórico e entram sem duplicar (confere pelo id do WhatsApp).
  */
-export async function recoverRecentMessages(channelId, accountId, hours = 48) {
+export async function recoverRecentMessages(channelId, accountId, hours = 48, conversationId = null) {
   const sock = liveSock(channelId);
   const since = new Date(Date.now() - hours * 3600e3).toISOString();
-  const { data: convs } = await supabase.from("conversations").select("id, external_id, is_group")
-    .eq("account_id", accountId).eq("channel_id", channelId).eq("platform", "whatsapp").gte("last_message_at", since)
-    .order("last_message_at", { ascending: false }).limit(150);
+  recoverWin.set(channelId, { since: Date.now() - hours * 3600e3, until: Date.now() + 20 * 60000 });
+  let query = supabase.from("conversations").select("id, external_id, is_group")
+    .eq("account_id", accountId).eq("channel_id", channelId).eq("platform", "whatsapp");
+  query = conversationId ? query.eq("id", conversationId) : query.gte("last_message_at", since);
+  const { data: convs } = await query.order("last_message_at", { ascending: false }).limit(150);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let asked = 0;
   for (const c of convs || []) {
     if (!c.external_id || c.external_id.endsWith("@newsletter") || c.external_id.endsWith("@broadcast")) continue;
     const { data: newest } = await supabase.from("messages").select("whatsapp_message_id, timestamp, direction")
       .eq("conversation_id", c.id).not("whatsapp_message_id", "is", null).order("timestamp", { ascending: false }).limit(1).maybeSingle();
     if (!newest) continue;
+    const ask = (id, fromMe, ts) => sock.fetchMessageHistory(50, { remoteJid: c.external_id, id, fromMe }, ts);
     try {
-      await sock.fetchMessageHistory(50, { remoteJid: c.external_id, id: newest.whatsapp_message_id, fromMe: newest.direction === "out" }, Math.floor(new Date(newest.timestamp).getTime() / 1000));
+      await ask(newest.whatsapp_message_id, newest.direction === "out", new Date(newest.timestamp).getTime());
       asked++;
+      // Mais novas que a última do Helora: não há ponto de partida real, então pede "o que veio antes de agora".
+      if (!c.is_group) { await wait(700); await ask(`3EB0${crypto.randomBytes(9).toString("hex").toUpperCase()}`, true, Date.now()); }
     } catch (e) { console.warn(`[Recuperar] ${c.external_id}:`, e.message); }
-    await new Promise((r) => setTimeout(r, 1200)); // devagar, para não sobrecarregar o celular
+    await wait(1200); // devagar, para não sobrecarregar o celular
   }
   console.log(`[Recuperar] ${channelId}: pedido feito em ${asked} conversa(s) das últimas ${hours} h`);
   return { conversations: asked };
@@ -1106,13 +1150,16 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
   on("messaging-history.set", async ({ contacts, chats, messages, syncType, isLatest, progress }) => {
     saveContacts(contacts);
     try {
+      if (messages?.length || syncType === 6) console.log(`[Histórico] ${channelId}: recebido tipo ${syncType}, ${messages?.length || 0} mensagem(ns)`);
       const onDemand = syncType === 6; // pedido ao celular (importação ou "Carregar mensagens antigas")
       const job = histJobs.get(channelId);
       const cfg = job ? null : await getHistoryImport(accountId, channelId);
       const importing = !!job || (cfg && (cfg.status === "pending" || cfg.status === "running"));
-      if (!onDemand && !importing) return;
+      await conn.gapReady;
+      const win = recoverOf(channelId);
+      if (!onDemand && !importing && !win) return;
       // Importação: 15 dias. "Carregar mensagens antigas" dentro da conversa: até 90 dias.
-      const r = await importHistoryMessages(sock, accountId, channelId, messages, { days: importing ? HISTORY_DAYS : 90, pairs: collectLidPairs(chats, contacts) });
+      const r = await importHistoryMessages(sock, accountId, channelId, messages, { days: importing ? HISTORY_DAYS : onDemand ? 90 : (Date.now() - win.since) / 86400000, pairs: collectLidPairs(chats, contacts), reopenSince: win?.since || null });
       if (job) { job.imported += r.imported; job.conversations += r.conversations; }
       else if (cfg && importing && r.imported) {
         // Histórico que o WhatsApp manda sozinho ao ler o QR: só soma (quem encerra é a importação conversa por conversa)
@@ -1183,6 +1230,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       conn.retries = 0;
       scheduleBackup(channelId, sessionFolder(channelId), 500);
       conn.phone = (sock.user?.id || "").split(":")[0].split("@")[0] || null;
+      conn.gapReady = openGap(accountId, channelId, conn.phone).catch(() => {});
       await publishStatus(channelId);
       waUp(channelId, conn.phone ? `+${conn.phone}` : channelId);
       console.log(`[WhatsApp] Dispositivo ${channelId} conectado (${conn.phone}).`);
