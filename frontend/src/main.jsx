@@ -4,11 +4,12 @@ import App from "./App.jsx";
 import "./styles.css";
 import "./apple-theme.css";
 import "./dialogs.js";
+import { dockEl } from "./dock.js";
 import "./selectMenu.js";
 import "./faviconBlink.js";
 // Aviso discreto enquanto o servidor volta
 { let el; window.addEventListener("helora:reconnecting", (e) => {
-  if (e.detail) { if (!el) { el = document.createElement("div"); el.className = "hl-reconnect"; el.innerHTML = "<span></span>Reconectando à Helora…"; document.body.appendChild(el); } }
+  if (e.detail) { if (!el) { el = document.createElement("div"); el.className = "hl-reconnect"; el.innerHTML = "<span></span>Reconectando à Helora…"; dockEl().appendChild(el); } }
   else if (el) { el.remove(); el = null; } }); }
 try { if (localStorage.getItem("helora:theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}
 

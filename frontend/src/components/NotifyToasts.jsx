@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Dock } from "../dock.js";
 import { X, MessageCircle, ArrowRightLeft, LifeBuoy, Bell } from "lucide-react";
 
 const ICON = { message: MessageCircle, new: MessageCircle, pending: MessageCircle, transfer: ArrowRightLeft, support: LifeBuoy };
@@ -17,6 +18,7 @@ export default function NotifyToasts() {
   }, []);
   if (!list.length) return null;
   return (
+    <Dock>
     <div className="ntf-stack">
       {list.map((n) => {
         const I = ICON[n.type] || Bell;
@@ -29,5 +31,6 @@ export default function NotifyToasts() {
         );
       })}
     </div>
+    </Dock>
   );
 }

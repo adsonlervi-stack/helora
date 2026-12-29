@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Dock } from "../dock.js";
 import { Bell, X } from "lucide-react";
 import { notifySupported, notifyEnabled, enableNotify } from "../notifications.js";
 
@@ -10,11 +11,13 @@ export default function NotifyPrompt() {
   });
   if (hide) return null;
   return (
+    <Dock>
     <div className="notify-prompt">
       <Bell size={16} />
       <span>Receber aviso de mensagem nova no canto da tela?</span>
       <button className="pill-btn primary" onClick={async () => { await enableNotify(); setHide(true); }}>Ativar</button>
       <button className="icon-btn" title="Agora não" onClick={() => { try { localStorage.setItem("helora_notify_snooze", String(Date.now() + 3 * 86400e3)); } catch {} setHide(true); }}><X size={14} /></button>
     </div>
+    </Dock>
   );
 }

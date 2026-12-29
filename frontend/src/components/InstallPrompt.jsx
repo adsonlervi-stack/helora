@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Dock } from "../dock.js";
 import { X, Share } from "lucide-react";
 
 const KEY = "helora_pwa_dismiss";
@@ -35,6 +36,7 @@ export default function InstallPrompt() {
   };
 
   return (
+    <Dock>
     <div className="pwa-banner" role="dialog" aria-label="Instalar o Helora">
       <img src="/icon-192.png" alt="" />
       <div className="pwa-banner-txt">
@@ -46,5 +48,6 @@ export default function InstallPrompt() {
       {evt && <button type="button" className="pwa-go" onClick={install}>Instalar</button>}
       <button type="button" className="pwa-x" aria-label="Agora não" onClick={close}><X size={18} /></button>
     </div>
+    </Dock>
   );
 }

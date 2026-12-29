@@ -980,7 +980,7 @@ router.post("/conversations/start", async (req, res) => {
       const waId = await sendTemplateTo(cloudRow, phone, tpl, tplReq.vars || {});
       const hm = tplReq.vars?.headerMedia;
       await addMessage({ accountId: req.accountId, conversationId: conversation.id, direction: "out", author: "operator", text: renderText(tpl, tplReq.vars || {}), whatsappMessageId: waId, senderName: req.userName || null, status: "sent", ...(hm?.url ? { mediaUrl: hm.url, mediaType: hm.kind || "document" } : {}) });
-    } else if (text) await sendTextToConversation(req.accountId, conversation, text, { senderName: req.userName, sign: req.body?.sign !== false || !(await canUnsign(req)) });
+    } else if (text) await sendTextToConversation(req.accountId, conversation, text, { senderName: req.userName, sign: req.body?.sign !== false });
     res.status(201).json(conversation);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -1522,17 +1522,8 @@ router.post("/conversations/:id/notes", async (req, res) => {
   res.json(await addNote({ accountId: req.accountId, conversationId: req.params.id, content }));
 });
 
-// Assinatura obrigatória: só o administrador (ou quem ele liberar) envia sem assinatura.
-async function signUnlocked(accountId) { return (await getIntegration(accountId, "sign_policy").catch(() => null))?.config?.unlocked || []; }
-async function canUnsign(req) { return req.role === "owner" || !!req.isSuperAdmin || (await signUnlocked(req.accountId)).includes(req.userId); }
-router.get("/sign-policy", async (req, res) => {
-  try { res.json({ canToggle: await canUnsign(req), ...(req.role === "owner" || req.isSuperAdmin ? { unlocked: await signUnlocked(req.accountId) } : {}) }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-router.put("/sign-policy", requireOwner, async (req, res) => {
-  try { const unlocked = (Array.isArray(req.body?.unlocked) ? req.body.unlocked : []).map(String).slice(0, 500); await saveIntegration(req.accountId, "sign_policy", { unlocked }); res.json({ unlocked }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
+// Assinatura é livre: cada um liga e desliga (o painel religa sozinho às 8h e às 13h). Rota mantida para quem está com a tela antiga aberta.
+router.get("/sign-policy", (_req, res) => res.json({ canToggle: true }));
 
 // Envio manual de mensagem pelo painel (atendente humano assume a conversa)
 router.post("/conversations/:id/send", async (req, res) => {
@@ -1546,7 +1537,7 @@ router.post("/conversations/:id/send", async (req, res) => {
   try {
     message = await sendTextToConversation(req.accountId, conversation, text, {
       senderName: req.userName,
-      sign: req.body?.sign !== false || !(await canUnsign(req)),
+      sign: req.body?.sign !== false,
       quotedId: req.body?.quotedId || null,
       mentions: Array.isArray(req.body?.mentions) ? req.body.mentions.slice(0, 300).map(String) : null,
       mentionNames: Array.isArray(req.body?.mentionNames) ? req.body.mentionNames.slice(0, 50) : null
@@ -2022,7 +2013,7 @@ router.post("/scheduled-messages", upload.single("file"), async (req, res) => {
       sendAt,
       createdBy: req.userName,
       createdById: req.userId,
-      sign: b.sign === true || b.sign === "true" || !(await canUnsign(req)),
+      sign: b.sign === true || b.sign === "true",
       recurrence,
       recurDay: b.recurDay,
       recurEveryDays: b.recurEveryDays,

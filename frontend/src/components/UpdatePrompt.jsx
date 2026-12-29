@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Dock } from "../dock.js";
 import { RotateCw, X } from "lucide-react";
 
 const CURRENT = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : null;
@@ -29,6 +30,7 @@ export default function UpdatePrompt() {
   useEffect(() => { if (!hidden) return; const t = setTimeout(() => setHidden(false), 10 * 60000); return () => clearTimeout(t); }, [hidden]);
   if (!newVersion || hidden) return null;
   return (
+    <Dock>
     <div className="upd-toast" role="status">
       <span className="upd-ico"><RotateCw size={16} /></span>
       <div className="upd-txt">
@@ -38,5 +40,6 @@ export default function UpdatePrompt() {
       <button className="upd-go" onClick={() => window.location.reload()}>Atualizar</button>
       <button className="upd-x" title="Depois" onClick={() => setHidden(true)}><X size={14} /></button>
     </div>
+    </Dock>
   );
 }

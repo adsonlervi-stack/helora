@@ -1,3 +1,4 @@
+import { startSignWatch } from "./signature.js";
 import PageLoader from "./components/PageLoader.jsx";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { loadMuted, isMuted, useMuted } from "./muted.js";
@@ -69,6 +70,7 @@ export default function App() {
     return q.get("secao") === "financeiro" ? "finance" : q.get("c") ? "conversations" : "home";
   });
   // Acabou de entrar com login e senha: sempre começa na página Início
+  useEffect(() => (session?.user?.id ? startSignWatch() : undefined), [session?.user?.id]);
   useEffect(() => {
     if (!session?.user?.id) return;
     try {

@@ -58,11 +58,7 @@ export default function ConversationsPage({
   const messagesRef = useRef([]);
   messagesRef.current = messages;
   const [msgLoading, setMsgLoading] = useState(false); // abrindo conversa sem nada em cache: mostra o esqueleto
-  const [toast, setToast] = useState(null);
-  const alertMsg = (t) => {
-    setToast(t);
-    setTimeout(() => setToast(null), 4000);
-  };
+  const alertMsg = (t) => notify(t);
 
   // Conversa aberta de fora (CRM, tarefas) que ainda não está na lista carregada
   const [extraConv, setExtraConv] = useState(null);
@@ -443,7 +439,6 @@ export default function ConversationsPage({
         onBack={() => setSelectedId(null)}
         className={selectedId ? "visible-mobile" : ""}
       />
-      {toast && <div className="app-toast">{toast}</div>}
       {closing && (
         <CloseConversationModal
           conversation={closing}

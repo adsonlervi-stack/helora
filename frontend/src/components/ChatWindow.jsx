@@ -12,7 +12,9 @@ import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
 import QuickReplies, { fillVars, resetQuickReplies, QuickReplyEditor } from "./QuickReplies.jsx";
 import { SendTemplateSheet } from "./WaTemplates.jsx";
-import { waTemplates, api, getSignPolicy } from "../api.js";
+import { waTemplates, api } from "../api.js";
+import { isSignOn, onSignChange, setSign } from "../signature.js";
+import { Dock } from "../dock.js";
 import Avatar from "./Avatar.jsx";
 import ClientPanel from "./ClientPanel.jsx";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
@@ -1080,24 +1082,10 @@ export default function ChatWindow({
   const [showStickers, setShowStickers] = useState(false);
   const [clientTyping, setClientTyping] = useState(null); // null | "typing" | "recording"
   const typingSentAt = useRef(0);
-  // Assinatura (*Nome:* no começo da mensagem) — cada atendente escolhe; fica salvo no navegador.
-  const [signOn, setSignOn] = useState(() => {
-    try {
-      return localStorage.getItem("helora_sign") !== "off";
-    } catch {
-      return true;
-    }
-  });
-  // Assinatura obrigatória: atendente só desliga se o administrador liberar.
-  const [signLocked, setSignLocked] = useState(false);
-  useEffect(() => { getSignPolicy().then((p) => { if (!p?.canToggle) { setSignLocked(true); setSignOn(true); } }).catch(() => {}); }, []);
-  const toggleSign = () => signLocked ? notify("A assinatura é obrigatória. Só o administrador pode liberar para desligar.") :
-    setSignOn((v) => {
-      try {
-        localStorage.setItem("helora_sign", v ? "off" : "on");
-      } catch {}
-      return !v;
-    });
+  // Assinatura (*Nome:* no começo da mensagem): cada um liga e desliga; volta sozinha às 8h e às 13h (signature.js).
+  const [signOn, setSignOn] = useState(() => isSignOn());
+  useEffect(() => onSignChange(() => setSignOn(isSignOn())), []);
+  const toggleSign = () => setSign(!signOn);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -1623,13 +1611,13 @@ export default function ChatWindow({
 
           <div className="composer-wrap">
             {offline && (
-              <div className="composer-offline">
+              <Dock><div className="composer-offline">
                 <WifiOff size={16} />
                 <span>
                   {chanStatus === "connecting" ? "WhatsApp reconectando…" : "WhatsApp desconectado."} Não é possível enviar
                   mensagens até reconectar em <strong>Canais</strong>.
                 </span>
-              </div>
+              </div></Dock>
             )}
             {replyTo && !offline && (
               <div className="composer-reply">
@@ -1799,7 +1787,7 @@ export default function ChatWindow({
                     <button type="button" onClick={() => { setAttachOpen(false); fileInputRef.current?.click(); }}><FileText size={16} /> Foto, vídeo ou arquivo</button>
                     <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); startRecording(); }}><Mic size={16} /> Gravar áudio</button>
                     <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); setEmojiOpen(true); }}><Smile size={16} /> Emojis</button>
-                    <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); toggleSign(); }}><PenLine size={16} /> Assinatura: {signLocked ? "obrigatória" : signOn ? "ligada" : "desligada"}</button>
+                    <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); toggleSign(); }}><PenLine size={16} /> Assinatura: {signOn ? "ligada" : "desligada"}</button>
                     {conversation.platform === "whatsapp" && (
                       <>
                         <button type="button" onClick={() => { setAttachOpen(false); setSpecial("contact"); }}><UserRound size={16} /> Contato</button>
@@ -1818,7 +1806,7 @@ export default function ChatWindow({
               <button
                 type="button"
                 className={`composer-icon-btn sign-btn desk-only ${signOn ? "on" : ""}`}
-                title={signLocked ? "Assinatura obrigatória (definida pelo administrador)" : signOn ? "Assinatura ligada: o cliente vê seu nome. Clique para desligar" : "Assinatura desligada. Clique para ligar"}
+                title={signOn ? "Assinatura ligada: o cliente vê seu nome. Clique para desligar" : "Assinatura desligada. Clique para ligar"}
                 onClick={toggleSign}
               >
                 <PenLine size={17} />

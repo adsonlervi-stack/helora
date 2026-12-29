@@ -65,8 +65,6 @@ import {
   getAccountSettingsApi,
   updateAccountSettingsApi,
   getAccountTabsApi,
-  getSignPolicy,
-  saveSignPolicy,
   getAccessLogsApi,
   setAgentTabsApi
 } from "../api.js";
@@ -1249,36 +1247,9 @@ function AgentTabsTab() {
       <button className="pill-btn primary" onClick={save}>Salvar</button>
       {msg && <div className={`admin-feedback ${msg.type}`} style={{ marginTop: 10 }}>{msg.text}</div>}
     </div>
-    <SignPolicyCard />
     </>
   );
 }
-
-// Assinatura obrigatória: só o administrador desliga; ele pode liberar atendentes específicos.
-function SignPolicyCard() {
-  const [team, setTeam] = useState(null);
-  const [unlocked, setUnlocked] = useState([]);
-  useEffect(() => {
-    getTeam().then((t) => setTeam((Array.isArray(t) ? t : t?.members || []).filter((m) => m.role !== "owner" && !m.is_super_admin))).catch(() => setTeam([]));
-    getSignPolicy().then((p) => setUnlocked(p.unlocked || [])).catch(() => {});
-  }, []);
-  const toggle = async (id) => {
-    const next = unlocked.includes(id) ? unlocked.filter((x) => x !== id) : [...unlocked, id];
-    setUnlocked(next);
-    try { await saveSignPolicy(next); notify("Salvo."); } catch (e) { notify(e.response?.data?.error || e.message, "error"); }
-  };
-  return (
-    <div className="card" style={{ marginTop: 16 }}>
-      <div style={{ fontSize: 15, fontWeight: 600 }}>Assinatura nas mensagens</div>
-      <div style={{ fontSize: 13, color: "var(--muted, #6e6e73)", marginTop: 4 }}>A assinatura é obrigatória para os atendentes. Só o administrador pode desligar. Marque quem também pode.</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-        {team === null ? <div className="cv-muted">Carregando…</div> : !team.length ? <div className="cv-muted">Nenhum atendente cadastrado.</div> :
-          team.map((m) => <label key={m.id} className="bh-switch"><input type="checkbox" checked={unlocked.includes(m.id)} onChange={() => toggle(m.id)} /> {m.name || m.email} pode desligar a assinatura</label>)}
-      </div>
-    </div>
-  );
-}
-
 
 function AccessTab() {
   const [logs, setLogs] = useState(null);

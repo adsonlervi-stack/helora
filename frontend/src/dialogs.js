@@ -1,4 +1,5 @@
 // Avisos e confirmações do próprio Helora (no lugar do alert/confirm/prompt do navegador).
+import { dockEl } from "./dock.js";
 const ensureRoot = () => {
   let root = document.getElementById("hl-dialogs");
   if (!root) { root = document.createElement("div"); root.id = "hl-dialogs"; document.body.appendChild(root); }
@@ -8,7 +9,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 
 /** Aviso rápido no canto da tela (some sozinho). */
 export function notify(message, type = "info") {
-  const root = ensureRoot();
+  const root = dockEl();
   let stack = root.querySelector(".hl-toasts");
   if (!stack) { stack = document.createElement("div"); stack.className = "hl-toasts"; root.appendChild(stack); }
   const t = document.createElement("div");
