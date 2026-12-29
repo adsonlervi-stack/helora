@@ -44,7 +44,8 @@ import {
   mergeDuplicateConversations,
   dedupeContacts,
   markEditedByWaId,
-  invalidateConversations
+  invalidateConversations,
+  freshDepartment
 } from "../config/db.js";
 import { cloudSendText, cloudSendMediaLink, cloudSendLocation, cloudSendContact, cloudReact } from "../meta/cloudClient.js";
 import { toWebp } from "../imageTools.js";
@@ -937,8 +938,10 @@ async function importHistoryMessages(sock, accountId, channelId, messages, { day
       if (!before) Object.assign(patch, { status: "resolved", is_new: false, mode: "human", unread: 0 });
       // Cliente escreveu enquanto o número estava fora e ninguém respondeu depois: volta para a fila.
       if (reopenSince && !isGroup && last.direction === "in" && new Date(last.timestamp).getTime() >= reopenSince
-        && (!before || conversation.status === "resolved") && !(before && cur?.last_message_at && new Date(cur.last_message_at) > new Date(last.timestamp)))
-        Object.assign(patch, { status: "open", is_new: true, mode: "human", assigned_agent_id: null, bot_node_id: null, unread: Math.max(1, patch.unread || recentIn || 0) });
+        && (!before || conversation.status === "resolved") && !(before && cur?.last_message_at && new Date(cur.last_message_at) > new Date(last.timestamp))) {
+        const dep = (await freshDepartment(channelId).catch(() => ({}))).departmentId;
+        Object.assign(patch, { ...(dep ? { department_id: dep } : {}), status: "open", is_new: true, mode: "human", assigned_agent_id: null, bot_node_id: null, unread: Math.max(1, patch.unread || recentIn || 0) });
+      }
       if (Object.keys(patch).length) { await supabase.from("conversations").update(patch).eq("id", conversation.id); invalidateConversations(accountId); }
     } catch (err) {
       console.warn(`[Histórico] ${jid}:`, err.message);
@@ -1606,7 +1609,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       // O bot só reage a mensagens de texto (com ou sem legenda) — mídia
       // pura sem legenda não aciona o menu, só fica salva na conversa.
       // Mensagem atrasada (chegou depois de uma queda) não aciona o robô: fica para a equipe ver.
-      if (late && !isGroup) { if (conversation.status === "resolved") updateConversation(accountId, conversation.id, { status: "open", isNew: true }).catch(() => {}); continue; }
+      if (late && !isGroup) { if (conversation.status === "resolved") updateConversation(accountId, conversation.id, { status: "open", isNew: true, assignedAgentId: null, ...(await freshDepartment(channelId).catch(() => ({}))) }).catch(() => {}); continue; }
       // Resposta à confirmação de consulta da agenda ("1" confirma, "2" remarca): responde e não aciona o robô
       if (text && !isGroup) {
         const appt = /^\s*\S{1,40}\s*$/.test(text) || text.length <= 40 ? await import("../meetingNotify.js").then((m) => m.handleAppointmentReply(accountId, conversation, text)).catch(() => false) : false;
@@ -1618,7 +1621,7 @@ export async function startWhatsAppForChannel(channelId, accountId, { pairingPho
       // Áudio, foto ou arquivo sem texto numa conversa encerrada: o robô não reage a mídia,
       // mas a conversa precisa voltar para a fila (antes ela ficava escondida em "resolvidas").
       if (!text && !isGroup && conversation.status === "resolved") {
-        const reopen = { status: "open", isNew: true, mode: "human", assignedAgentId: null, botNodeId: null };
+        const reopen = { status: "open", isNew: true, mode: "human", assignedAgentId: null, botNodeId: null, ...(await freshDepartment(channelId).catch(() => ({}))) };
         await updateConversation(accountId, conversation.id, reopen).catch((err) => console.error("[WhatsApp] reabrir conversa:", err.message));
         Object.assign(conversation, reopen);
       }

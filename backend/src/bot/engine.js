@@ -265,7 +265,9 @@ async function handleIncomingInner(accountId, conversation, rawText, send) {
     }
   }
   if (conversation.status === "resolved") {
-    const reset = { status: "open", mode: "bot", assignedAgentId: null, botNodeId: null, flowVars: {} };
+    // Encerrou = acabou aquele atendimento: o próximo entra no setor padrão do canal, não no último setor que atendeu.
+    const { freshDepartment } = await import("../config/db.js");
+    const reset = { status: "open", mode: "bot", assignedAgentId: null, botNodeId: null, flowVars: {}, ...(await freshDepartment(conversation.channelId).catch(() => ({}))) };
     await updateConversation(accountId, conversation.id, reset).catch(() => {});
     Object.assign(conversation, reset, { isNew: true });
   }

@@ -865,6 +865,12 @@ async function applySavedNames(accountId, list) {
 // grava algo numa conversa da empresa; pedidos simultâneos usam a mesma busca.
 const CONV_CACHE_TTL = 8000;
 const convListCache = new Map(); // accountId -> { at, promise }
+/** Atendimento novo começa no setor padrão do canal. Devolve o trecho para o updateConversation (vazio se o canal não tem setor). */
+export async function freshDepartment(channelId) {
+  if (!channelId) return {};
+  const { data } = await supabase.from("channels").select("department_id").eq("id", channelId).maybeSingle();
+  return data?.department_id ? { departmentId: data.department_id } : {};
+}
 export function invalidateConversations(accountId) {
   if (accountId) convListCache.delete(accountId);
   else convListCache.clear();

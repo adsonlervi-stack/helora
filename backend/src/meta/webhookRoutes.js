@@ -126,7 +126,7 @@ router.post("/webhook/meta", async (req, res) => {
         await addMessage({ accountId, conversationId: conversation.id, direction: "out", author: "bot", text: useButtons ? `${out}\n\n${extra.choices.map((c) => `[ ${c.label} ]`).join("\n")}` : out });
       };
       // Mídia sem texto numa conversa encerrada: reabre na fila (o robô não reage a mídia)
-      if (!text && conversation.status === "resolved") await updateConversation(accountId, conversation.id, { status: "open", isNew: true, mode: "human", assignedAgentId: null, botNodeId: null }).catch(() => {});
+      if (!text && conversation.status === "resolved") await updateConversation(accountId, conversation.id, { status: "open", isNew: true, mode: "human", assignedAgentId: null, botNodeId: null, ...(await (await import("../config/db.js")).freshDepartment(conversation.channelId).catch(() => ({}))) }).catch(() => {});
       const reply = text ? await handleIncoming(accountId, conversation, botText, metaSend) : null;
 
       if (conversation.isNew) {
