@@ -255,8 +255,12 @@ export default function ScheduledMessagesTab() {
               <div className="sch2-when"><Clock3 size={14} /> {formatDateTime(m.sendAt)}</div>
               <strong>{m.conversationName || "Conversa removida"}</strong>
               <p>{m.text?.startsWith("::nota::") ? `Lembrete (nota interna): ${m.text.slice(8)}` : m.text}</p>
-              {m.status === "failed" && m.error && <small className="sch2-err">{m.error}</small>}
-              {m.status === "failed" && m.conversationName && <button className="sch2-cancel sch2-retry" onClick={() => handleRetry(m)}>Enviar agora</button>}
+              {m.status === "failed" && (
+                <div className="sch2-fail">
+                  {m.error && <small className="sch2-err">{/^connection closed$/i.test(m.error) ? "O WhatsApp do canal estava desconectado." : m.error}</small>}
+                  {m.conversationName && <button className="sch2-retry" onClick={() => handleRetry(m)}>Enviar agora</button>}
+                </div>
+              )}
               {m.status === "pending" && <button className="sch2-cancel" onClick={() => handleCancel(m.id)}>Cancelar</button>}
             </div>
           ))}

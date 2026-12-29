@@ -245,7 +245,7 @@ function OverviewStats({ refreshKey, tabs }) {
       <div className="db-minis">
         <Mini icon={Smile} label="CSAT médio" value={stats.csat.average ? `${Number(stats.csat.average).toFixed(1)}/5` : "—"} sub={`${stats.csat.count} avaliação(ões)`} />
         <Mini icon={Bot} label={stats.botResolved == null ? "Respondidas pelo bot" : "Resolvidas pelo bot"} value={stats.botResolved ?? botStage?.value ?? 0} sub={stats.botResolved == null ? "robô respondeu" : "sem atendente"} />
-        <Mini icon={UserCheck} label="Atendidas por pessoa" value={escalatedStage?.value ?? 0} sub="equipe respondeu" />
+        <Mini icon={UserCheck} label="Atendidas por pessoa" value={stats.botResolved == null ? "—" : escalatedStage?.value ?? 0} sub="equipe respondeu" />
         <Mini icon={Clock3} label="1ª resposta" value={formatMinutes(stats.stageTable[1]?.avgMinutes ?? stats.stageTable[0]?.avgMinutes)} sub="tempo médio" />
         <Mini icon={Clock3} label="Atendimento" value={formatMinutes(stats.tma?.avgMinutes)} sub={`${stats.tma?.count ?? 0} resolvida(s)`} />
         <Mini icon={Inbox} label="Em aberto" value={openCount} sub="aguardando" />

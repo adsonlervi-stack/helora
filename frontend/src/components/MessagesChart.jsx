@@ -19,7 +19,7 @@ export default function MessagesChart({ data }) {
 
   return (
     <ResponsiveContainer width="100%" height={200}>
-      <AreaChart data={chartData} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+      <AreaChart data={chartData} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="msgFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#2b82ea" stopOpacity={0.35} />
@@ -33,7 +33,7 @@ export default function MessagesChart({ data }) {
           axisLine={false}
           tickLine={false}
         />
-        <YAxis tick={{ fontSize: 11, fill: "#6e7a7a" }} axisLine={false} tickLine={false} width={28} />
+        <YAxis tick={{ fontSize: 11, fill: "#6e7a7a" }} axisLine={false} tickLine={false} width={36} />
         <Tooltip
           contentStyle={{
             borderRadius: 10,

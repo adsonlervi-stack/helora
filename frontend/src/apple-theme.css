@@ -5250,4 +5250,6 @@ body:has(.fchat) #hl-dock { right: 414px; }
 #hl-dock:has(.ch-alert) .composer-offline { display: none; }
 [data-theme="dark"] #hl-dock .ch-alert, [data-theme="dark"] #hl-dock .composer-offline { background: #2c2c2e; color: #f5f5f7; border-color: #3a3a3c; }
 
-.sch2-cancel.sch2-retry { color: #0071e3; }
+.sch2-fail { flex: 0 0 150px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.sch2-retry { border: 0; border-radius: 8px; padding: 5px 10px; background: rgba(0,113,227,.1); color: #0071e3; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sch2-retry:hover { background: rgba(0,113,227,.18); }
