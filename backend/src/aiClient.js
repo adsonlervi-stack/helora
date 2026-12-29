@@ -13,8 +13,6 @@ const envProvider = () => {
   return null;
 };
 export const DEFAULT_MODELS = { openai: "gpt-4o-mini", anthropic: "claude-haiku-5-5", gemini: "gemini-2.5-flash" };
-export const aiConfigured = () => !!envProvider();
-export const aiProvider = () => envProvider();
 
 /** Qual IA usar para esta empresa: a conectada por ela (preferida) ou a do servidor. */
 /** IA da própria Helora (chave do servidor). As empresas não conectam IA própria: o uso é cobrado à parte. */
@@ -48,7 +46,6 @@ export async function trackAIUsage(accountId, kind, units = 1) {
     await supabase.from("account_integrations").upsert({ account_id: accountId, provider: "ai_usage", config: cfg, updated_at: new Date().toISOString() }, { onConflict: "account_id,provider" });
   } catch (e) { console.warn("[IA] uso não registrado:", e.message); }
 }
-export async function aiConfiguredFor(accountId) { return !!(await resolveAI(accountId)); }
 
 const textOf = (m) => (typeof m.content === "string" ? m.content : (m.content || []).map((c) => c.text || "").join("\n"));
 

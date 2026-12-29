@@ -1,4 +1,4 @@
-import { askConfirm, askPrompt } from "../dialogs.js";
+import { askConfirm } from "../dialogs.js";
 import React, { useEffect, useState } from "react";
 import { Building2, Megaphone, Trash2, Briefcase, Plus, Pause, Play, UserPlus } from "lucide-react";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
@@ -23,14 +23,6 @@ function formatDate(iso) {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-const TABS = [
-  { key: "dashboard", label: "Painel" },
-  { key: "accounts", label: "Empresas" },
-  { key: "invoices", label: "Cobranças" },
-  { key: "support", label: "Suporte" },
-  { key: "users", label: "Usuários" },
-  { key: "announcements", label: "Comunicados" }
-];
 
 const STATUS_LABEL = { active: "Ativa", suspended: "Suspensa", trial: "Teste" };
 

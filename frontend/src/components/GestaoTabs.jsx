@@ -24,7 +24,6 @@ import {
   setAccountPlanAdmin,
   adminBillingStatus,
   adminRunBilling,
-  adminChargeInvoice,
   adminTestEmail,
   adminUploadBoleto,
   adminSetPayLink,

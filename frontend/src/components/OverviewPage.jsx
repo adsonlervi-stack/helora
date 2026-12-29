@@ -17,7 +17,7 @@ const PLATFORM_LABELS = { whatsapp: "WhatsApp", messenger: "Messenger", instagra
 const PLATFORM_COLORS = { whatsapp: "var(--wa)", messenger: "var(--messenger)", instagram: "var(--instagram-2)" };
 
 function formatMinutes(mins) {
-  if (mins === null || mins === undefined) return "—";
+  if (mins === null || mins === undefined || mins < 0) return "—";
   if (mins < 1) return "< 1 min";
   if (mins < 60) return `${Math.round(mins)} min`;
   const h = Math.floor(mins / 60);
@@ -37,38 +37,6 @@ function todayISO() {
 
 function defaultRange() {
   return { from: isoDaysAgo(30), to: todayISO() };
-}
-
-function KpiCard({ label, value, sub, color, bg, icon: Icon }) {
-  return (
-    <div className="kpi-card">
-      <div className="kpi-card-top">
-        <div className="kpi-label">{label}</div>
-        <div className="kpi-icon" style={{ background: bg, color }}>
-          <Icon size={15} strokeWidth={2.3} />
-        </div>
-      </div>
-      <div className="kpi-value">{value}</div>
-      {sub && <div className="kpi-sub">{sub}</div>}
-    </div>
-  );
-}
-
-function rankRows(list) {
-  if (!list || list.length === 0) {
-    return <div className="rank-empty">Sem dados neste período.</div>;
-  }
-  return (
-    <div className="rank-list">
-      {list.slice(0, 5).map((row, i) => (
-        <div className="rank-row" key={row.name}>
-          <span className="rank-idx">{i + 1}</span>
-          <span className="rank-name">{row.name}</span>
-          <span className="rank-val">{row.count}</span>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 
@@ -276,8 +244,8 @@ function OverviewStats({ refreshKey, tabs }) {
       {/* ===== Números rápidos ===== */}
       <div className="db-minis">
         <Mini icon={Smile} label="CSAT médio" value={stats.csat.average ? `${Number(stats.csat.average).toFixed(1)}/5` : "—"} sub={`${stats.csat.count} avaliação(ões)`} />
-        <Mini icon={Bot} label="Resolvidas pelo bot" value={botStage?.value ?? 0} sub="sem atendente" />
-        <Mini icon={UserCheck} label="Para atendente" value={escalatedStage?.value ?? 0} sub="transferidas" />
+        <Mini icon={Bot} label={stats.botResolved == null ? "Respondidas pelo bot" : "Resolvidas pelo bot"} value={stats.botResolved ?? botStage?.value ?? 0} sub={stats.botResolved == null ? "robô respondeu" : "sem atendente"} />
+        <Mini icon={UserCheck} label="Atendidas por pessoa" value={escalatedStage?.value ?? 0} sub="equipe respondeu" />
         <Mini icon={Clock3} label="1ª resposta" value={formatMinutes(stats.stageTable[1]?.avgMinutes ?? stats.stageTable[0]?.avgMinutes)} sub="tempo médio" />
         <Mini icon={Clock3} label="Atendimento" value={formatMinutes(stats.tma?.avgMinutes)} sub={`${stats.tma?.count ?? 0} resolvida(s)`} />
         <Mini icon={Inbox} label="Em aberto" value={openCount} sub="aguardando" />

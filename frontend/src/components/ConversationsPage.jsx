@@ -1,4 +1,3 @@
-import { askConfirm } from "../dialogs.js";
 import React, { useRef, useCallback, useEffect, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
 import ChatWindow from "./ChatWindow.jsx";

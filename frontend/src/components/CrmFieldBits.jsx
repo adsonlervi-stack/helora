@@ -6,7 +6,6 @@ import { crm } from "../api.js";
 import { notify } from "../dialogs.js";
 import { fmtDoc, docStatus, onlyDigits, editDoc } from "../docs.js";
 
-const OTHER = "__outra__";
 
 /** Opções do campo, respeitando o campo "pai" (ex.: Produto depende do Ramo; linhas "Ramo > Produto"). */
 export function fieldOptions(fd, custom = {}) {

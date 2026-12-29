@@ -10,7 +10,7 @@ import { uploadCrmFile, removeCrmFile, uploadMedia } from "../storage.js";
 import { TEMPLATES, cleanFields, cleanCustom } from "../crmTemplates.js";
 import { RAMOS } from "../insuranceLists.js";
 import { createZip } from "../zip.js";
-import { getPrimaryWhatsAppChannel, findOrCreateConversation, updateConversation, createTask, addMessage } from "../config/db.js";
+import { getPrimaryWhatsAppChannel, findOrCreateConversation, updateConversation, addMessage } from "../config/db.js";
 import { sendTextToConversation, sendMediaUrlToConversation } from "../messaging.js";
 import { getIntegration, saveIntegration } from "../integrations/store.js";
 import { resolveWhatsAppNumber } from "../whatsapp/baileysClient.js";

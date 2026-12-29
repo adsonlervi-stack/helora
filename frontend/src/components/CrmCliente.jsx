@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Building2, History, Briefcase, Users, Plus, X, Phone, Mail, MessageCircle, Trophy, ThumbsDown } from "lucide-react";
-import { crm, integrations } from "../api.js";
-import { AgActivity, NoteBox, AG_TABS, EV_KIND, agIcon, EditActivity } from "./CrmLeadPage.jsx";
+import { crm } from "../api.js";
+import { EV_KIND, agIcon, EditActivity } from "./CrmLeadPage.jsx";
 import MailBox from "./MailBox.jsx";
 import { ClientForm } from "./CrmEmpresas.jsx";
 import { TIPOS } from "./CrmPolicies.jsx";
@@ -22,7 +22,6 @@ export default function CrmCliente({ leadId, ctx, onClose }) {
   const [tab, setTab] = useState("history");
   const [adding, setAdding] = useState(false);
   const [events, setEvents] = useState([]);
-  const [act, setAct] = useState("note");
   const [dealId, setDealId] = useState(leadId);
   const [edit, setEdit] = useState(null);
   const [mail, setMail] = useState(null);

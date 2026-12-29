@@ -3,7 +3,6 @@
 import { supabase, listDepartments, createFlow } from "../config/db.js";
 import { aiChat, resolveAI, trackAIUsage } from "../aiClient.js";
 import { webSearch } from "./websearch.js";
-import { integrationsOf } from "./store.js";
 import { brainContext } from "./brain.js";
 import { uploadMedia } from "../storage.js";
 
@@ -39,7 +38,6 @@ export async function studioChat(accountId, messages, { web = false, deep = fals
 
 /** Gera imagem com a IA conectada (ChatGPT/OpenAI ou Gemini). Devolve { url }. */
 export async function studioImage(accountId, prompt, size = "1024x1024") {
-  const map = await integrationsOf(accountId);
   const openaiKey = process.env.OPENAI_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
   const pref = process.env.AI_IMAGE_PROVIDER || "";

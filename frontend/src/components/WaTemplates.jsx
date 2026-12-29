@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Plus, Star, Trash2, RefreshCw, Send, Pencil, Copy, Image as ImageIc, Video, FileText, Paperclip, Link2, Phone, Reply, Ticket } from "lucide-react";
 import { waTemplates } from "../api.js";
 import { notify, askConfirm } from "../dialogs.js";
@@ -11,7 +11,6 @@ const HEAD = { NONE: "Sem título", TEXT: "Texto", IMAGE: "Imagem", VIDEO: "Víd
 const MEDIA = ["IMAGE", "VIDEO", "DOCUMENT"];
 const ACCEPT = { IMAGE: "image/jpeg,image/png", VIDEO: "video/mp4", DOCUMENT: "application/pdf" };
 const BTN = { quick: ["Resposta rápida", Reply], url: ["Link", Link2], phone: ["Ligar", Phone], code: ["Copiar código", Ticket] };
-export const SOURCES = { first: "Primeiro nome do cliente", name: "Nome completo do cliente", phone: "Telefone do cliente", fixed: "Texto que eu digitar" };
 const err = (e) => e?.response?.data?.error || e?.message || "Erro";
 export const varsCount = (t) => (String(t || "").match(/\{\{\d+\}\}/g) || []).length;
 const comp = (t, type) => t?.components?.find((c) => c.type === type);

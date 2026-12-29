@@ -1,15 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Plug, Check, Search, Settings2, Mail, FileText, Sheet as SheetIcon, Palette, Copy, Trash2, RefreshCw, Plus, ExternalLink, Download, Sparkles, Link2 } from "lucide-react";
+import { Check, Search, Settings2, Mail, Sheet as SheetIcon, Palette, Copy, Trash2, Plus, ExternalLink, Download, Sparkles } from "lucide-react";
 import { integrations, crm, getConversations, googleStatusApi, googleAuthUrlApi, googleDisconnectApi, googleDrive } from "../api.js";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
 import { askConfirm, notify } from "../dialogs.js";
 
 const errText = (e) => e?.response?.data?.error || e?.message || "Erro";
-const AIS = [
-  { id: "openai", name: "ChatGPT", by: "OpenAI", color: "#10a37f", slug: null, keyUrl: "https://platform.openai.com/api-keys", models: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"], note: "Gera textos e imagens." },
-  { id: "anthropic", name: "Claude", by: "Anthropic", color: "#d97757", slug: "claude", keyUrl: "https://console.anthropic.com/settings/keys", models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"], note: "Ótimo para textos e atendimento. Não gera imagens." },
-  { id: "gemini", name: "Gemini", by: "Google", color: "#4285f4", slug: "googlegemini", keyUrl: "https://aistudio.google.com/apikey", models: ["gemini-2.5-flash", "gemini-2.5-pro"], note: "Gera textos e imagens." }
-];
 const copy = (t) => { navigator.clipboard?.writeText(t); notify("Copiado.", "success"); };
 
 /** Logo oficial da marca (Simple Icons). Sem logo disponível → selo com a inicial na cor da marca. */
@@ -255,7 +250,6 @@ function FormsSheet({ forms, onClose, reload }) {
   const [nf, setNf] = useState(null);
   const [groups, setGroups] = useState([]);
   useEffect(() => { getConversations().then((l) => setGroups((Array.isArray(l) ? l : l?.conversations || []).filter((c) => c.isGroup && c.platform === "whatsapp").sort((a, b) => String(a.name).localeCompare(String(b.name))))).catch(() => {}); }, []);
-  const [show, setShow] = useState(null);
   const [tool, setTool] = useState({});
   useEffect(() => { crm.pipelines().then(setPipes).catch(() => {}); }, []);
   const pipeName = (id) => pipes.find((p) => p.id === id)?.name || "Primeiro funil";

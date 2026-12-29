@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { MessageCircle, X, ChevronLeft, Send, ExternalLink, Search } from "lucide-react";
+import { X, Send, ExternalLink, Search } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import { getConversationMessages, sendMessage } from "../api.js";
 

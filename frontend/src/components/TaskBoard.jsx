@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CheckSquare, Paperclip, MessageSquare, CalendarClock, Trash2, MessageCircle, Plus, X, Search, Flag, Tag, Send, FileText, Check, KanbanSquare, Pencil,
+  CheckSquare, Paperclip, MessageSquare, CalendarClock, Trash2, MessageCircle, Plus, X, Search, Tag, Send, FileText, Check, KanbanSquare, Pencil,
   Repeat, Users, Archive, ArchiveRestore, Copy, MoveRight, Palette, ChevronLeft, ChevronRight, AlignLeft, ListChecks, Activity
 } from "lucide-react";
 import { askConfirm, askPrompt, notify } from "../dialogs.js";
-import { Sheet, Group, Row } from "./ui.jsx";
+import { Sheet } from "./ui.jsx";
 import Avatar from "./Avatar.jsx";
 import {
   createTaskApi, updateTaskApi, getTaskColumnsApi, saveTaskColumnsApi, deleteTaskApi, addTaskCommentApi, deleteTaskCommentApi, uploadTaskFileApi, deleteTaskFileApi,
@@ -75,19 +75,6 @@ function dueInfo(t) {
 
 const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
-/** Dia da tarefa para o topo do card: "Hoje · 14:00", "Amanhã", "Qua, 28 out", "Atrasada · 25 out". */
-function dayHeader(t) {
-  if (!t.dueAt) return null;
-  const d = new Date(t.dueAt);
-  const days = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
-  const hm = d.getHours() || d.getMinutes() ? ` · ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "";
-  const dm = d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" }).replace(".", "");
-  const done = t.stage === "done";
-  if (!done && d < new Date()) return { text: `Atrasada · ${days === 0 ? "hoje" + hm : dm}`, cls: "late" };
-  if (days === 0) return { text: `Hoje${hm}`, cls: done ? "ok" : "today" };
-  if (days === 1) return { text: `Amanhã${hm}`, cls: done ? "ok" : "soon" };
-  return { text: `${dm.charAt(0).toUpperCase() + dm.slice(1)}${hm}`, cls: done ? "ok" : "" };
-}
 const DAY_FILTERS = [["", "Todas"], ["late", "Atrasadas"], ["today", "Hoje"], ["tomorrow", "Amanhã"], ["week", "7 dias"], ["nodate", "Sem data"]];
 function matchDay(t, day) {
   if (!day) return true;

@@ -98,7 +98,6 @@ export async function exportConversation(res, accountId, conversationId, opts = 
 
   // ---- Linhas da conversa ----
   const rows = msgs.map((m, i) => {
-    const x = m.extra || {};
     const md = media.get(m.id);
     const notes = [];
     if (m.forwarded) notes.push("Encaminhada");

@@ -4,7 +4,6 @@ import { playMascot, playIntro } from "../notifications.js";
 
 // Momentos do mascote: boas-vindas ao entrar (1x por dia), comemorações e telas vazias.
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
-const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
 /** Tela de carregamento com o mascote (no lugar de "Carregando sua conta…"). */
 export function MascotLoading({ text = "Preparando tudo para você…" }) {

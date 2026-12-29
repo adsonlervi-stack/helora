@@ -451,10 +451,18 @@ begin
     from scoped_messages
     where author = 'bot'
   ),
+  human_handled as (
+    select distinct conversation_id from scoped_messages where author = 'operator'
+  ),
   escalated as (
+    select count(*) as cnt from human_handled
+  ),
+  bot_resolved as (
     select count(*) as cnt
-    from scoped_conversations
-    where mode = 'human' or status = 'resolved'
+    from scoped_conversations c
+    where c.status = 'resolved'
+      and exists (select 1 from scoped_messages m where m.conversation_id = c.id and m.author = 'bot')
+      and not exists (select 1 from human_handled h where h.conversation_id = c.id)
   ),
   resolved as (
     select count(*) as cnt
@@ -466,38 +474,45 @@ begin
     from csat_responses cr
     join scoped_conversations c on c.id = cr.conversation_id
   ),
-  first_in as (
-    select conversation_id, min("timestamp") as ts
+  -- Um atendimento vai da 1ª mensagem até o "Conversa encerrada". A mesma conversa pode ter vários.
+  marks as (
+    select conversation_id, "timestamp" as ts, direction, author, text,
+      (author = 'system' and extra->>'kind' = 'closed') as is_close
     from scoped_messages
-    where direction = 'in'
-    group by conversation_id
+    where author <> 'system' or extra->>'kind' = 'closed'
   ),
-  first_bot_out as (
-    select conversation_id, min("timestamp") as ts
-    from scoped_messages
-    where direction = 'out' and author = 'bot'
-    group by conversation_id
+  sessions as (
+    select *, coalesce(sum(is_close::int) over (
+      partition by conversation_id order by ts rows between unbounded preceding and 1 preceding), 0) as n
+    from marks
   ),
-  first_human_out as (
-    select conversation_id, min("timestamp") as ts
-    from scoped_messages
-    where direction = 'out' and author = 'operator'
-    group by conversation_id
+  starts as (
+    -- nota da pesquisa (1 a 5) enviada depois de encerrar não abre atendimento novo
+    select conversation_id, n, min(ts) as ts
+    from sessions
+    where direction = 'in' and not (n > 0 and coalesce(text, '') ~ '^\s*[1-5]\s*$')
+    group by conversation_id, n
+  ),
+  replies as (
+    select st.conversation_id, st.n, st.ts as started,
+      min(s.ts) filter (where s.author = 'bot') as bot_at,
+      min(s.ts) filter (where s.author = 'operator') as human_at,
+      min(s.ts) filter (where s.is_close) as closed_at
+    from starts st
+    join sessions s on s.conversation_id = st.conversation_id and s.n = st.n and s.ts > st.ts
+    group by st.conversation_id, st.n, st.ts
   ),
   tmr_bot as (
-    select avg(extract(epoch from (fbo.ts - fi.ts)) / 60) as avg_minutes, count(*) as cnt
-    from first_in fi
-    join first_bot_out fbo on fbo.conversation_id = fi.conversation_id
+    select avg(extract(epoch from (bot_at - started)) / 60) as avg_minutes, count(*) as cnt
+    from replies where bot_at is not null
   ),
   tmr_human as (
-    select avg(extract(epoch from (fho.ts - fi.ts)) / 60) as avg_minutes, count(*) as cnt
-    from first_in fi
-    join first_human_out fho on fho.conversation_id = fi.conversation_id
+    select avg(extract(epoch from (human_at - started)) / 60) as avg_minutes, count(*) as cnt
+    from replies where human_at is not null
   ),
   tma as (
-    select avg(extract(epoch from (resolved_at - created_at)) / 60) as avg_minutes, count(*) as cnt
-    from scoped_conversations
-    where status = 'resolved' and resolved_at is not null
+    select avg(extract(epoch from (closed_at - started)) / 60) as avg_minutes, count(*) as cnt
+    from replies where closed_at is not null
   ),
   messages_by_day as (
     select jsonb_agg(jsonb_build_object('date', d::date, 'count', coalesce(cnt, 0)) order by d)
@@ -542,9 +557,10 @@ begin
     'funnel', jsonb_build_array(
       jsonb_build_object('key', 'received', 'label', 'Conversas iniciadas', 'value', (select conversations from totals)),
       jsonb_build_object('key', 'bot', 'label', 'Respondidas pelo bot', 'value', (select cnt from bot_handled)),
-      jsonb_build_object('key', 'escalated', 'label', 'Transferidas p/ atendente', 'value', (select cnt from escalated)),
+      jsonb_build_object('key', 'escalated', 'label', 'Atendidas por pessoa', 'value', (select cnt from escalated)),
       jsonb_build_object('key', 'resolved', 'label', 'Resolvidas', 'value', (select cnt from resolved))
     ),
+    'botResolved', (select cnt from bot_resolved),
     'csat', jsonb_build_object('average', (select average from csat), 'count', (select cnt from csat)),
     'stageTable', jsonb_build_array(
       jsonb_build_object('stage', 'Bot (1ª resposta)', 'avgMinutes', (select avg_minutes from tmr_bot), 'count', (select cnt from tmr_bot)),

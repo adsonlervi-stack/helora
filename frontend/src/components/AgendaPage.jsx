@@ -5,8 +5,6 @@ import { Sheet } from "./ui.jsx";
 import { askConfirm } from "../dialogs.js";
 import { MascotEmpty } from "./MascotMoments.jsx";
 
-// Agenda de atendimento (clínicas, consultórios, serviços com hora marcada).
-const TZ = "America/Sao_Paulo";
 const DOW = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const STATUS = {
   agendada: { label: "Agendada", c: "#0071e3" },

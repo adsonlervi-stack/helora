@@ -1,7 +1,7 @@
 import { askConfirm } from "../dialogs.js";
 import { AwayButton } from "./Away.jsx";
 import React, { useEffect, useRef, useState } from "react";
-import { Plus, Trash2, Smartphone, QrCode, Pencil, Workflow, ChevronDown, ChevronRight, Wifi, WifiOff, RotateCw, Power, Users, Clock, Instagram, Facebook, Mail, MessageCircle , History, Phone , Shield } from "lucide-react";
+import { Plus, Trash2, Smartphone, QrCode, Pencil, ChevronDown, ChevronRight, RotateCw, Power, Instagram, Facebook, Mail, MessageCircle , History, Phone , Shield } from "lucide-react";
 import {
   getChannels,
   createChannelApi,
@@ -346,7 +346,6 @@ export default function ChannelsPage() {
     { k: "mail", icon: Mail, color: "#EA4335", title: "E-mail", sub: "Gmail, Outlook ou e-mail próprio", go: "connections" }
   ];
   const typeLabel = (c) => (c.platform === "whatsapp" ? (c.provider === "cloud" ? "Cloud API" : "WhatsApp QR") : PLATFORM_LABELS[c.platform]);
-  const when = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
   const recover = async (c) => {
     if (!await askConfirm(`Recuperar as mensagens das últimas 48 h de "${c.name}"?\n\nO Helora pede ao celular as mensagens que não chegaram (por exemplo, durante uma queda). O número continua conectado e nada é enviado ao cliente. Pode levar alguns minutos: as mensagens aparecem nas conversas aos poucos.`, { okText: "Recuperar" })) return;
     try { await api.post(`/channels/${c.id}/whatsapp/recover`, { hours: 48 }); alert("Pedido enviado. As mensagens que faltavam vão aparecer nas conversas em alguns minutos."); } catch (e) { alert(e?.response?.data?.error || e.message); }

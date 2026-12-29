@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Phone, MessageCircle, Mail, ClipboardList, CalendarDays, Plus, Trash2, Pencil, X } from "lucide-react";
+import { Phone, MessageCircle, Mail, ClipboardList, CalendarDays, Plus, Trash2, X } from "lucide-react";
 import { Sheet, Button } from "./ui.jsx";
 
 export const CAD_KINDS = {

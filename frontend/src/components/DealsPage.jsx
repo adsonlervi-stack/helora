@@ -1,4 +1,4 @@
-import { askConfirm, askPrompt } from "../dialogs.js";
+import { askConfirm } from "../dialogs.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, MessageCircle, Trophy, XCircle, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
 import { getDeals, createDealApi, updateDealApi, removeDeal, getTeam, getPipelineStagesApi, savePipelineStagesApi } from "../api.js";

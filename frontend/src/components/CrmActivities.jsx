@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Plus, Clock, Building2, List, CalendarDays, ChevronLeft, ChevronRight, User, CalendarCheck } from "lucide-react";
+import { Clock, Building2, List, CalendarDays, ChevronLeft, ChevronRight, User, CalendarCheck } from "lucide-react";
 import { crm } from "../api.js";
 import { notify } from "../dialogs.js";
 import { EV_KIND, agIcon, EditActivity } from "./CrmLeadPage.jsx";
@@ -61,7 +61,6 @@ export default function CrmActivities({ ctx, onOpenLead }) {
     const t7 = new Date(t0); t7.setDate(t7.getDate() + 7);
     return { late: pend.filter((e) => new Date(e.startsAt) < now).length, today: pend.filter((e) => { const d = new Date(e.startsAt); return d >= t0 && d < t1; }).length, week: pend.filter((e) => { const d = new Date(e.startsAt); return d >= t0 && d < t7; }).length, all: pend.length };
   }, [pendAll, owner]);
-  const late = rows.filter((e) => !e.done && new Date(e.startsAt) < new Date()).length;
 
   return (
     <div className="ac">

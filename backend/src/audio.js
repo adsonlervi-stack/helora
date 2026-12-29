@@ -43,7 +43,3 @@ export async function convertToOggOpusDetailed(inputBuffer) {
   }
 }
 
-/** Compatível com o uso antigo: devolve só o buffer. */
-export async function convertToOggOpus(inputBuffer) {
-  return (await convertToOggOpusDetailed(inputBuffer)).buffer;
-}

@@ -58,11 +58,3 @@ export async function getPixQrCode(paymentId) {
   }
 }
 
-export async function getPayment(paymentId) {
-  try {
-    const { data } = await api().get(`/payments/${paymentId}`);
-    return data;
-  } catch (e) {
-    throw err(e);
-  }
-}

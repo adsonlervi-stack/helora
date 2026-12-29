@@ -1,6 +1,5 @@
 import { Router } from "express";
 import {
-  listAccounts,
   createAccount,
   createProfile,
   createChannel,
@@ -38,7 +37,6 @@ import {
 } from "../config/db.js";
 import { sendEmail, emailConfigured } from "../email.js";
 import { requireAuth, requireSuperAdmin } from "../middleware/auth.js";
-import { runMigration, migrationState } from "../migrateSupabase.js";
 import { mailWelcomeCompany, mailInvoiceAvailable } from "../emails.js";
 import { ensureAsaasCharge, runBillingCycle, markInvoicePaid } from "../billing.js";
 import { sendMail } from "../email.js";
@@ -51,16 +49,6 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 
 const router = Router();
 
 router.use(requireAuth, requireSuperAdmin);
-
-// Migração do Supabase (uso único, só super admin)
-router.post("/migrate-supabase", async (req, res) => {
-  if (!(process.env.NEW_SUPABASE_URL && process.env.NEW_SUPABASE_SERVICE_ROLE_KEY) && !(process.env.OLD_SUPABASE_URL && process.env.OLD_SUPABASE_SERVICE_ROLE_KEY))
-    return res.status(400).json({ error: "Configure OLD_SUPABASE_URL e OLD_SUPABASE_SERVICE_ROLE_KEY no Railway." });
-  if (migrationState.running) return res.status(409).json({ error: "Já está rodando." });
-  runMigration().catch(() => {});
-  res.status(202).json({ started: true });
-});
-router.get("/migrate-supabase", (req, res) => res.json(migrationState));
 
 // ---------- Cobrança (Asaas / PIX) ----------
 router.get("/billing/status", (req, res) => res.json({ asaas: asaasConfigured(), email: emailConfigured(), sandbox: process.env.ASAAS_SANDBOX === "1" }));
@@ -601,7 +589,6 @@ router.post("/invoices/:id/link", async (req, res) => {
     if (upErr) throw upErr;
     let emailed = false;
     if (url && req.body?.send !== false && inv.accounts?.contact_email && emailConfigured()) {
-      const due = inv.due_date ? inv.due_date.split("-").reverse().join("/") : "";
       emailed = await mailInvoiceAvailable({
         to: inv.accounts.contact_email, name: inv.accounts.contact_name || inv.accounts.name, company: inv.accounts.name,
         amount: inv.amount, dueDate: inv.due_date, reference: inv.reference, link: url
@@ -623,7 +610,6 @@ router.post("/invoices/:id/boleto", upload.single("file"), async (req, res) => {
     if (upErr) throw new Error(/boleto_url/.test(upErr.message) ? "Rode a migration 024 no Supabase." : upErr.message);
     let emailed = false;
     if (req.body?.send !== "false" && inv.accounts?.contact_email && emailConfigured()) {
-      const due = inv.due_date ? inv.due_date.split("-").reverse().join("/") : "";
       emailed = await mailInvoiceAvailable({
         to: inv.accounts.contact_email, name: inv.accounts.contact_name || inv.accounts.name, company: inv.accounts.name,
         amount: inv.amount, dueDate: inv.due_date, reference: inv.reference, link: url

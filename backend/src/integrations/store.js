@@ -28,9 +28,3 @@ export async function deleteIntegration(accountId, provider) {
   await supabase.from("account_integrations").delete().eq("account_id", accountId).eq("provider", provider);
   cache.delete(accountId);
 }
-/** "sk-abc…wxyz" — só para mostrar que existe uma chave salva. */
-export const mask = (v) => {
-  const s = String(v || "");
-  if (!s) return "";
-  return s.length <= 8 ? "••••" : `${s.slice(0, 4)}••••${s.slice(-4)}`;
-};

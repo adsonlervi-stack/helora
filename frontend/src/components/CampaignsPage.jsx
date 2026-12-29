@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Megaphone, Check, Plus, Play, Pause, XCircle, Trash2, Coins, X, Search, ArrowLeft, AlertTriangle } from "lucide-react";
+import { Check, Plus, Play, Pause, XCircle, Trash2, Coins, X, Search, ArrowLeft, AlertTriangle } from "lucide-react";
 import { TemplateChooser } from "./WaTemplates.jsx";
 import { getCampaigns, getCampaignApi, createCampaignApi, campaignActionApi, deleteCampaignApi, getCredits, getContacts, getLabels, getChannels } from "../api.js";
 

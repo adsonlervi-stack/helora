@@ -1,4 +1,4 @@
-import { askConfirm, askPrompt, notify } from "../dialogs.js";
+import { askConfirm } from "../dialogs.js";
 import TaskBoard from "./TaskBoard.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, CheckCircle2, Circle, Paperclip, CalendarClock, AlertTriangle, X } from "lucide-react";

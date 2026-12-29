@@ -135,7 +135,6 @@ export function noteIncoming(channelId, jid, text) {
   return true;
 }
 export const isOptedOut = (jid) => !!S.optOut[bare(jid)];
-export function clearOptOut(jid) { delete S.optOut[bare(jid)]; dirty = true; }
 
 // ---------- Pausa ----------
 export function pause(channelId, hours, reason) {
@@ -197,7 +196,10 @@ function brNow() {
 
 /** Confere as regras e, se passar, coloca o envio na fila do número. */
 export async function guardedSend(channelId, jid, { text = "", sock = null }, fn) {
-  const kind = currentKind();
+  // "scheduled" = mensagem que o atendente agendou para um cliente: segue as regras das automáticas,
+  // menos a de texto repetido quando o cliente já conversa com o número (veja same_text abaixo).
+  const personal = currentKind() === "scheduled";
+  const kind = personal ? "auto" : currentKind();
   const c = ch(channelId);
   const isAutoBulk = kind === "auto" || kind === "bulk";
   const who = bare(jid);
@@ -258,7 +260,7 @@ export async function guardedSend(channelId, jid, { text = "", sock = null }, fn
       const e = (c.texts[h] ||= { list: [] });
       const others = new Set(e.list.map((x) => x.jid));
       others.delete(bare(jid));
-      if (others.size >= LIMITS.sameTextMaxRecipients) throw new GuardError("Mesmo texto enviado para muitos contatos. Use variações ou {nome} na mensagem.", "same_text");
+      if (others.size >= LIMITS.sameTextMaxRecipients && !(personal && warm)) throw new GuardError("Mesmo texto enviado para muitos contatos. Use variações ou {nome} na mensagem.", "same_text");
     }
   }
 

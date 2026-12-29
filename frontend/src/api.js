@@ -143,12 +143,6 @@ try { localStorage.removeItem(ACTING_KEY); } catch {}
 export function getActingAccount() {
   return null;
 }
-export function enterAccount(account) {
-  try {
-    localStorage.setItem(ACTING_KEY, JSON.stringify({ id: account.id, name: account.name }));
-  } catch {}
-  window.location.reload();
-}
 export function leaveAccount() {
   try {
     localStorage.removeItem(ACTING_KEY);
@@ -240,8 +234,6 @@ export const createTeamMemberApi = (data) => api.post("/team", data).then((r) =>
 export const updateTeamMemberApi = (id, patch) => api.patch(`/team/${id}`, patch).then((r) => r.data);
 export const setTeamMemberPasswordApi = (id, password) => api.post(`/team/${id}/password`, { password });
 export const removeTeamMemberApi = (id) => api.delete(`/team/${id}`);
-export const setProfileDepartmentsApi = (profileId, departmentIds) =>
-  api.post(`/team/${profileId}/departments`, { departmentIds }).then((r) => r.data);
 
 // ---- Canais (dispositivos WhatsApp / Messenger / Instagram) ----
 export const setConversationAvatarApi = (id, avatar) => api.post(`/conversations/${id}/avatar`, { avatar }).then((r) => r.data);
@@ -283,8 +275,6 @@ export const removeLabel = (id) => api.delete(`/labels/${id}`);
 export const uploadCannedAttachment = (id, file) => { const f = new FormData(); f.append("file", file); return api.post(`/canned-responses/${id}/attachment`, f).then((r) => r.data); };
 export const removeCannedAttachment = (id) => api.delete(`/canned-responses/${id}/attachment`);
 export const getCannedResponses = () => api.get("/canned-responses").then((r) => r.data);
-export const createCannedResponseApi = (shortCode, content, personal = false) =>
-  api.post("/canned-responses", { shortCode, content, personal }).then((r) => r.data);
 export const removeCannedResponse = (id) => api.delete(`/canned-responses/${id}`);
 export const saveCannedResponseApi = (id, body) => (id ? api.patch(`/canned-responses/${id}`, body) : api.post("/canned-responses", body)).then((r) => r.data);
 export const getAllCannedResponses = () => api.get("/canned-responses?all=1").then((r) => r.data);
@@ -312,9 +302,6 @@ export const createAutoReply = (keyword, response) =>
   api.post("/autoreplies", { keyword, response }).then((r) => r.data);
 export const removeAutoReply = (id) => api.delete(`/autoreplies/${id}`);
 
-// ---- Fluxo do bot (construtor de árvore de decisão) ----
-export const getBotFlow = () => api.get("/bot-flow").then((r) => r.data.flow);
-export const saveBotFlow = (flow) => api.post("/bot-flow", { flow }).then((r) => r.data.flow);
 
 // ---- Admin (só super admin) ----
 export const getAdminAccounts = () => api.get("/admin/accounts").then((r) => r.data);
@@ -357,12 +344,9 @@ export const addTaskCommentApi = (id, text) => api.post(`/tasks/${id}/comments`,
 export const deleteTaskCommentApi = (id, cid) => api.delete(`/tasks/${id}/comments/${cid}`).then((r) => r.data);
 export const uploadTaskFileApi = (id, file) => { const fd = new FormData(); fd.append("file", file); return api.post(`/tasks/${id}/files`, fd).then((r) => r.data); };
 export const deleteTaskFileApi = (id, fid) => api.delete(`/tasks/${id}/files/${fid}`).then((r) => r.data);
+export const retryScheduledMessageApi = (id) => api.post(`/scheduled-messages/${id}/retry`, {}, { savingLabel: "Enviando…", doneLabel: "Na fila de envio" }).then((r) => r.data);
 export const cancelScheduledMessageApi = (id) => api.delete(`/scheduled-messages/${id}`);
 
-// ---- Conta (rodapé editável) ----
-export const getAccount = () => api.get("/account").then((r) => r.data);
-export const updateFooterNote = (footerNote) =>
-  api.post("/account/footer-note", { footerNote }).then((r) => r.data);
 
 // ---- Perfil do usuário logado (avatar) ----
 export const getMyProfile = () => api.get("/profile").then((r) => r.data);
@@ -447,8 +431,6 @@ export const addAdminCredits = (accountId, amount, note) => api.post(`/admin/cre
 // ---- Recuperar senha (público) ----
 export const forgotPasswordApi = (email) => axios.post(`${API_BASE}/auth/forgot`, { email }).then((r) => r.data);
 
-// ---- v3 ----
-export const updateMyProfileApi = (name) => api.patch("/profile", { name }).then((r) => r.data);
 export const changeMyPasswordApi = (password) => api.post("/profile/password", { password });
 export const getAccountSettingsApi = () => api.get("/account-settings").then((r) => r.data);
 export const updateAccountSettingsApi = (patch) => api.patch("/account-settings", patch).then((r) => r.data);
@@ -469,7 +451,6 @@ export const acceptSupportApi = (id) => api.post(`/admin/support/${id}/accept`);
 export const getInvoicePixApi = (id) => api.get(`/billing/invoices/${id}/pix`).then((r) => r.data);
 export const adminBillingStatus = () => api.get("/admin/billing/status").then((r) => r.data);
 export const adminRunBilling = () => api.post("/admin/billing/run").then((r) => r.data);
-export const adminChargeInvoice = (id) => api.post(`/admin/invoices/${id}/charge`).then((r) => r.data);
 export const adminTestEmail = (to) => api.post("/admin/email/test", { to }).then((r) => r.data);
 
 // ---- v4 ----
@@ -598,8 +579,6 @@ export const testWebhook = (id) => api.post(`/webhooks/${id}/test`).then((r) => 
 // ---------- Conexões, Cérebro, Atendentes IA e Helora IA ----------
 export const integrations = {
   list: () => api.get("/integrations").then((r) => r.data),
-  saveAI: (provider, d) => api.put(`/integrations/ai/${provider}`, d).then((r) => r.data),
-  setDefaultAI: (provider) => api.put("/integrations/ai-default", { provider }).then((r) => r.data),
   remove: (provider) => api.delete(`/integrations/${provider}`),
   myEmail: () => api.get("/integrations/me/email").then((r) => r.data),
   saveMyEmail: (d) => api.put("/integrations/me/email", d, { timeout: 60000 }).then((r) => r.data),

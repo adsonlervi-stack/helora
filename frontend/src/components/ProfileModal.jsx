@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { X, UserCog, KeyRound, Mail, CalendarDays, Inbox, IdCard, ShieldCheck, Phone, MessageSquareText, Bell, BellRing, Clock, ChevronDown, Ticket, TicketCheck, MessageSquare, MessageSquareWarning, Users, LifeBuoy, Plug } from "lucide-react";
-import { updateMyProfileApi, changeMyPasswordApi, integrations, googleStatusApi, googleAuthUrlApi, googleDisconnectApi, api } from "../api.js";
+import { changeMyPasswordApi, integrations, googleStatusApi, googleAuthUrlApi, googleDisconnectApi, api } from "../api.js";
 import { AwayForm } from "./Away.jsx";
 import MailBox from "./MailBox.jsx";
 import { NOTIFY_EVENTS, SOUNDS, getNotifyPrefs, setNotifyPrefs, getNotifyMaster, setNotifyMaster, playSound } from "../notifications.js";

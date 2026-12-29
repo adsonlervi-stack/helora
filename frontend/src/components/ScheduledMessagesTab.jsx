@@ -1,3 +1,4 @@
+import { askConfirm, notify } from "../dialogs.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { loadQuickReplies } from "./QuickReplies.jsx";
 import { Clock3, X, Search, Phone, CalendarClock, Cake } from "lucide-react";
@@ -5,19 +6,13 @@ import {
   getScheduledMessages,
   createScheduledMessageApi,
   cancelScheduledMessageApi,
+  retryScheduledMessageApi,
   getConversations,
   getContacts,
   startConversationApi,
-  getCannedResponses,
   crm
 } from "../api.js";
 
-const STATUS_LABELS = {
-  pending: "Agendada",
-  sent: "Enviada",
-  failed: "Falhou",
-  canceled: "Cancelada"
-};
 
 function formatDateTime(iso) {
   return new Date(iso).toLocaleString("pt-BR", {
@@ -156,6 +151,11 @@ export default function ScheduledMessagesTab() {
     load();
   };
 
+  const handleRetry = async (m) => {
+    if (!(await askConfirm(`Enviar agora para ${m.conversationName || "o cliente"}?`, { okText: "Enviar" }))) return;
+    try { await retryScheduledMessageApi(m.id); load(); setTimeout(load, 25000); }
+    catch (e) { notify(e.response?.data?.error || e.message, "error"); }
+  };
   const handleCancel = async (id) => { await cancelScheduledMessageApi(id); load(); };
   const counts = { pending: 0, sent: 0, failed: 0, canceled: 0 };
   items.forEach((m) => { counts[m.status] = (counts[m.status] || 0) + 1; });
@@ -256,6 +256,7 @@ export default function ScheduledMessagesTab() {
               <strong>{m.conversationName || "Conversa removida"}</strong>
               <p>{m.text?.startsWith("::nota::") ? `Lembrete (nota interna): ${m.text.slice(8)}` : m.text}</p>
               {m.status === "failed" && m.error && <small className="sch2-err">{m.error}</small>}
+              {m.status === "failed" && m.conversationName && <button className="sch2-cancel sch2-retry" onClick={() => handleRetry(m)}>Enviar agora</button>}
               {m.status === "pending" && <button className="sch2-cancel" onClick={() => handleCancel(m.id)}>Cancelar</button>}
             </div>
           ))}

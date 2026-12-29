@@ -1,4 +1,4 @@
-import { askConfirm, askPrompt } from "../dialogs.js";
+import { askConfirm } from "../dialogs.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Save, Play, Plus, Minus, Maximize2, Trash2, Copy, X, RotateCcw, Send, Clock3 } from "lucide-react";
 import BusinessHoursEditor from "./BusinessHoursEditor.jsx";

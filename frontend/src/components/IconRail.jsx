@@ -1,7 +1,7 @@
 import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { HelpCircle, LogOut, Camera, UserRound, Moon, Sun, Pencil, KeyRound, Bell, Clock } from "lucide-react";
+import { HelpCircle, LogOut, UserRound, Moon, Sun, Pencil, KeyRound, Bell, Clock } from "lucide-react";
 import { supabase } from "../supabaseClient.js";
 import { uploadAvatar, API_BASE } from "../api.js";
 import { pathFor } from "../routes.js";

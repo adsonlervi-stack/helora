@@ -1,7 +1,7 @@
 import { fmtDoc as fmtDocLive, editDoc } from "../docs.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Search, Filter, ArrowUpDown, Columns3, Upload, Download, Plus, Building2, User, X, ChevronLeft, ChevronRight, PanelLeftClose } from "lucide-react";
+import { Search, Filter, ArrowUpDown, Columns3, Upload, Download, Plus, Building2, User, ChevronLeft, ChevronRight, PanelLeftClose } from "lucide-react";
 import { crm } from "../api.js";
 import { notify } from "../dialogs.js";
 import { openClient } from "./CrmCliente.jsx";

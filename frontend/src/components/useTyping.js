@@ -42,6 +42,3 @@ export function useTyping(room, side) {
   return { othersTyping, notify };
 }
 
-export function TypingDots({ label = "digitando" }) {
-  return null;
-}

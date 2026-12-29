@@ -43,7 +43,6 @@ import { startScheduledMessagesDispatcher } from "./scheduler.js";
 import { startCampaignDispatcher } from "./campaignRunner.js";
 import publicRoutes from "./routes/public.js";
 import publicDocs from "./routes/publicDocs.js";
-import { autoMigrateIfNeeded } from "./migrateSupabase.js";
 import { startBillingScheduler, markInvoicePaid } from "./billing.js";
 import { supabase as db } from "./config/db.js";
 import { supabase } from "./config/db.js";
@@ -108,7 +107,9 @@ app.use((req, res, next) => {
   res.on("finish", () => { const ms = Date.now() - t; if (ms > 1500 && !/\/(arquivos|media|webhook)/.test(req.path)) console.warn(`[Lento] ${req.method} ${req.path.replace(/[0-9a-f-]{36}/g, ":id")} ${ms}ms`); });
   next();
 });
-app.use(express.json());
+// Importar planilha manda milhares de linhas de uma vez: o padrão (100 KB) recusava a partir de umas centenas.
+app.use("/api/crm/leads/import", express.json({ limit: "15mb" }));
+app.use(express.json({ limit: "2mb" }));
 
 // Rotas
 app.use("/api/admin", adminRoutes);
@@ -227,6 +228,7 @@ if (process.env.RUN_JOBS !== "0") {
 app.use((err, req, res, _next) => {
   console.error(`[Rota] ${req.method} ${req.originalUrl}:`, err?.stack || err?.message || JSON.stringify(err));
   if (res.headersSent) return;
+  if (err?.type === "entity.too.large") return res.status(413).json({ error: "Arquivo ou lista grande demais. Divida em partes menores." });
   res.status(err?.status || 500).json({ error: err?.message || "Erro interno." });
 });
 
@@ -249,8 +251,6 @@ if (process.env.RUN_JOBS !== "0") {
   startRetentionJob();
 }
 
-// Migração de banco (só roda se OLD_SUPABASE_* estiver configurado e o banco atual vazio)
-autoMigrateIfNeeded().catch((err) => console.error("[Migração]", err.message));
 
 // Fica de olho nas mensagens agendadas (Etapa 8) e dispara quando vencem.
 startScheduledMessagesDispatcher();

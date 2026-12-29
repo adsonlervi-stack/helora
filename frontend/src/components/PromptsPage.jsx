@@ -1,4 +1,4 @@
-import { askConfirm, askPrompt } from "../dialogs.js";
+import { askConfirm } from "../dialogs.js";
 import React, { useEffect, useState } from "react";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { aiPrompts, aiStatusApi, getDepartments } from "../api.js";

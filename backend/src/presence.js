@@ -1,12 +1,11 @@
 // Presença dos atendentes: online se o painel está aberto (ping nos últimos 3 min)
 // e a pessoa mexeu no mouse/teclado nos últimos 15 min. Fica em memória.
-import { supabase } from "./config/db.js";
 import { getIntegration, saveIntegration } from "./integrations/store.js";
 import { isOpenNow } from "./bot/businessHours.js";
 
 const IDLE_MS = 15 * 60 * 1000;
 const SEEN_MS = 3 * 60 * 1000;
-const STARTED = Date.now(); // logo após reiniciar ninguém pingou ainda: não dá ausência nos 3 primeiros minutos
+// logo após reiniciar ninguém pingou ainda: não dá ausência nos 3 primeiros minutos
 const seen = new Map(); // userId -> { accountId, seenAt, activeAt }
 
 export function ping(accountId, userId, idleMs = 0) {
@@ -78,18 +77,6 @@ export async function awayTextFor(accountId, conversation) {
   return null;
 }
 
-
-/**
- * Horário do canal (número): se o canal tem horário próprio ligado e está fora dele, devolve a mensagem.
- * null = canal sem horário próprio (vale o do fluxo/empresa) · "" = canal dentro do horário.
- */
-export async function channelHoursText(accountId, channelId) {
-  if (!channelId) return null;
-  const cfg = await getAwayConfig(accountId);
-  const c = cfg.channels[channelId];
-  if (!c?.enabled || !c.hours?.enabled) return null;
-  return isOpenNow(c.hours) ? "" : versions(c);
-}
 
 const versions = (c) => { const l = [c?.text, ...(c?.texts || [])].map((t) => String(t || "").trim()).filter(Boolean); return l.length ? l : [DEFAULT_AWAY]; };
 

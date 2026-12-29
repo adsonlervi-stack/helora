@@ -5,7 +5,6 @@ import {
   Trash2,
   Bot,
   ChevronRight,
-  ArrowLeft,
   MessageSquareText,
   MessagesSquare,
   Tag,
@@ -16,7 +15,7 @@ import {
   Pencil,
   Plus,
   KeyRound,
-  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Moon, Database, Headphones, ShoppingCart, SlidersHorizontal, Settings as SettingsIcon, Zap, RefreshCw, MoreVertical, Flag } from "lucide-react";
+  Copy, Bell, ShieldCheck, History, CalendarClock, Plug, Target, Eye, EyeOff, Search, Database, Headphones, ShoppingCart, SlidersHorizontal, Settings as SettingsIcon, Zap, RefreshCw, MoreVertical, Flag } from "lucide-react";
 import { SpecialHoursTab } from "./Away.jsx";
 import ScheduledMessagesTab from "./ScheduledMessagesTab.jsx";
 import KeywordRoutesTab from "./KeywordRoutesTab.jsx";
@@ -38,7 +37,6 @@ import {
   createAutoReply,
   removeAutoReply,
   getCannedResponses,
-  createCannedResponseApi,
   removeCannedResponse,
   getLabels,
   createLabelApi,
@@ -50,7 +48,6 @@ import {
   createDepartmentApi,
   removeDepartment,
   getTeam,
-  setProfileDepartmentsApi,
   createTeamMemberApi,
   updateTeamMemberApi,
   setTeamMemberPasswordApi,
@@ -87,7 +84,7 @@ const CARDS = [
     group: "atd",
     label: "Respostas automáticas",
     desc: "Palavra-chave → resposta pronta do bot",
-    icon: MessageSquareText
+    icon: MessageSquareText, ownerOnly: true
   },
   {
     key: "canned",
@@ -202,12 +199,12 @@ export default function SettingsPage({ onGoToChannels, canManage = false, apiEna
       </div>
 
       {tab === "aiagents" && canManage && <Attendants isManager={canManage} />}
-      {tab === "auto" && <AutoRepliesTab />}
+      {tab === "auto" && canManage && <AutoRepliesTab />}
       {tab === "canned" && <CannedResponsesTab canManage={canManage} profile={profile} />}
       {tab === "attendance" && canManage && <CsatTab />}
       {tab === "hours" && canManage && <AttendanceTab />}
       {tab === "notify" && <NotifyTab />}
-      {tab === "labels" && <LabelsTab />}
+      {tab === "labels" && <LabelsTab canManage={canManage} />}
       {tab === "closereasons" && <CloseReasonsTab canManage={canManage} />}
       {tab === "perms" && canManage && <AgentTabsTab />}
       {tab === "goals" && canManage && <GoalsTab />}
@@ -325,8 +322,8 @@ function NotifyStatus({ onChange }) {
 }
 
 function NotifyTab() {
+  const [, setDesk] = useState(notifyEnabled()); // redesenha a tela quando liga/desliga
   const [prefs, setPrefs] = useState(getNotifyPrefs);
-  const [desk, setDesk] = useState(notifyEnabled());
   const update = (k, patch) => {
     const next = { ...prefs, [k]: { ...prefs[k], ...patch } };
     setPrefs(next);
@@ -581,7 +578,7 @@ const PRESET_COLORS = [
   "#6228d7", "#af52de", "#bf5af2", "#5e5ce6", "#8e8e93", "#3a3a3c"
 ];
 
-function LabelsTab() {
+function LabelsTab({ canManage = false }) {
   const [labels, setLabels] = useState([]);
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState(null); // { id?, title, color }
@@ -612,7 +609,7 @@ function LabelsTab() {
 
   const handleDelete = async (l) => {
     if (!(await askConfirm(`Apagar a etiqueta "${l.title}"? Ela sai de todas as conversas.`))) return;
-    await removeLabel(l.id);
+    try { await removeLabel(l.id); } catch (e) { notify(e.response?.data?.error || e.message, "error"); }
     load();
   };
 
@@ -639,8 +636,8 @@ function LabelsTab() {
             <span className="lb-dot" style={{ background: l.color }} />
             <span className="label-chip" style={{ "--chip-color": l.color }}>{l.title}</span>
             <span className="lb-sp" />
-            <button className="cv-icon-btn" title="Editar" onClick={() => { setErr(null); setEdit({ id: l.id, title: l.title, color: l.color || PRESET_COLORS[0] }); }}><Pencil size={15} /></button>
-            <button className="cv-icon-btn" title="Apagar" onClick={() => handleDelete(l)}><Trash2 size={15} /></button>
+            {canManage && <><button className="cv-icon-btn" title="Editar" onClick={() => { setErr(null); setEdit({ id: l.id, title: l.title, color: l.color || PRESET_COLORS[0] }); }}><Pencil size={15} /></button>
+            <button className="cv-icon-btn" title="Apagar" onClick={() => handleDelete(l)}><Trash2 size={15} /></button></>}
           </div>
         ))}
         {labels.length === 0 && <div className="lb-empty">Nenhuma etiqueta ainda. Clique em <strong>Nova etiqueta</strong> para criar a primeira.</div>}
@@ -939,7 +936,6 @@ function TeamTab({ canManage, profile }) {
   const [team, setTeam] = useState([]);
   const [online, setOnline] = useState([]);
   useEffect(() => { const f = () => presenceApi.online().then(setOnline); f(); const i = setInterval(f, 30000); return () => clearInterval(i); }, []);
-  const [departments, setDepartments] = useState([]);
   const [editing, setEditing] = useState(null);
   const [channels, setChannels] = useState([]);
   useEffect(() => { getChannels().then((l) => setChannels(Array.isArray(l) ? l : [])).catch(() => {}); }, []);
@@ -947,19 +943,12 @@ function TeamTab({ canManage, profile }) {
 
   const load = () => {
     getTeam().then(setTeam).catch(console.error);
-    getDepartments().then(setDepartments).catch(console.error);
   };
 
   useEffect(() => {
     load();
   }, []);
 
-  const toggleDept = async (member, deptId) => {
-    const current = member.departments.map((d) => d.id);
-    const next = current.includes(deptId) ? current.filter((id) => id !== deptId) : [...current, deptId];
-    await setProfileDepartmentsApi(member.id, next);
-    load();
-  };
 
   return (
     <>

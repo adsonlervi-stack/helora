@@ -8,14 +8,12 @@ import TopBar from "./components/TopBar.jsx";
 import LoginPage from "./components/LoginPage.jsx";
 import HomePage from "./components/HomePage.jsx";
 import OverviewPage from "./components/OverviewPage.jsx";
-import AgentsPage from "./components/AgentsPage.jsx";
 import ConversationsPage from "./components/ConversationsPage.jsx";
 import DealsPage from "./components/DealsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
 import AdminPage from "./components/AdminPage.jsx";
 import ChannelsPage from "./components/ChannelsPage.jsx";
 import WhatsAppConnectModal from "./components/WhatsAppConnectModal.jsx";
-import FooterBar from "./components/FooterBar.jsx";
 import ContactsPage from "./components/ContactsPage.jsx";
 import FlowsPage from "./components/FlowsPage.jsx";
 import ResetPasswordPage from "./components/ResetPasswordPage.jsx";
@@ -27,11 +25,11 @@ import { MascotLoading, MascotWelcome, MascotCelebrate } from "./components/Masc
 import FloatingChat from "./components/FloatingChat.jsx";
 import NotifyToasts from "./components/NotifyToasts.jsx";
 import { notifyEvent, applyServerNotifyPrefs, playSoft } from "./notifications.js";
-import { api, getConversations, getConversationSummary, getWhatsAppStatus, getAccount, getActingAccount, leaveAccount } from "./api.js";
+import { api, getConversations, getConversationSummary, getWhatsAppStatus, getActingAccount, leaveAccount } from "./api.js";
 import { supabase } from "./supabaseClient.js";
 import { getAccountTabsApi, logSessionApi } from "./api.js";
 import { subscribePush } from "./notifications.js";
-import { NAV_ITEMS, ADMIN_NAV_ITEM, GESTAO_NAV_ITEMS, MOBILE_NAV_KEYS } from "./navConfig.js";
+import { NAV_ITEMS, GESTAO_NAV_ITEMS, MOBILE_NAV_KEYS } from "./navConfig.js";
 import ProfileModal from "./components/ProfileModal.jsx";
 import ReportsPage from "./components/ReportsPage.jsx";
 import LivePage from "./components/LivePage.jsx";
@@ -131,7 +129,6 @@ export default function App() {
     return () => mq.removeEventListener?.("change", on);
   }, []);
   const [whatsappStatus, setWhatsappStatus] = useState("disconnected");
-  const [qr, setQr] = useState(null);
   const [whatsappChannelId, setWhatsappChannelId] = useState(null);
   const [showConnectModal, setShowConnectModal] = useState(false);
   const [conversations, setConversations] = useState([]);
@@ -141,7 +138,6 @@ export default function App() {
     conversationsRef.current = conversations;
   }, [conversations]);
   const [statsVersion, setStatsVersion] = useState(0);
-  const [footerNote, setFooterNote] = useState(null);
   const [profileError, setProfileError] = useState(null);
   const [profileRetryKey, setProfileRetryKey] = useState(0);
   const [pendingConversationId, setPendingConversationId] = useState(() => { try { const c = new URLSearchParams(window.location.search).get("c") || (sectionFromUrl() === "conversations" ? subIdFromUrl() : null); if (c) window.history.replaceState(null, "", pathFor("conversations")); return c || null; } catch { return null; } });
@@ -304,10 +300,8 @@ export default function App() {
     refreshConversations();
     getWhatsAppStatus().then((s) => {
       setWhatsappStatus(s.status);
-      setQr(s.qr);
       setWhatsappChannelId(s.channelId);
     });
-    getAccount().then((a) => setFooterNote(a?.footer_note || null)).catch(console.error);
 
     const statusChannel = supabase
       .channel("channel_status_changes")
@@ -320,7 +314,6 @@ export default function App() {
           setWhatsappChannelId((currentId) => {
             if (currentId && payload.new.channel_id === currentId) {
               setWhatsappStatus(payload.new.status);
-              setQr(payload.new.qr);
             }
             return currentId;
           });
@@ -526,7 +519,6 @@ export default function App() {
       }, 0);
     }
   }
-  const canEditFooter = profile.role === "owner" || profile.isSuperAdmin;
   const handleAvatarUpdated = (avatarUrl) => setProfile((p) => ({ ...p, avatarUrl }));
 
   return (

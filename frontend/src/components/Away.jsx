@@ -1,7 +1,7 @@
 // Mensagens de ausência por atendente e por setor + presença (online/ausente).
 import React, { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
-import { api, getTeam, getDepartments } from "../api.js";
+import { api } from "../api.js";
 import { Switch, Sheet } from "./ui.jsx";
 import BusinessHoursEditor, { DEFAULT_HOURS } from "./BusinessHoursEditor.jsx";
 import { notify } from "../dialogs.js";
@@ -81,17 +81,6 @@ export function AwayButton({ kind, id, name, label = "Ausência" }) {
   );
 }
 
-
-/** Horário especial: fechar canais num período fora do normal (ex.: hoje a partir das 12h). */
-export function SpecialHoursButton({ channels }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" className="ch2-special-btn" onClick={() => setOpen(true)}><Clock size={15} /> Horário especial</button>
-      {open && <Sheet title="Horário especial" subtitle="Feche um ou mais números por um período fora do normal. Nesse período o fluxo não roda: o cliente recebe só a mensagem de ausência." onClose={() => setOpen(false)} width={680}><SpecialHours channels={channels} /></Sheet>}
-    </>
-  );
-}
 
 const toLocal = (d) => { const x = new Date(d); const p = (n) => String(n).padStart(2, "0"); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}T${p(x.getHours())}:${p(x.getMinutes())}`; };
 const fmtWhen = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });

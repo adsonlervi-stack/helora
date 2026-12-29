@@ -127,17 +127,6 @@ const CONVERSATION_SELECT =
 
 // ---------- Contas ----------
 
-export async function listAccounts() {
-  const { data, error } = await supabase.from("accounts").select("*").order("created_at");
-  if (error) throw error;
-  return data;
-}
-
-export async function listActiveAccountIds() {
-  const { data, error } = await supabase.from("accounts").select("id").eq("status", "active");
-  if (error) throw error;
-  return data.map((a) => a.id);
-}
 
 export async function createAccount({ name, maxUsers, maxWhatsappChannels, allowCloudApi, serverId }) {
   const row = { name };
@@ -273,9 +262,23 @@ export async function getDueScheduledMessages() {
     .select("*, conversations(id, account_id, platform, external_id, channel_id, name)")
     .eq("status", "pending")
     .lte("send_at", new Date().toISOString())
-    .limit(50);
+    .order("send_at")
+    .limit(200);
   if (error) throw error;
   return data;
+}
+/** Ainda está na fila? (confere na hora de enviar: pode ter sido cancelada ou já enviada) */
+export async function scheduledStillPending(id) {
+  const { data, error } = await supabase.from("scheduled_messages").select("status").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data?.status === "pending";
+}
+/** Alguém (cliente ou equipe) escreveu nesta conversa depois de `since`? */
+export async function talkedSince(conversationId, since) {
+  const { data, error } = await supabase.from("messages").select("id").eq("conversation_id", conversationId)
+    .in("author", ["user", "operator"]).gt("timestamp", since).limit(1);
+  if (error) throw error;
+  return !!data?.length;
 }
 
 export async function markScheduledMessageSent(id) {
@@ -565,18 +568,6 @@ export async function getChannelForAccount(accountId, platform) {
     : null;
 }
 
-export async function upsertChannel({ accountId, platform, externalPageId, accessToken }) {
-  const { data, error } = await supabase
-    .from("channels")
-    .upsert(
-      { account_id: accountId, platform, external_page_id: externalPageId, access_token: accessToken },
-      { onConflict: "platform,external_page_id" }
-    )
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
-}
 
 function mapChannel(row) {
   if (!row) return null;
@@ -718,21 +709,16 @@ export async function setChannelPermissions(channelId, profileIds) {
     .delete()
     .eq("channel_id", channelId);
   if (delError) throw delError;
+  accessCache.clear();
 
   if (profileIds.length > 0) {
     const rows = profileIds.map((profileId) => ({ channel_id: channelId, profile_id: profileId }));
     const { error: insError } = await supabase.from("channel_permissions").insert(rows);
     if (insError) throw insError;
+    accessCache.clear();
   }
 }
 
-// Um canal sem NENHUMA permissão configurada fica aberto pra conta inteira
-// (comportamento padrão, sem restringir nada até ser configurado).
-export async function canProfileAccessChannel(channelId, profileId) {
-  const permitted = await getChannelPermissions(channelId);
-  if (permitted.length === 0) return true;
-  return permitted.includes(profileId);
-}
 
 // ---------- Status/QR Code por dispositivo de WhatsApp ----------
 
@@ -743,15 +729,6 @@ export async function setChannelStatus(channelId, { status, qr }) {
   if (error) throw error;
 }
 
-export async function getChannelStatus(channelId) {
-  const { data, error } = await supabase
-    .from("channel_status")
-    .select("*")
-    .eq("channel_id", channelId)
-    .maybeSingle();
-  if (error) throw error;
-  return data ? { status: data.status, qr: data.qr } : { status: "disconnected", qr: null };
-}
 
 // ---------- Conversas ----------
 
@@ -865,6 +842,21 @@ async function applySavedNames(accountId, list) {
 // grava algo numa conversa da empresa; pedidos simultâneos usam a mesma busca.
 const CONV_CACHE_TTL = 8000;
 const convListCache = new Map(); // accountId -> { at, promise }
+// Mensagem nova faz toda aba aberta pedir a MESMA conversa no mesmo instante: uma busca só atende todas.
+const convOneCache = new Map(); // accountId -> Map(id -> { at, promise })
+function loadOneConversation(accountId, id) {
+  let m = convOneCache.get(accountId);
+  if (!m) convOneCache.set(accountId, (m = new Map()));
+  const hit = m.get(id);
+  // 250 ms: menos que a espera da tela (350 ms) depois do aviso, então nunca devolve a versão de antes da mensagem
+  if (hit && Date.now() - hit.at < 250) return hit.promise;
+  const promise = getConversation(accountId, id).then(async (c) => (c ? (await applySavedNames(accountId, [c]))[0] : null));
+  const entry = { at: Date.now(), promise };
+  m.set(id, entry);
+  promise.catch(() => { if (m.get(id) === entry) m.delete(id); });
+  if (m.size > 500) for (const [k, v] of m) if (Date.now() - v.at > 250) m.delete(k);
+  return promise;
+}
 /** Atendimento novo começa no setor padrão do canal. Devolve o trecho para o updateConversation (vazio se o canal não tem setor). */
 export async function freshDepartment(channelId) {
   if (!channelId) return {};
@@ -872,8 +864,8 @@ export async function freshDepartment(channelId) {
   return data?.department_id ? { departmentId: data.department_id } : {};
 }
 export function invalidateConversations(accountId) {
-  if (accountId) convListCache.delete(accountId);
-  else convListCache.clear();
+  if (accountId) { convListCache.delete(accountId); convOneCache.delete(accountId); }
+  else { convListCache.clear(); convOneCache.clear(); }
 }
 async function loadAllConversations(accountId) {
   const hit = convListCache.get(accountId);
@@ -901,7 +893,7 @@ export async function getMyChannels(userId) {
   myChCache.set(userId, { at: Date.now(), set });
   return set;
 }
-export const invalidateMyChannels = (userId) => (userId ? myChCache.delete(userId) : myChCache.clear());
+export const invalidateMyChannels = (userId) => { if (userId) { myChCache.delete(userId); accessCache.delete(userId); } else { myChCache.clear(); accessCache.clear(); } };
 /** Gestor/administrador: só os canais e grupos marcados para ele (sem marcação = todos). Conversa sem canal continua visível. */
 export const ownerCanSee = (c, mine) => {
   if (c.channelId && mine.size && !mine.has(c.channelId)) return false;
@@ -924,9 +916,9 @@ export async function listConversations(accountId, scope) {
 
 /** Uma conversa só, já com o nome salvo do contato (usada quando chega mensagem nova). */
 export async function getConversationForList(accountId, id, scope) {
-  const c = await getConversation(accountId, id);
+  const c = await loadOneConversation(accountId, id);
   if (!c) return null;
-  const [named] = await applySavedNames(accountId, [c]);
+  const named = { ...c }; // cópia: a rota acrescenta campos
   if (scope && scope.role === "agent") {
     const access = await getAgentAccess(accountId, scope.userId, scope.departmentIds);
     if (!canAgentSee(named, access)) return null;
@@ -954,7 +946,18 @@ async function fetchAllConversations(accountId) {
 }
 
 /** O que um atendente pode ver: setores, canais liberados e grupos liberados. */
+const accessCache = new Map(); // userId -> { at, promise } — 3 consultas por pedido de cada atendente
 export async function getAgentAccess(accountId, userId, departmentIds = []) {
+  let hit = accessCache.get(userId);
+  if (!hit || Date.now() - hit.at > 20000) {
+    hit = { at: Date.now(), promise: loadAgentAccess(userId) };
+    accessCache.set(userId, hit);
+    const entry = hit;
+    hit.promise.catch(() => { if (accessCache.get(userId) === entry) accessCache.delete(userId); });
+  }
+  return { userId, departmentIds, ...(await hit.promise) };
+}
+async function loadAgentAccess(userId) {
   const [mine, channelRules, groups] = await Promise.all([
     supabase.from("profile_channels").select("channel_id").eq("profile_id", userId),
     supabase.from("channel_permissions").select("channel_id, profile_id"),
@@ -966,9 +969,8 @@ export async function getAgentAccess(accountId, userId, departmentIds = []) {
     if (!restricted.has(r.channel_id)) restricted.set(r.channel_id, new Set());
     restricted.get(r.channel_id).add(r.profile_id);
   }
+  for (const r of [mine, channelRules, groups]) if (r.error) throw r.error;
   return {
-    userId,
-    departmentIds,
     myChannels,
     restricted,
     groups: new Set((groups.data || []).map((r) => r.conversation_id))
@@ -3505,11 +3507,6 @@ export async function listCloseReasons(accountId) {
   const { data, error } = await supabase.from("close_reasons").select("*").eq("account_id", accountId).order("name");
   if (error) { if (/close_reasons/.test(error.message)) return []; throw error; }
   return (data || []).map(mapCloseReason);
-}
-export async function getCloseReason(accountId, id) {
-  if (!id) return null;
-  const { data } = await supabase.from("close_reasons").select("*").eq("account_id", accountId).eq("id", id).maybeSingle();
-  return data ? mapCloseReason(data) : null;
 }
 function closeReasonRow(b) {
   const row = {};

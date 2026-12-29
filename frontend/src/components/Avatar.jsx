@@ -27,7 +27,6 @@ export function cartoonPick(name, choice) {
   const n = (m ? Number(m[2]) : hash(name || "?")) % 12;
   return { g, n, src: `/avatars3d/${g}${n}.webp`, bg: CARTOON_BG[(n + (g === "f" ? 0 : 3)) % CARTOON_BG.length] };
 }
-export const cartoonUrl = (name, choice) => cartoonPick(name, choice).src;
 export const isCartoon = (url) => !url || /^avatar:/.test(url);
 
 // Avatar genérico: mostra a foto (avatarUrl) quando existe, senão as iniciais.

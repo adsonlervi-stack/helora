@@ -4,8 +4,8 @@ import multer from "multer";
 import crypto from "crypto";
 import { supabase } from "../config/db.js";
 import { requireAuth, requireOwner } from "../middleware/auth.js";
-import { integrationsOf, saveIntegration, deleteIntegration, mask, getIntegration } from "../integrations/store.js";
-import { callAI, DEFAULT_MODELS, resolveAI, aiEnabledFor } from "../aiClient.js";
+import { integrationsOf, saveIntegration, deleteIntegration, getIntegration } from "../integrations/store.js";
+import { resolveAI, aiEnabledFor } from "../aiClient.js";
 import { addDoc, readUrl, readFile, askBrain } from "../integrations/brain.js";
 import { testMail, syncMail, mailPreset, getUserMail, userMailKey, listUserMail, readUserMail, sendUserMail } from "../integrations/mail.js";
 import { canvaAuthUrl, canvaConfigured, listDesigns, createDesign, exportDesign, CANVA_SIZES } from "../integrations/canva.js";
@@ -23,10 +23,7 @@ const fail = (res, err) => {
   const mig = /account_integrations|brain_|ai_studio_chats|ai_prompt_id|agent_ids|brain_search/.test(msg) && /does not exist|schema cache|column/.test(msg);
   res.status(err?.status || 400).json({ error: mig ? "Rode a migration 041 no Supabase." : msg });
 };
-const isManager = (req) => req.role === "owner" || req.isSuperAdmin;
 
-// ------------------------------------------------------------ Conexões
-const AI_PROVIDERS = { openai: "ChatGPT (OpenAI)", anthropic: "Claude (Anthropic)", gemini: "Gemini (Google)" };
 const BACKEND = () => (process.env.BACKEND_PUBLIC_URL || "https://backend-production-b42a.up.railway.app").replace(/\/$/, "");
 
 
@@ -53,37 +50,6 @@ router.get("/", async (req, res) => {
     const aiOn = !!ai && (await aiEnabledFor(req.accountId).catch(() => false));
     const usage = map.ai_usage?.config?.[new Date().toISOString().slice(0, 7)] || {};
     res.json({ webSearch: webSearchConfigured(), integrations: out, heloraAI: { active: aiOn, ready: !!ai, usage }, activeAI: aiOn ? { provider: "helora", own: false } : null, canvaAvailable: canvaConfigured() });
-  } catch (err) { fail(res, err); }
-});
-
-// IA: ChatGPT / Claude / Gemini — testa a chave antes de salvar
-router.put("/ai/:provider", requireOwner, async (req, res) => {
-  return res.status(410).json({ error: "A Helora usa a própria IA. Não é preciso conectar ChatGPT, Claude ou Gemini." });
-  // eslint-disable-next-line no-unreachable
-  try {
-    const provider = req.params.provider;
-    if (!AI_PROVIDERS[provider]) return res.status(400).json({ error: "Provedor desconhecido." });
-    const old = await getIntegration(req.accountId, provider);
-    const apiKey = String(req.body?.apiKey || "").trim() || old?.config?.apiKey;
-    const model = String(req.body?.model || "").trim() || old?.config?.model || DEFAULT_MODELS[provider];
-    if (!apiKey) return res.status(400).json({ error: "Cole a chave de API." });
-    try {
-      await callAI({ provider, apiKey, model }, { messages: [{ role: "user", content: "Responda só: ok" }], maxTokens: 10 });
-    } catch (e) {
-      return res.status(400).json({ error: `A chave não funcionou: ${e.message}` });
-    }
-    await saveIntegration(req.accountId, provider, { apiKey, model });
-    const def = await getIntegration(req.accountId, "ai_default");
-    if (!def?.config?.provider) await saveIntegration(req.accountId, "ai_default", { provider });
-    res.json({ ok: true });
-  } catch (err) { fail(res, err); }
-});
-router.put("/ai-default", requireOwner, async (req, res) => {
-  try {
-    const provider = req.body?.provider;
-    if (!AI_PROVIDERS[provider]) return res.status(400).json({ error: "Escolha ChatGPT, Claude ou Gemini." });
-    await saveIntegration(req.accountId, "ai_default", { provider });
-    res.json({ ok: true });
   } catch (err) { fail(res, err); }
 });
 

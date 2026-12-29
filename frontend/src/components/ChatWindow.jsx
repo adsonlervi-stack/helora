@@ -3,21 +3,21 @@ import { createPortal } from "react-dom";
 import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, PanelRight, Paperclip, Mic, Square, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
+  ArrowLeft, PanelRight, Paperclip, Mic, Hand, Undo2, Send, PenLine, ArrowRightLeft, MailOpen, CheckCircle2,
   RotateCcw, Users, Check, CheckCheck, Clock, AlertCircle, Forward, Reply, Copy, Trash2, Ban, UserRound, MapPin, X,
-  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Sparkles, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, Bold, Italic, Strikethrough, MoreHorizontal, ChevronDown, ChevronUp, Repeat, Pencil, ExternalLink, Paperclip as Clip,
+  LocateFixed, FileText, WifiOff, CalendarClock, Sticker, Upload, Smile, Trash, Bot, Headset, Plus, FileDown, Bell, BellOff, Zap, Search, MoreHorizontal, ChevronDown, ChevronUp, Repeat, Pencil, ExternalLink, Paperclip as Clip,
   StickyNote,
 } from "lucide-react";
 import { useMuted, setMuted } from "../muted.js";
 import ExportConversationModal from "./ExportConversationModal.jsx";
-import QuickReplies, { fillVars, resetQuickReplies, QuickReplyEditor } from "./QuickReplies.jsx";
+import QuickReplies, { fillVars, QuickReplyEditor } from "./QuickReplies.jsx";
 import { SendTemplateSheet } from "./WaTemplates.jsx";
 import { waTemplates, api } from "../api.js";
 import { isSignOn, onSignChange, setSign } from "../signature.js";
 import { Dock } from "../dock.js";
 import Avatar from "./Avatar.jsx";
 import ClientPanel from "./ClientPanel.jsx";
-import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
+import { Sheet, Group, Row, Button } from "./ui.jsx";
 import TransferModal from "./TransferModal.jsx";
 
 // Separador de dia como no WhatsApp: Hoje, Ontem, dia da semana (até 6 dias) ou data.
@@ -51,8 +51,7 @@ function DocCard({ message }) {
 }
 import {
   getCannedResponses, getDepartments, getTeam, getConversationChannelStatus, sendTypingApi, getPresenceApi,
-  getStickersApi, getGroupMembersApi, sendStickerApi, createScheduledMessageApi, getScheduledMessages, cancelScheduledMessageApi, getContactsPage,
-  createCannedResponseApi, removeCannedResponse
+  getStickersApi, getGroupMembersApi, sendStickerApi, createScheduledMessageApi, getScheduledMessages, cancelScheduledMessageApi, getContactsPage
 } from "../api.js";
 
 // Cor fixa por pessoa no grupo (igual WhatsApp)
@@ -243,7 +242,6 @@ function PendingMedia({ message, onDownload }) {
   );
 }
 
-const EVENT_ICON = {};
 function EventPill({ message }) {
   const kind = message.extra?.kind;
   const when = message.timestamp || message.createdAt;
@@ -886,50 +884,6 @@ function QuickReplyLibrary({ list, currentUserId, onClose, onUse, onNew, onEdit,
   );
 }
 
-/** Criar resposta rápida sem sair da conversa (mesma folha das outras telas). */
-function NewQuickReplySheet({ initial, onClose, onCreated }) {
-  const [code, setCode] = useState(initial.code || "");
-  const [content, setContent] = useState(initial.content || "");
-  const [team, setTeam] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState(null);
-  const save = async () => {
-    const c = String(code).replace(/^\/+/, "").trim().replace(/\s+/g, "-").toLowerCase();
-    if (!c || !content.trim()) return setErr("Preencha o atalho e o texto.");
-    setSaving(true);
-    setErr(null);
-    try {
-      onCreated(await createCannedResponseApi(c, content.trim(), !team));
-    } catch (e) {
-      setErr(e.response?.data?.error || e.message);
-      setSaving(false);
-    }
-  };
-  return (
-    <Sheet
-      title="Nova resposta rápida"
-      subtitle="Digite / na conversa e o atalho para usar."
-      onClose={onClose}
-      width={480}
-      footer={<><Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button><Button onClick={save} disabled={saving}>{saving ? "Salvando…" : "Salvar"}</Button></>}
-    >
-      {err && <div className="admin-feedback error" style={{ marginBottom: 12 }}>{err}</div>}
-      <Group>
-        <Row label="Atalho">
-          <input value={code} autoFocus placeholder="boasvindas" onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
-        </Row>
-        <Row label="Texto" stack>
-          <textarea rows={4} value={content} placeholder="Olá {nome}, tudo bem?" onChange={(e) => setContent(e.target.value)} />
-        </Row>
-      </Group>
-      <Group hint="Use {nome} para o primeiro nome do cliente. Para virar template com campos, escreva o campo entre chaves duplas, ex.: {{Apólice}} — na hora de usar, o Helora pede para preencher. Marcando “Para toda a equipe”, a resposta fica salva na empresa e todos veem.">
-        <Row label="Para toda a equipe">
-          <Switch checked={team} onChange={setTeam} />
-        </Row>
-      </Group>
-    </Sheet>
-  );
-}
 
 export default function ChatWindow({
   loadingMessages,

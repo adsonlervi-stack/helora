@@ -3,7 +3,7 @@ import React from "react";
 const STAGE_COLORS = {
   received: "#6e7a7a", // Pantone 445 C — neutro, ponto de entrada
   bot: "#2b82ea", // Pantone 2727 C — resolvido pelo bot
-  escalated: "#dd8a1f", // transferido para humano
+  escalated: "#dd8a1f", // atendidas por uma pessoa
   resolved: "#1f9d6b" // concluído
 };
 
@@ -12,11 +12,9 @@ export default function FunnelChart({ funnel }) {
 
   return (
     <div className="funnel">
-      {funnel.map((stage, i) => {
+      {funnel.map((stage) => {
         const pct = Math.round((stage.value / base) * 100);
         const widthPct = Math.max(pct, stage.value > 0 ? 6 : 2);
-        const prev = funnel[i - 1];
-        const dropPct = prev && prev.value > 0 ? Math.round((stage.value / prev.value) * 100) : null;
 
         return (
           <React.Fragment key={stage.key}>
@@ -35,11 +33,6 @@ export default function FunnelChart({ funnel }) {
               </div>
               <div className="funnel-value">{stage.value}</div>
             </div>
-            {dropPct !== null && (
-              <div className="funnel-drop">
-                {dropPct}% seguiu de "{prev.label}" para "{stage.label}"
-              </div>
-            )}
           </React.Fragment>
         );
       })}

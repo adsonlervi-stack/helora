@@ -6,7 +6,6 @@ import { getLabels, getDepartments, prefetchMessages, getPinsApi, savePinsApi, g
 import { priorityMeta } from "./PrioritySelector.jsx";
 import Avatar from "./Avatar.jsx";
 
-const PLATFORM_COLORS = { whatsapp: "#25d366", messenger: "#0084ff", instagram: "#e1306c" };
 
 function formatWhen(iso) {
   if (!iso) return "";

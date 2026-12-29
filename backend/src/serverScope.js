@@ -5,7 +5,6 @@
 import { supabase } from "./config/db.js";
 
 export const SERVER_ID = String(process.env.SERVER_ID || "1").replace(/^main$/, "1");
-export const RUNS_GLOBAL_JOBS = process.env.RUN_JOBS !== "0";
 
 const cache = new Map(); // accountId -> { mine, at }
 const TTL = 60e3;

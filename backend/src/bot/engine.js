@@ -34,7 +34,6 @@ const MENU_TEXT =
   "2 - Falar com um atendente\n" +
   "3 - Ver nossos planos";
 
-const CSAT_INVALID_TEXT = "Por favor, responda apenas com um número de 1 a 5. 🙏";
 const CSAT_THANKS_TEXT = "Muito obrigado pela sua avaliação! 🙏";
 export const CSAT_PROMPT_TEXT =
   "Antes de encerrar: de 1 a 5, como você avalia esse atendimento? (responda só com o número)";

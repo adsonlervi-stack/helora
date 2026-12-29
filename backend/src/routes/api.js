@@ -1,3 +1,4 @@
+import { kickScheduled } from "../scheduler.js";
 import { Router } from "express";
 import { WEBHOOK_EVENTS, emitEvent, invalidateWebhooks } from "../webhooks.js";
 import { supabase as whDb, mergeDuplicateConversations, dedupeContacts } from "../config/db.js";
@@ -52,7 +53,6 @@ import {
   deleteChannel,
   getChannelPermissions,
   setChannelPermissions,
-  getChannelStatus,
   getPrimaryWhatsAppChannel,
   getMessage,
   addReaction,
@@ -115,7 +115,7 @@ import {
   getCannedResponse,
   checkChannelLimit,
   getAccountSettings,
-  listCloseReasons, getCloseReason, createCloseReason, updateCloseReason, deleteCloseReason, setConversationCloseInfo,
+  listCloseReasons, createCloseReason, updateCloseReason, deleteCloseReason, setConversationCloseInfo,
   updateAccountSettings,
   updateMyName,
   updateMyPrefs,
@@ -186,7 +186,7 @@ import { requireAuth, requireOwner } from "../middleware/auth.js";
 import { enforceTabs, logAccess, listConversationAudit, notifySupport, emailContract, invalidateTabs, listAccessLogs } from "../governance.js";
 import { uploadMedia, uploadAvatar } from "../storage.js";
 import { getIntegration, saveIntegration } from "../integrations/store.js";
-import { convertToOggOpus, convertToOggOpusDetailed } from "../audio.js";
+import { convertToOggOpusDetailed } from "../audio.js";
 import { exportConversation } from "../conversationExport.js";
 import { syncTaskToLead } from "./crm.js";
 
@@ -604,7 +604,12 @@ router.post("/team/:profileId/departments", requireOwner, async (req, res) => {
   if (!Array.isArray(departmentIds)) {
     return res.status(400).json({ error: "departmentIds deve ser um array" });
   }
-  await setProfileDepartments(req.params.profileId, departmentIds);
+  // Só pessoas e setores desta empresa
+  const member = await getProfileInAccount(req.accountId, req.params.profileId);
+  if (!member) return res.status(404).json({ error: "Usuário não encontrado nesta empresa." });
+  const own = new Set((await listDepartments(req.accountId)).map((d) => d.id));
+  if (departmentIds.some((id) => !own.has(id))) return res.status(400).json({ error: "Setor não encontrado nesta empresa." });
+  await setProfileDepartments(member.id, [...new Set(departmentIds)]);
   res.sendStatus(204);
 });
 
@@ -800,6 +805,7 @@ router.post("/channels/:id/whatsapp/logout", requireOwner, async (req, res) => {
 });
 
 router.get("/channels/:id/permissions", requireOwner, async (req, res) => {
+  if (!(await getChannel(req.accountId, req.params.id))) return res.status(404).json({ error: "Canal não encontrado." });
   res.json(await getChannelPermissions(req.params.id));
 });
 
@@ -808,7 +814,11 @@ router.post("/channels/:id/permissions", requireOwner, async (req, res) => {
   if (!Array.isArray(profileIds)) {
     return res.status(400).json({ error: "profileIds deve ser um array" });
   }
-  await setChannelPermissions(req.params.id, profileIds);
+  // Só canal e pessoas desta empresa
+  if (!(await getChannel(req.accountId, req.params.id))) return res.status(404).json({ error: "Canal não encontrado." });
+  const own = new Set((await listTeam(req.accountId)).map((p) => p.id));
+  if (profileIds.some((id) => !own.has(id))) return res.status(400).json({ error: "Usuário não encontrado nesta empresa." });
+  await setChannelPermissions(req.params.id, [...new Set(profileIds)]);
   res.sendStatus(204);
 });
 
@@ -1242,13 +1252,12 @@ router.get("/integrations-overview", requireOwner, async (req, res) => {
   try {
     const { getApiFlows, apiCallsOf } = await import("../apiFlows.js");
     const { getIntegration: gi } = await import("../integrations/store.js");
-    const [keys, hooks, flows, forms, mail, google] = await Promise.all([
+    const [keys, hooks, flows, forms, mail] = await Promise.all([
       listApiKeys(req.accountId).catch(() => []),
       whDb.from("webhooks").select("*").eq("account_id", req.accountId).then(({ data }) => (data || []).map(whMap)),
       getApiFlows(req.accountId),
       gi(req.accountId, "forms").catch(() => null),
-      gi(req.accountId, "email").catch(() => null),
-      Promise.resolve(null)
+      gi(req.accountId, "email").catch(() => null)
     ]);
     const { data: pipes } = await whDb.from("crm_pipelines").select("id, name, stages").eq("account_id", req.accountId);
     const pipeName = (id) => pipes?.find((p) => p.id === id)?.name || null;
@@ -1962,7 +1971,7 @@ router.get("/autoreplies", async (req, res) => {
   res.json(await listAutoReplies(req.accountId));
 });
 
-router.post("/autoreplies", async (req, res) => {
+router.post("/autoreplies", requireOwner, async (req, res) => {
   const { keyword, response } = req.body;
   if (!keyword || !response) {
     return res.status(400).json({ error: "keyword e response são obrigatórios" });
@@ -1970,7 +1979,7 @@ router.post("/autoreplies", async (req, res) => {
   res.json(await addAutoReply({ accountId: req.accountId, keyword, response }));
 });
 
-router.delete("/autoreplies/:id", async (req, res) => {
+router.delete("/autoreplies/:id", requireOwner, async (req, res) => {
   await deleteAutoReply(req.accountId, req.params.id);
   res.sendStatus(204);
 });
@@ -2026,6 +2035,17 @@ router.post("/scheduled-messages", upload.single("file"), async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: /column|recurrence|sign|needs_attachment/.test(err.message) ? "Rode a migration 021 no Supabase." : err.message });
   }
+});
+
+// "Enviar agora" numa mensagem que falhou
+router.post("/scheduled-messages/:id/retry", async (req, res) => {
+  const row = await getScheduledMessage(req.accountId, req.params.id);
+  if (!row) return res.status(404).json({ error: "Agendamento não encontrado." });
+  if (!(await assertConversationAccess(req, res, await getConversation(req.accountId, row.conversation_id)))) return;
+  if (row.status !== "failed") return res.status(409).json({ error: "Esta mensagem não está com falha." });
+  await updateScheduledRaw(row.id, { status: "pending", error: null, send_at: new Date().toISOString(), recurrence: "none" });
+  kickScheduled();
+  res.json({ ok: true });
 });
 
 // Anexa o arquivo do ciclo numa recorrente que estava esperando (ex.: boleto do mês) → libera o envio
@@ -2139,7 +2159,7 @@ router.post("/tasks/:id/comments", async (req, res) => {
 });
 router.delete("/tasks/:id/comments/:itemId", async (req, res) => {
   try {
-    const { task, removed } = await removeTaskItem(req.accountId, req.params.id, "comments", req.params.itemId);
+    const { task } = await removeTaskItem(req.accountId, req.params.id, "comments", req.params.itemId);
     if (!task) return res.status(404).json({ error: "Tarefa não encontrada." });
     res.json(task);
   } catch (err) { taskMigErr(res, err); }
@@ -2326,7 +2346,7 @@ router.post("/labels", async (req, res) => {
   }
 });
 
-router.patch("/labels/:id", async (req, res) => {
+router.patch("/labels/:id", requireOwner, async (req, res) => {
   try {
     res.json(await updateLabel(req.accountId, req.params.id, req.body || {}));
   } catch (err) {
@@ -2367,7 +2387,7 @@ router.put("/pipeline/stages", requireOwner, async (req, res) => {
   }
 });
 
-router.delete("/labels/:id", async (req, res) => {
+router.delete("/labels/:id", requireOwner, async (req, res) => {
   await deleteLabel(req.accountId, req.params.id);
   res.sendStatus(204);
 });

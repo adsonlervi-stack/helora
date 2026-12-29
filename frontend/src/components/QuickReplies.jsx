@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getCannedResponses, crm, saveCannedResponseApi, getDepartments, uploadCannedAttachment, removeCannedAttachment } from "../api.js";
 import { Sheet, Button } from "./ui.jsx";
-import { Users, Building2, Lock, Braces, Paperclip, X } from "lucide-react";
+import { Users, Building2, Lock, Braces } from "lucide-react";
 
 let cache = null;
 /** Esquece a lista guardada (depois de criar uma resposta nova). */
@@ -86,10 +86,8 @@ export function QuickReplyEditor({ initial = {}, onClose, onSaved, agentName = "
   const [varsOpen, setVarsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState(null);
-  const [att, setAtt] = useState(initial.attachment || null); // anexo salvo
-  const [newFile, setNewFile] = useState(null); // arquivo escolhido, sobe ao salvar
-  const fileRef = useRef(null);
-  const ta = useRef(null);
+  const [att] = useState(initial.attachment || null); // anexo salvo
+  const [newFile] = useState(null);  const ta = useRef(null);
   useEffect(() => { getDepartments().then((l) => { setDeps(l || []); if (!dep && l?.length) setDep(l[0].id); }).catch(() => {}); }, []);
 
   const insertVar = (k) => {

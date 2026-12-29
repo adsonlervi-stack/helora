@@ -58,11 +58,6 @@ export async function subscribePush() {
   }
 }
 
-export function disableNotify() {
-  try {
-    localStorage.setItem(KEY, "off");
-  } catch {}
-}
 
 let ctx;
 const audio = () => (ctx = ctx || new (window.AudioContext || window.webkitAudioContext)());
@@ -229,18 +224,6 @@ export function notifyEvent(type, title, body, onClick, opts = {}) {
   show(true);
 }
 
-export function showNotification(title, body, onClick) {
-  playPing();
-  if (!notifyEnabled() || (!document.hidden && document.hasFocus()) || pushActive()) return;
-  try {
-    const n = new Notification(title, { body, icon: "/favicon.png", tag: title });
-    n.onclick = () => {
-      window.focus();
-      onClick?.();
-      n.close();
-    };
-  } catch {}
-}
 
 // ---- Sons do mascote (curtos e baixos; dá para desligar em Notificações) ----
 const MASCOT_KEY = "helora:mascotSounds";

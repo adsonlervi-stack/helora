@@ -106,8 +106,6 @@ export async function listConversationAudit(accountId, conversationId) {
   }));
 }
 
-// ---------------------------------------------------------------- Alerta de suporte
-const lastAlert = new Map();
 async function superAdminEmails() {
   if (process.env.SUPPORT_ALERT_EMAIL) return process.env.SUPPORT_ALERT_EMAIL.split(",").map((s) => s.trim()).filter(Boolean);
   const { data } = await supabase.from("profiles").select("id").eq("is_super_admin", true);

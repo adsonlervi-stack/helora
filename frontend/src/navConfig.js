@@ -1,7 +1,6 @@
 import {
   Home,
   LayoutDashboard,
-  Bot,
   MessageCircle,
   Settings2,
   ShieldCheck,
@@ -59,8 +58,6 @@ export const GESTAO_NAV_ITEMS = [
   { key: "g_logs", label: "Acessos", icon: ShieldCheck }
 ];
 
-// Só aparece pra quem é super admin (dono da Helora) — ver App.jsx
-export const ADMIN_NAV_ITEM = { key: "admin", label: "Gestão", icon: ShieldCheck };
 
 export const SECTION_TITLES = {
   home: "Início",

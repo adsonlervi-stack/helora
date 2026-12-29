@@ -1,10 +1,10 @@
-import { newTabHandlers, openNewTab } from "../newTab.js";
+import { newTabHandlers } from "../newTab.js";
 import { askConfirm, askPrompt, notify } from "../dialogs.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Plus, Search, Phone, MessageCircle, Bell, Timer, Briefcase, Clock, Upload, Download, Trash2, Pencil,
+  Plus, Search, Phone, MessageCircle, Bell, Timer, Upload, Download, Trash2, Pencil,
   ChevronLeft, ChevronRight, CalendarDays, Check, Tag, Package, Users, KanbanSquare, Settings2,
-  Paperclip, CheckSquare, Zap, FileText, X, ExternalLink, ListChecks, MoreVertical, CheckCircle2, AlertTriangle, RefreshCw, SlidersHorizontal, GripVertical, ArrowUp, ArrowDown, MoreHorizontal, Mail
+  Paperclip, Zap, FileText, X, ExternalLink, ListChecks, CheckCircle2, AlertTriangle, SlidersHorizontal, GripVertical, MoreHorizontal, Mail
   , AlertTriangle as AlertTriangleIc, CalendarCheck, ChevronDown, CircleDollarSign, Building2, User as UserIc, Sigma } from "lucide-react";
 import { crm, getTeam, getDepartments, googleStatusApi, googleAuthUrlApi, googleDisconnectApi } from "../api.js";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
@@ -40,7 +40,6 @@ function ago(iso) {
   if (s < 86400 * 365) return `${Math.round(s / 86400 / 30)} mês(es)`;
   return `${Math.round(s / 86400 / 365)} ano(s)`;
 }
-const KIND_BY_TEMPLATE = { seguros_renovacao: "Renovação", seguros_vendas: "Venda nova", seguros_sinistros: "Sinistro", seguros_saude: "Saúde", consorcio: "Consórcio", imobiliaria: "Imóvel", clinica: "Paciente" };
 const fmtField = (f, v) => {
   if (v == null || v === "") return "—";
   if (f.type === "date") return String(v).split("-").reverse().join("/");
@@ -140,7 +139,6 @@ function FunnelView({ ctx }) {
   const [showSum, setShowSum] = useState(() => { try { return localStorage.getItem("helora:crm-sum") === "1"; } catch { return false; } });
   const [dueCount, setDueCount] = useState(0);
   useEffect(() => {
-    const me = ctx.profile?.id;
     const load = () => crm.events({ done: "0" }).then((l) => {
       const lim = Date.now() + 24 * 3600 * 1000;
       setDueCount((Array.isArray(l) ? l : l?.events || []).filter((e) => !e.done && e.startsAt && new Date(e.startsAt).getTime() <= lim).length);
@@ -198,8 +196,6 @@ function FunnelView({ ctx }) {
   const [editFields, setEditFields] = useState(false);
   const [cadOpen, setCadOpen] = useState(false);
   const modelFields = pipeline?.fields || [];
-  const cardFields = modelFields.filter((f) => f.card).slice(0, 4);
-  const kindField = modelFields.find((f) => f.kind);
 
   const all = !!ctx.allMode;
   const pipeById = useMemo(() => new Map(pipelines.map((p) => [p.id, p])), [pipelines]);
@@ -284,6 +280,7 @@ function FunnelView({ ctx }) {
       if (l && (l.archivedAt || l.snoozeUntil)) setLeads((cur) => cur.filter((x) => x.id !== id));
     }
   };
+
   const openConv = async (l) => {
     try {
       const r = await crm.openLeadConversation(l.id);
@@ -704,7 +701,6 @@ function FieldsSheet({ pipeline, onClose, onSaved }) {
   const TYPE_ICON = { text: "Aa", textarea: "¶", number: "#", currency: "R$", percent: "%", cep: "CEP", date: "Dt", select: "≡", document: "ID" };
   const TYPE_HINT = { text: "Nome, apólice, placa…", textarea: "Observações, negociação", number: "Nº de vidas, parcelas", currency: "Prêmio, comissão", date: "Vigência, nascimento", select: "Seguradora, ramo, status", document: "Valida e busca dados do CNPJ" };
   const upd = (i, patch) => setList((l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const move = (i, d) => setList((l) => { const a = [...l]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; });
   const [dragI, setDragI] = useState(null);
   const dropAt = (to) => { if (dragI === null || dragI === to) return; setList((l) => { const a = [...l]; const [x] = a.splice(dragI, 1); a.splice(to, 0, x); return a; }); setOpenI(null); setDragI(null); };
   const save = async () => {
@@ -1213,7 +1209,6 @@ const FIELD_GUESS = {
   due: ["vencimento", "vigência", "vigencia", "renovação", "renovacao", "validade"],
   owner: ["responsável", "responsavel", "vendedor", "corretor", "consultor", "atendente"]
 };
-const FIELD_LABEL = { name: "Nome", phone: "Telefone", email: "E-mail", company: "Empresa", value: "Valor", tags: "Tags", source: "Origem", notes: "Observações", due: "Vencimento", owner: "Responsável (por linha)" };
 const KINDS = ["Venda nova", "Renovação", "Indicação"];
 
 function ImportSheet({ ctx, onClose, onDone }) {

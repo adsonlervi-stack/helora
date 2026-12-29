@@ -1,7 +1,7 @@
-import { Group, Row, Sheet, Button } from "./ui.jsx";
+import { Group, Row, Sheet } from "./ui.jsx";
 import { getConversationAuditApi, setConversationAvatarApi } from "../api.js";
 import React, { useEffect, useState } from "react";
-import { X, User, Briefcase, StickyNote, Plus, Pencil } from "lucide-react";
+import { X, User, StickyNote, Plus, Pencil } from "lucide-react";
 import Avatar, { cartoonPick, isCartoon } from "./Avatar.jsx";
 import LabelPicker from "./LabelPicker.jsx";
 import PrioritySelector from "./PrioritySelector.jsx";

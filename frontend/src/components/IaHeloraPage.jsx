@@ -2,7 +2,7 @@ import HeloraMascot from "./HeloraMascot.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Sparkles, Send, Image as ImageIcon, Palette, Workflow, Copy, Plus, Trash2, Bot, Brain, FileText, Link2, Upload, RefreshCw,
-  MessageCircle, Mail, Globe, Table, Search, X, Eye, Smartphone
+  MessageCircle, Mail, Globe, Table, Search, Eye
 } from "lucide-react";
 import { integrations, aiPrompts, getDepartments } from "../api.js";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
@@ -258,9 +258,6 @@ export function Attendants({ isManager }) {
   const [edit, setEdit] = useState(null);
   const load = () => Promise.all([aiPrompts.list(), integrations.attendantChannels()]).then(([l, c]) => { setList(l); setChannels(c); }).catch((e) => { notify(errText(e), "error"); setList([]); });
   useEffect(() => { load(); }, []);
-  const setCh = async (ch, id) => {
-    try { await integrations.setChannelAttendant(ch.id, id || null); notify(id ? "Atendente IA ligado neste canal." : "Atendente IA desligado deste canal.", "success"); load(); } catch (e) { notify(errText(e), "error"); }
-  };
   return (
     <div className="ih-att">
       <div className="ih-card">
