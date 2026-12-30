@@ -2,7 +2,7 @@ import React, { useRef, useCallback, useEffect, useState } from "react";
 import Sidebar from "./Sidebar.jsx";
 import ChatWindow from "./ChatWindow.jsx";
 import NewConversationModal from "./NewConversationModal.jsx";
-import { notify } from "../dialogs.js";
+import { notify, askConfirm } from "../dialogs.js";
 import CloseConversationModal from "./CloseConversationModal.jsx";
 import {
   getConversationMessages,
@@ -24,6 +24,7 @@ import {
   sendSpecialApi,
   deleteMessageApi, editMessageApi,
   forwardMessageApi,
+  createChatNote, deleteChatNote,
   downloadMediaApi
 } from "../api.js";
 import { supabase } from "../supabaseClient.js";
@@ -249,6 +250,25 @@ export default function ConversationsPage({
     }
   };
 
+  // Nota interna: aparece na hora, no meio da conversa, e nunca vai para o cliente
+  const handleNote = async (content) => {
+    const convId = selectedId;
+    if (!convId) return;
+    const tempId = addPending({ conversationId: convId, text: content, author: "system", senderName: currentUserName, extra: { type: "event", kind: "note", byId: currentUserId } });
+    try { resolvePending(tempId, await createChatNote(convId, content)); }
+    catch (err) {
+      setMessages((list) => list.filter((m) => m.id !== tempId));
+      throw err;
+    }
+  };
+  const handleDeleteNote = async (id) => {
+    if (!(await askConfirm("Apagar esta nota interna?", { okText: "Apagar" }))) return;
+    try {
+      await deleteChatNote(selectedId, id);
+      setMessages((list) => list.filter((m) => m.id !== id));
+    } catch (err) { alertMsg(err.response?.data?.error || err.message); }
+  };
+
   const handleForward = async (messageId, conversationIds) => {
     const { results } = await forwardMessageApi(messageId, conversationIds);
     refreshConversations();
@@ -414,6 +434,8 @@ export default function ConversationsPage({
         onDeleteMessage={handleDelete}
         onEditMessage={handleEdit}
         onForwardMessage={handleForward}
+        onAddNote={handleNote}
+        onDeleteNote={handleDeleteNote}
         onRetry={handleRetry}
         onStickerSent={() => selectedId && loadMessages(selectedId)}
         onDownloadMedia={async (id) => {

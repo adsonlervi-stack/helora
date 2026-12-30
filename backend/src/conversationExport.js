@@ -56,7 +56,8 @@ export async function exportConversation(res, accountId, conversationId, opts = 
     conv.channel_id ? supabase.from("channels").select("name, phone, platform").eq("id", conv.channel_id).maybeSingle() : Promise.resolve({ data: null })
   ]);
   const chan = chanRes?.data || null;
-  const msgs = await allMessages(accountId, conversationId, opts.from, opts.to);
+  // Nota interna não faz parte da conversa com o cliente: fica fora do pacote
+  const msgs = (await allMessages(accountId, conversationId, opts.from, opts.to)).filter((m) => m.extra?.kind !== "note");
 
   const now = new Date();
   const contactPhone = conv.phone || String(conv.external_id || "").split("@")[0];

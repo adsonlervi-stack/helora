@@ -26,6 +26,7 @@ import {
   deleteCannedResponse,
   listNotes,
   addNote,
+  removeChatNote,
   getChannelForAccount,
   listDeals,
   createDeal,
@@ -1531,6 +1532,27 @@ router.post("/conversations/:id/notes", async (req, res) => {
   const { content } = req.body;
   if (!content) return res.status(400).json({ error: "content é obrigatório" });
   res.json(await addNote({ accountId: req.accountId, conversationId: req.params.id, content }));
+});
+
+// Nota interna no meio da conversa (post-it): só a equipe vê. Fica como mensagem do sistema, que nunca vai para o WhatsApp.
+router.post("/conversations/:id/chat-notes", async (req, res) => {
+  if (!(await assertConversationAccess(req, res, await getConversation(req.accountId, req.params.id)))) return;
+  const content = String(req.body?.content || "").trim().slice(0, 4000);
+  if (!content) return res.status(400).json({ error: "Escreva a nota." });
+  res.json(await addMessage({
+    accountId: req.accountId, conversationId: req.params.id, direction: "out", author: "system", text: content,
+    senderName: req.userName, extra: { type: "event", kind: "note", byId: req.userId }
+  }));
+});
+
+router.delete("/conversations/:id/chat-notes/:messageId", async (req, res) => {
+  if (!(await assertConversationAccess(req, res, await getConversation(req.accountId, req.params.id)))) return;
+  const m = await getMessage(req.accountId, req.params.messageId);
+  const cid = m?.conversationId || m?.conversation_id;
+  if (!m || cid !== req.params.id || m.extra?.kind !== "note") return res.status(404).json({ error: "Nota não encontrada." });
+  if (m.extra.byId !== req.userId && !isMgr(req)) return res.status(403).json({ error: "Só quem escreveu ou o gestor pode apagar a nota." });
+  await removeChatNote(req.accountId, m.id, req.userName);
+  res.json({ ok: true });
 });
 
 // Assinatura é livre: cada um liga e desliga (o painel religa sozinho às 8h e às 13h). Rota mantida para quem está com a tela antiga aberta.

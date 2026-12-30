@@ -261,6 +261,11 @@ export const getNotes = (conversationId) =>
   api.get(`/conversations/${conversationId}/notes`).then((r) => r.data);
 export const createNote = (conversationId, content) =>
   api.post(`/conversations/${conversationId}/notes`, { content }).then((r) => r.data);
+// Post-it no meio da conversa
+export const createChatNote = (conversationId, content) =>
+  api.post(`/conversations/${conversationId}/chat-notes`, { content }).then((r) => r.data);
+export const deleteChatNote = (conversationId, messageId) =>
+  api.delete(`/conversations/${conversationId}/chat-notes/${messageId}`).then((r) => r.data);
 
 // ---- Etiquetas ----
 export const getLabels = () => api.get("/labels").then((r) => r.data);

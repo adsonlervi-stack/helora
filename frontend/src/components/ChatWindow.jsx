@@ -242,6 +242,51 @@ function PendingMedia({ message, onDownload }) {
   );
 }
 
+/** Nota interna: post-it no meio da conversa. O cliente nunca vê. */
+function NotePostit({ message, onDelete }) {
+  if (message.deletedAt) return null;
+  const when = message.timestamp || message.createdAt;
+  return (
+    <div className="chat-note-row">
+      <div className="chat-note">
+        <div className="chat-note-h"><StickyNote size={14} /><b>Nota interna</b><small>o cliente não vê</small>
+          {onDelete && <button type="button" title="Apagar nota" aria-label="Apagar nota" onClick={() => onDelete(message.id)}><Trash2 size={14} /></button>}
+        </div>
+        <p>{message.text}</p>
+        <div className="chat-note-f">{message.senderName || "Equipe"}{when ? ` · ${new Date(when).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : ""}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Campo da nota: separado do campo de mensagem, para nunca mandar a nota ao cliente por engano. */
+function NoteComposer({ onSave, onClose }) {
+  const [v, setV] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const t = v.trim();
+    if (!t || busy) return;
+    setBusy(true);
+    try { await onSave(t); onClose(); }
+    catch (e) { notify(e.response?.data?.error || e.message, "error"); setBusy(false); }
+  };
+  return (
+    <div className="note-composer">
+      <div className="note-composer-h"><StickyNote size={15} /><b>Nota interna</b><span>Só a equipe vê. Não vai para o cliente.</span></div>
+      <textarea autoFocus rows={2} maxLength={4000} value={v} placeholder="Escreva a nota para a equipe…" spellCheck lang="pt-BR"
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") { e.stopPropagation(); onClose(); }
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); save(); }
+        }} />
+      <div className="note-composer-a">
+        <button type="button" className="note-cancel" onClick={onClose}>Cancelar</button>
+        <button type="button" className="note-save" disabled={!v.trim() || busy} onClick={save}>{busy ? "Salvando…" : "Salvar nota"}</button>
+      </div>
+    </div>
+  );
+}
+
 function EventPill({ message }) {
   const kind = message.extra?.kind;
   const when = message.timestamp || message.createdAt;
@@ -328,7 +373,8 @@ function placeMenu(el) {
   if (el.getBoundingClientRect().bottom > limit - 8) el.classList.add("up");
 }
 
-export function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onStartChat, isGroup, onDownload, onButton }) {
+export function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onStartChat, isGroup, onDownload, onButton, onDeleteNote }) {
+  if (message.extra?.kind === "note") return <NotePostit message={message} onDelete={onDeleteNote} />;
   if (message.author === "system" || message.extra?.type === "event") return <EventPill message={message} />;
   const deleted = !!message.deletedAt;
   // Grupo: quem mandou (novo formato em extra.sender; antigo vinha "*Nome:* texto")
@@ -903,6 +949,8 @@ export default function ChatWindow({
   onDeleteMessage,
   onEditMessage,
   onForwardMessage,
+  onAddNote,
+  onDeleteNote,
   onRetry,
   onStartChat,
   onStickerSent,
@@ -923,6 +971,8 @@ export default function ChatWindow({
   className = ""
 }) {
   const isMuted = useMuted();
+  const [noteMode, setNoteMode] = useState(false);
+  useEffect(() => { setNoteMode(false); }, [conversation?.id]);
   const [text, setText] = useState(() => DRAFTS.get(conversation?.id) || "");
   // Rascunho por conversa: o que foi digitado fica na conversa certa ao trocar
   const draftConvRef = useRef(conversation?.id);
@@ -1552,6 +1602,7 @@ export default function ChatWindow({
                 onAction={handleAction}
                 onRetry={onRetry}
                 onStartChat={onStartChat}
+                onDeleteNote={m.extra?.byId === currentUserId && !String(m.id).startsWith("tmp-") ? onDeleteNote : undefined}
                 onButton={offline ? null : (b, msg) => onSend(b.text, signOn, quotedOf(msg))}
               />
               </React.Fragment>
@@ -1711,7 +1762,9 @@ export default function ChatWindow({
                 )}
               </div>
             )}
-            {cloudCh && !cloudCh.windowOpen ? (
+            {noteMode ? (
+              <NoteComposer onSave={onAddNote} onClose={() => setNoteMode(false)} />
+            ) : cloudCh && !cloudCh.windowOpen ? (
               <button type="button" className="wat-window" onClick={() => setTplOpen(true)}>
                 
                 <span><b>Para continuar o atendimento, envie um template.</b><small>O cliente não respondeu nas últimas 24h. Clique para escolher.</small></span>
@@ -1745,6 +1798,7 @@ export default function ChatWindow({
                     <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); startRecording(); }}><Mic size={16} /> Gravar áudio</button>
                     <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); setEmojiOpen(true); }}><Smile size={16} /> Emojis</button>
                     <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); toggleSign(); }}><PenLine size={16} /> Assinatura: {signOn ? "ligada" : "desligada"}</button>
+                    <button type="button" className="mob-only" onClick={() => { setAttachOpen(false); setNoteMode(true); }}><StickyNote size={16} /> Nota interna</button>
                     {conversation.platform === "whatsapp" && (
                       <>
                         <button type="button" onClick={() => { setAttachOpen(false); setSpecial("contact"); }}><UserRound size={16} /> Contato</button>
@@ -1767,6 +1821,9 @@ export default function ChatWindow({
                 onClick={toggleSign}
               >
                 <PenLine size={17} />
+              </button>
+              <button type="button" className="composer-icon-btn desk-only" title="Nota interna: só a equipe vê" disabled={recording} onClick={() => setNoteMode(true)}>
+                <StickyNote size={17} />
               </button>
 
               <div className="attach-wrap desk-only">

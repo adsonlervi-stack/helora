@@ -2829,6 +2829,13 @@ export async function updateMessageFields(accountId, id, patch) {
   return mapMessage(data);
 }
 
+/** Apaga uma nota interna da conversa (some para todos; nunca foi para o cliente). */
+export async function removeChatNote(accountId, id, by) {
+  const { error } = await supabase.from("messages").update({ deleted_at: new Date().toISOString(), deleted_by: by || null, text: "" })
+    .eq("account_id", accountId).eq("id", id).eq("author", "system");
+  if (error) throw error;
+}
+
 export async function markDeletedByWaId(accountId, whatsappMessageId, by) {
   if (!whatsappMessageId) return;
   await supabase

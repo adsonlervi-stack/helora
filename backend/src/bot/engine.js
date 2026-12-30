@@ -99,7 +99,7 @@ async function canAutoCheck(accountId, conversation) {
   if (Date.now() - lastAuto < AUTO_GAP) return false;
   const phoneAt = v.__phoneAt ? new Date(v.__phoneAt).getTime() : 0;
   if (phoneAt && Date.now() - phoneAt < AUTO_GAP) return false;
-  const { data: lastOut } = await attDb.from("messages").select("author, timestamp").eq("conversation_id", conversation.id).eq("direction", "out").order("timestamp", { ascending: false }).limit(1).maybeSingle();
+  const { data: lastOut } = await attDb.from("messages").select("author, timestamp").eq("conversation_id", conversation.id).eq("direction", "out").or("extra->>kind.is.null,extra->>kind.neq.note").order("timestamp", { ascending: false }).limit(1).maybeSingle();
   if (lastOut?.author === "operator" && Date.now() - new Date(lastOut.timestamp).getTime() < AUTO_GAP) return false;
   return autoBudget(conversation.channelId);
 }
