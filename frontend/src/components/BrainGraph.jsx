@@ -50,7 +50,7 @@ export default function BrainGraph({ onOpenDoc }) {
   return (
     <div className="bg-wrap">
       <aside className="bg-vault">
-        <div className="bg-vault-h"><span>Vault ({docs.length})</span><button className="cx-x" title="Atualizar" onClick={load}><RefreshCw size={14} /></button></div>
+        <div className="bg-vault-h"><span>Documentos ({docs.length})</span><button className="cx-x" title="Atualizar" onClick={load}><RefreshCw size={14} /></button></div>
         <div className="bg-search"><Search size={14} /><input placeholder="Buscar documento…" value={vq} onChange={(e) => setVq(e.target.value)} /></div>
         <div className="bg-tree">
           {tree.map(([src, list]) => {
@@ -76,7 +76,7 @@ export default function BrainGraph({ onOpenDoc }) {
         <div className="bg-top">
           <span className="bg-title"><Network size={15} /> Mapa do cérebro</span>
           <div className="bg-search sm"><Search size={14} /><input placeholder="Buscar no mapa…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <label className="bg-phys"><input type="checkbox" checked={physics} onChange={(e) => setPhysics(e.target.checked)} /> Física</label>
+          <label className="bg-phys"><input type="checkbox" checked={physics} onChange={(e) => setPhysics(e.target.checked)} /> Animar</label>
         </div>
         {data ? <Canvas data={data} off={off} q={q} physics={physics} hoverId={hover} onOpenDoc={onOpenDoc} /> : <div className="bg-loading">Montando o mapa…</div>}
         {!!counts.length && (

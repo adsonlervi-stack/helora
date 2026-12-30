@@ -47,11 +47,15 @@ export async function trackAIUsage(accountId, kind, units = 1) {
   } catch (e) { console.warn("[IA] uso não registrado:", e.message); }
 }
 
+// Cortar um texto no meio de um emoji deixa meio caractere solto, e a IA recusa o pedido inteiro ("failed to parse JSON").
+const whole = (t) => (t == null ? t : String(t).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, ""));
 const textOf = (m) => (typeof m.content === "string" ? m.content : (m.content || []).map((c) => c.text || "").join("\n"));
 
 /** Chamada direta a um provedor (também usada para testar a chave na hora de conectar). */
 export async function callAI(cfg, { system, messages, maxTokens = 500, json = false, temperature = 0.4 }) {
   const { provider, apiKey, model } = cfg;
+  system = whole(system);
+  messages = (messages || []).map((m) => ({ role: m.role, content: whole(textOf(m)) }));
   if (provider === "openai") {
     const r = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",

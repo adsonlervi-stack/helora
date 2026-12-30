@@ -21,7 +21,14 @@ router.use(requireAuth);
 const fail = (res, err) => {
   const msg = err?.message || String(err);
   const mig = /account_integrations|brain_|ai_studio_chats|ai_prompt_id|agent_ids|brain_search/.test(msg) && /does not exist|schema cache|column/.test(msg);
-  res.status(err?.status || 400).json({ error: mig ? "Rode a migration 041 no Supabase." : msg });
+  // Erro em inglês da IA: registra o original no servidor e mostra um texto que dá para entender.
+  let text = msg;
+  if (/quota|billing|insufficient|credit balance/i.test(msg)) text = "A IA da Helora está sem saldo no momento. Avise o suporte.";
+  else if (/rate limit|too many requests|overloaded/i.test(msg)) text = "A IA está muito ocupada agora. Tente de novo em um minuto.";
+  else if (/api key|authentication|unauthorized/i.test(msg)) text = "A chave da IA no servidor não foi aceita. Avise o suporte.";
+  else if (/invalid body|parse json|context length|maximum context|bad gateway|fetch failed/i.test(msg)) text = "A IA não conseguiu ler esse conteúdo agora. Tente de novo em instantes.";
+  if (text !== msg) console.error("[Helora IA] erro:", msg.slice(0, 300));
+  res.status(err?.status || 400).json({ error: mig ? "Rode a migration 041 no Supabase." : text });
 };
 
 const BACKEND = () => (process.env.BACKEND_PUBLIC_URL || "https://backend-production-b42a.up.railway.app").replace(/\/$/, "");

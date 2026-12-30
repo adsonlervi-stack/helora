@@ -20,7 +20,7 @@ export default function IaHeloraPage({ isManager, onGo }) {
   const noAI = status && !status.activeAI;
   if (noAI) return <IaPromo />;
   return (
-    <div className="page ih-page">
+    <div className={`page ih-page ${tab === "criar" ? "ih-fill" : ""}`}>
       <div className="ih-head">
         <div className="ih-title"><span className="ih-orb mascot"><HeloraMascot size={40} /></span><div><h2>Helora IA</h2><p>Cria para a sua empresa, atende os clientes e aprende com o que você ensina.</p></div></div>
         <div className="ih-tabs">
@@ -124,7 +124,8 @@ function Studio({ canva, isManager, status }) {
   const endRef = useRef(null);
   const loadChats = () => integrations.studioChats().then(setChats).catch(() => {});
   useEffect(() => { loadChats(); }, []);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
+  // Só desce quando há conversa (na tela inicial, descer cortava o mascote)
+  useEffect(() => { const box = endRef.current?.parentElement; if (box) box.scrollTo({ top: msgs.length ? box.scrollHeight : 0, behavior: msgs.length ? "smooth" : "auto" }); }, [msgs, busy]);
   const open = async (id) => { try { const c = await integrations.studioChat(id); setChatId(c.id); setMsgs(c.messages || []); } catch (e) { notify(errText(e), "error"); } };
   const fresh = () => { setChatId(null); setMsgs([]); setText(""); };
 
@@ -179,6 +180,7 @@ function Studio({ canva, isManager, status }) {
     <div className="ih-studio">
       <aside className="ih-chats">
         <button className="ih-new" onClick={fresh}><Plus size={15} /> Nova conversa</button>
+        {!chats.length && <p className="ih-chats-empty">Suas criações ficam guardadas aqui.</p>}
         {chats.map((c) => (
           <div key={c.id} className={`ih-chat ${chatId === c.id ? "on" : ""}`} onClick={() => open(c.id)}>
             <span>{c.title}</span>

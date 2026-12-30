@@ -5254,3 +5254,12 @@ body:has(.fchat) #hl-dock { right: 414px; }
 .sch2-retry { border: 0; border-radius: 8px; padding: 5px 10px; background: rgba(0,113,227,.1); color: #0071e3; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .sch2-retry:hover { background: rgba(0,113,227,.18); }
 .ntf-pic { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: #e8eaee; }
+
+/* Helora IA › Criar: ocupa a altura toda da tela, sem sobra embaixo */
+@media (min-width: 861px) {
+  .ih-page.ih-fill { height: 100%; min-height: 560px; box-sizing: border-box; padding-bottom: 24px; display: flex; flex-direction: column; }
+  .ih-fill > .ih-studio { flex: 1 1 0; height: auto; min-height: 0; }
+}
+.ih-chats-empty { margin: 14px 10px; font-size: 13px; line-height: 1.4; color: #6e6e73; text-align: center; }
+@media (max-width: 860px) { .ih-chats-empty { display: none; } }
+.ih-acts .hsel { min-width: 0; height: auto; border: 0; background: rgba(118,118,128,.1); }
