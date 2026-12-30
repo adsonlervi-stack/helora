@@ -238,38 +238,41 @@ async function handleIncomingInner(accountId, conversation, rawText, send) {
     conversation.awaitingCsat = false;
   }
 
-  // Horário especial (ex.: fechou hoje às 12h): para os canais marcados, nem passa pelo fluxo —
-  // manda a mensagem de ausência (uma das 3 versões) e para por aqui.
+  // Horário especial (ex.: feriado): o fluxo não roda, o cliente recebe só a mensagem de ausência.
+  let sp = null;
   try {
     const { specialClosureFor } = await import("../presence.js");
-    const sp = await specialClosureFor(accountId, conversation.channelId);
-    if (sp) {
-      if (!(await canAuto(accountId, conversation))) return null;
-      await markAuto(accountId, conversation, "special");
-      return pickText(sp.texts);
-    }
+    sp = await specialClosureFor(accountId, conversation.channelId);
   } catch (err) { console.error("[Horário especial] erro:", err.message); }
 
-  // Conversa resolvida que recebeu mensagem nova = novo atendimento:
-  // reabre, volta pro bot e reinicia o fluxo.
+  // Conversa resolvida que recebeu mensagem nova = novo atendimento: reabre (também no horário especial,
+  // senão a mensagem fica escondida em Fechados e ninguém vê na volta).
+  let resumed = false;
   if (conversation.status === "resolved") {
     // Exceção: a equipe voltou a falar com o cliente depois de encerrar (ex.: retomou no dia seguinte).
     // A resposta dele continua com o atendente, sem reiniciar o robô.
-    const resumed = await lastTeamMessageAfter(conversation.id, conversation.resolvedAt).catch(() => false);
+    resumed = await lastTeamMessageAfter(conversation.id, conversation.resolvedAt).catch(() => false);
     if (resumed) {
       const back = { status: "open", mode: "human", isNew: false, botNodeId: null };
       await updateConversation(accountId, conversation.id, back).catch(() => {});
       Object.assign(conversation, back);
-      return null;
+    } else {
+      // Encerrou = acabou aquele atendimento: o próximo entra no setor padrão do canal, não no último setor que atendeu.
+      const { freshDepartment } = await import("../config/db.js");
+      const v = conversation.flowVars || {};
+      // No horário especial guarda quando saiu o último aviso automático, para não repetir ao mesmo cliente.
+      const keep = sp ? Object.fromEntries(["__autoAt", "__autoKind", "__oohAt", "__awayAt", "__phoneAt"].filter((k) => v[k]).map((k) => [k, v[k]])) : {};
+      const reset = { status: "open", mode: "bot", assignedAgentId: null, botNodeId: null, flowVars: keep, ...(await freshDepartment(conversation.channelId).catch(() => ({}))) };
+      await updateConversation(accountId, conversation.id, reset).catch(() => {});
+      Object.assign(conversation, reset, { isNew: true });
     }
   }
-  if (conversation.status === "resolved") {
-    // Encerrou = acabou aquele atendimento: o próximo entra no setor padrão do canal, não no último setor que atendeu.
-    const { freshDepartment } = await import("../config/db.js");
-    const reset = { status: "open", mode: "bot", assignedAgentId: null, botNodeId: null, flowVars: {}, ...(await freshDepartment(conversation.channelId).catch(() => ({}))) };
-    await updateConversation(accountId, conversation.id, reset).catch(() => {});
-    Object.assign(conversation, reset, { isNew: true });
+  if (sp) {
+    if (!(await canAuto(accountId, conversation))) return null;
+    await markAuto(accountId, conversation, "special");
+    return pickText(sp.texts);
   }
+  if (resumed) return null;
 
   // Palavra-chave de direcionamento ("Maria", "financeiro"...): enquanto está no bot,
   // manda a conversa direto para o atendente ou setor configurado.
