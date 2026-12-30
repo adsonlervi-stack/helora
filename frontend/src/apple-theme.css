@@ -5263,3 +5263,11 @@ body:has(.fchat) #hl-dock { right: 414px; }
 .ih-chats-empty { margin: 14px 10px; font-size: 13px; line-height: 1.4; color: #6e6e73; text-align: center; }
 @media (max-width: 860px) { .ih-chats-empty { display: none; } }
 .ih-acts .hsel { min-width: 0; height: auto; border: 0; background: rgba(118,118,128,.1); }
+
+/* Observação da transferência: destaque logo abaixo do aviso (só a equipe vê) */
+.chat-event.has-obs { flex-direction: column; align-items: center; gap: 8px; margin: 14px 0; }
+.chat-obs { display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; min-width: min(280px, 90%); max-width: min(560px, 90%); padding: 12px 16px; border-radius: 14px; background: #0071e3; color: #fff; box-shadow: 0 6px 18px rgba(0,113,227,.22); text-align: left; }
+.chat-obs svg { flex: none; margin-top: 1px; }
+.chat-obs > div { min-width: 0; }
+.chat-obs b { display: block; font-size: 12px; font-weight: 600; opacity: .9; }
+.chat-obs p { margin: 3px 0 0; font-size: 16px; line-height: 1.4; font-weight: 600; color: #fff; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -245,9 +245,12 @@ function PendingMedia({ message, onDownload }) {
 function EventPill({ message }) {
   const kind = message.extra?.kind;
   const when = message.timestamp || message.createdAt;
+  // Transferência com observação: o texto vem no fim, entre aspas → vira um quadro destacado embaixo
+  const obs = kind === "transferred" ? /^([\s\S]*?) · "([\s\S]+)"\s*$/.exec(message.text || "") : null;
   return (
-    <div className={`chat-event ${kind || ""}`}>
-      <span>{message.text}{when ? ` · ${new Date(when).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : ""}</span>
+    <div className={`chat-event ${kind || ""} ${obs ? "has-obs" : ""}`}>
+      <span>{obs ? obs[1] : message.text}{when ? ` · ${new Date(when).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : ""}</span>
+      {obs && <div className="chat-obs"><StickyNote size={18} /><div><b>Observação da transferência</b><p>{obs[2]}</p></div></div>}
     </div>
   );
 }
