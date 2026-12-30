@@ -1282,6 +1282,9 @@ export default function ChatWindow({
     return all.filter((m) => (m.author !== "system" || (m.extra?.kind === "note" && !m.deletedAt)) && normFind(m.text).includes(q))
       .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).map((m) => m.id);
   }, [findOpen, findQ, messages, history]);
+  const findReveal = useRef(null);
+  const findTimer = useRef(null);
+  const findBusy = !!hasMore && !history?.done && !history?.failed;
   const findOn = findOpen && findQ.trim().length > 1;
   useEffect(() => {
     if (!findOn || !hasMore) return;
@@ -1301,8 +1304,16 @@ export default function ChatWindow({
     if (!findOpen || q.length < 2 || !root) return;
     const curId = findHits[findIdx];
     const curEl = curId && document.getElementById(`msg-${curId}`);
-    if (curEl) { curEl.classList.add("find-cur"); curEl.scrollIntoView({ block: "center", behavior: "smooth" }); }
-    else if (curId) { onRevealMessage?.(curId); return; } // está no histórico: traz para a tela e este efeito roda de novo
+    if (curEl) {
+      curEl.classList.add("find-cur");
+      const fresh = findReveal.current === curId;
+      findReveal.current = null;
+      keepPos.current = null;
+      curEl.scrollIntoView({ block: "center", behavior: fresh ? "auto" : "smooth" });
+      // Trecho recém-aberto: fotos e nova medida da lista podem empurrar a tela; centraliza mais uma vez
+      clearTimeout(findTimer.current);
+      findTimer.current = setTimeout(() => { if (curEl.isConnected && curEl.classList.contains("find-cur")) curEl.scrollIntoView({ block: "center" }); }, fresh ? 450 : 900);
+    } else if (curId) { findReveal.current = curId; onRevealMessage?.(curId); return; } // está no histórico: traz para a tela e este efeito roda de novo
     if (!H || typeof Highlight === "undefined") return;
     const all = [], cur = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -1612,8 +1623,8 @@ export default function ChatWindow({
           <Search size={15} />
           <input autoFocus value={findQ} placeholder="Buscar mensagens nesta conversa" onChange={(e) => { setFindQ(e.target.value); setFindIdx(0); }}
             onKeyDown={(e) => { if (e.key === "Escape") closeFind(); if (e.key === "Enter") { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); } }} />
-          {findQ.trim() && <span className="chat-find-n">{findHits.length ? `${findIdx + 1} de ${findHits.length}` : history?.loading ? "" : "Nenhuma"}</span>}
-          {findOn && history?.loading && <span className="chat-find-n chat-find-busy">Buscando no histórico…</span>}
+          {findQ.trim() && <span className="chat-find-n">{findHits.length ? `${findIdx + 1} de ${findHits.length}` : findBusy ? "" : "Nenhuma"}</span>}
+          {findOn && findBusy && <span className="chat-find-n chat-find-busy">Buscando no histórico…</span>}
           {findOn && history?.failed && !history.loading && <button type="button" className="chat-find-more" onClick={() => onLoadHistory?.()}>Buscar em mais antigas</button>}
           <button type="button" title="Mais antiga" disabled={findHits.length < 2} onClick={() => stepFind(1)}><ChevronUp size={16} /></button>
           <button type="button" title="Mais recente" disabled={findHits.length < 2} onClick={() => stepFind(-1)}><ChevronDown size={16} /></button>
