@@ -29,6 +29,8 @@ import {
 } from "../api.js";
 import { supabase } from "../supabaseClient.js";
 
+const NO_HISTORY = { list: [], done: false, loading: false, failed: false };
+
 export default function ConversationsPage({
   conversations,
   refreshConversations,
@@ -151,6 +153,57 @@ export default function ConversationsPage({
 
     return () => { clearTimeout(timer); supabase.removeChannel(channel); };
   }, [selectedId, loadMessages]);
+
+  // Histórico completo, buscado por trás só quando precisa (pesquisa na conversa ou clique numa resposta antiga).
+  // Fica guardado à parte: a tela continua leve e só recebe o trecho que a pessoa for ver.
+  const [history, setHistory] = useState(NO_HISTORY);
+  const histRef = useRef(NO_HISTORY);
+  const histQueue = useRef(Promise.resolve());
+  useEffect(() => { histRef.current = { ...NO_HISTORY }; setHistory(histRef.current); histQueue.current = Promise.resolve(); }, [selectedId]);
+  const loadHistory = useCallback((untilId = null) => {
+    const id = selectedRef.current;
+    const run = async () => {
+      let h = histRef.current;
+      const put = (patch) => { h = { ...h, ...patch }; histRef.current = h; setHistory(h); };
+      const has = () => untilId && h.list.some((m) => m.id === untilId);
+      if (!id || selectedRef.current !== id) return false;
+      if (!h.list.length) put({ list: messagesRef.current.filter((m) => !String(m.id).startsWith("tmp-") && m.conversationId === id) });
+      if (!h.list.length) return false;
+      if (h.done || has()) return !untilId || has();
+      put({ loading: true, failed: false });
+      try {
+        while (!h.done && !has()) {
+          // +1 ms: não pula mensagens gravadas no mesmo instante (as repetidas saem no filtro)
+          const before = new Date(new Date(h.list[0].timestamp).getTime() + 1).toISOString();
+          const data = await getConversationMessages(id, { limit: 400, before });
+          if (selectedRef.current !== id || histRef.current !== h) return false; // trocou de conversa
+          const ids = new Set(h.list.map((m) => m.id));
+          const fresh = (data.messages || []).filter((m) => !ids.has(m.id));
+          put({ list: [...fresh, ...h.list], done: !data.hasMore || !fresh.length });
+        }
+        put({ loading: false });
+      } catch {
+        if (selectedRef.current === id && histRef.current === h) put({ loading: false, failed: true });
+        return null;
+      }
+      return !untilId || has();
+    };
+    const p = histQueue.current.then(run, run);
+    histQueue.current = p.catch(() => {});
+    return p;
+  }, []);
+  /** Traz para a tela o trecho que vai da mensagem pedida até o que já estava aberto. */
+  const revealMessage = useCallback((messageId) => {
+    const h = histRef.current;
+    const i = h.list.findIndex((m) => m.id === messageId);
+    if (i < 0 || messagesRef.current.some((m) => m.id === messageId)) return;
+    const start = Math.max(0, i - 8);
+    setMessages((prev) => {
+      const ids = new Set(prev.map((m) => m.id));
+      return [...h.list.slice(start).filter((m) => !ids.has(m.id)), ...prev];
+    });
+    setHasMore(!(h.done && start === 0));
+  }, []);
 
   const handleSelect = (id) => {
     // Mostra na hora o que já está guardado (ou limpa, para não ficar a conversa anterior na tela)
@@ -425,6 +478,9 @@ export default function ConversationsPage({
         loadingMessages={msgLoading}
         hasMore={hasMore}
         onLoadOlder={loadOlder}
+        history={history}
+        onLoadHistory={loadHistory}
+        onRevealMessage={revealMessage}
         onReloadMessages={() => selectedId && loadMessages(selectedId)}
         onSend={handleSend}
         onSendMedia={handleSendMedia}

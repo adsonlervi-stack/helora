@@ -5294,3 +5294,8 @@ body:has(.fchat) #hl-dock { right: 414px; }
 .note-save { background: #0071e3; color: #fff; }
 .note-save:disabled { opacity: .45; cursor: default; }
 @media (max-width: 860px) { .chat-note { max-width: 88%; } .note-composer textarea { font-size: 16px; } }
+
+/* Mensagem encontrada ao clicar na resposta citada */
+.msg-flash .bubble, .msg-flash .chat-note { animation: msgFlash 2.2s ease-out; }
+@keyframes msgFlash { 0%, 45% { box-shadow: 0 0 0 3px rgba(0,113,227,.55); } 100% { box-shadow: 0 0 0 3px rgba(0,113,227,0); } }
+.chat-find-busy { color: #0071e3; }

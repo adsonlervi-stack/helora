@@ -247,7 +247,7 @@ function NotePostit({ message, onDelete }) {
   if (message.deletedAt) return null;
   const when = message.timestamp || message.createdAt;
   return (
-    <div className="chat-note-row">
+    <div className="chat-note-row" id={`msg-${message.id}`}>
       <div className="chat-note">
         <div className="chat-note-h"><StickyNote size={14} /><b>Nota interna</b><small>o cliente não vê</small>
           {onDelete && <button type="button" title="Apagar nota" aria-label="Apagar nota" onClick={() => onDelete(message.id)}><Trash2 size={14} /></button>}
@@ -373,7 +373,7 @@ function placeMenu(el) {
   if (el.getBoundingClientRect().bottom > limit - 8) el.classList.add("up");
 }
 
-export function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onStartChat, isGroup, onDownload, onButton, onDeleteNote }) {
+export function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRetry, onStartChat, isGroup, onDownload, onButton, onDeleteNote, onQuote }) {
   if (message.extra?.kind === "note") return <NotePostit message={message} onDelete={onDeleteNote} />;
   if (message.author === "system" || message.extra?.type === "event") return <EventPill message={message} />;
   const deleted = !!message.deletedAt;
@@ -429,7 +429,8 @@ export function MessageBubble({ message, onAction, menuOpen, onToggleMenu, onRet
           <button
             type="button"
             className="bubble-quote"
-            onClick={() => message.quotedId && document.getElementById(`msg-${message.quotedId}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+            title="Ir para a mensagem"
+            onClick={() => onQuote ? onQuote(message.quotedId) : message.quotedId && document.getElementById(`msg-${message.quotedId}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
           >
             <strong>{message.quotedAuthor || "Mensagem"}</strong>
             <span><WaText text={message.quotedText} /></span>
@@ -941,6 +942,9 @@ export default function ChatWindow({
   hasMore = false,
   onReloadMessages,
   onLoadOlder,
+  history = null,
+  onLoadHistory,
+  onRevealMessage,
   onSend,
   onSendMedia,
   onSendAudio,
@@ -1115,6 +1119,36 @@ export default function ChatWindow({
     const last = messages[messages.length - 1]?.id;
     if (last !== lastIdRef.current) { lastIdRef.current = last; el.scrollTop = el.scrollHeight; }
   }, [messages]);
+  // Clique na resposta citada: vai até a mensagem original, buscando no histórico se ela ainda não estiver na tela.
+  const [jumpId, setJumpId] = useState(null);
+  const [jumpBusy, setJumpBusy] = useState(false);
+  const convIdRef = useRef(null);
+  convIdRef.current = conversation?.id;
+  const goToMessage = async (id) => {
+    if (!id) return notify("A mensagem original não está salva no Helora.");
+    if (jumpBusy) return;
+    if (document.getElementById(`msg-${id}`)) return setJumpId(id);
+    const conv = conversation?.id;
+    setJumpBusy(true);
+    const found = await onLoadHistory?.(id);
+    if (convIdRef.current !== conv) return;
+    setJumpBusy(false);
+    if (!found) return notify(found === null ? "Não foi possível buscar a mensagem. Tente de novo." : "A mensagem original não está no histórico desta conversa.", found === null ? "error" : undefined);
+    onRevealMessage?.(id);
+    setJumpId(id);
+  };
+  useEffect(() => { setJumpId(null); setJumpBusy(false); }, [conversation?.id]);
+  useEffect(() => {
+    const el = jumpId && document.getElementById(`msg-${jumpId}`);
+    if (!el) return;
+    setJumpId(null);
+    keepPos.current = null;
+    el.scrollIntoView({ block: "center" });
+    el.classList.remove("msg-flash"); void el.offsetWidth; el.classList.add("msg-flash");
+    // As fotos do trecho recém-aberto empurram a tela enquanto carregam: acerta a posição mais uma vez
+    setTimeout(() => { if (el.isConnected) el.scrollIntoView({ block: "center" }); }, 450);
+    setTimeout(() => el.classList.remove("msg-flash"), 2400);
+  }, [jumpId, messages]);
   const onListScroll = async (e) => {
     const el = e.currentTarget;
     // Data do trecho que está no topo da tela: o último separador que já passou do topo
@@ -1242,8 +1276,19 @@ export default function ChatWindow({
   const findHits = React.useMemo(() => {
     const q = normFind(findQ.trim());
     if (!findOpen || q.length < 2) return [];
-    return (messages || []).filter((m) => m.author !== "system" && normFind(m.text).includes(q)).map((m) => m.id).reverse();
-  }, [findOpen, findQ, messages]);
+    // O que está na tela + o histórico buscado por trás, sem repetir
+    const shown = new Set((messages || []).map((m) => m.id));
+    const all = [...(history?.list || []).filter((m) => !shown.has(m.id)), ...(messages || [])];
+    return all.filter((m) => (m.author !== "system" || (m.extra?.kind === "note" && !m.deletedAt)) && normFind(m.text).includes(q))
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).map((m) => m.id);
+  }, [findOpen, findQ, messages, history]);
+  const findOn = findOpen && findQ.trim().length > 1;
+  useEffect(() => {
+    if (!findOn || !hasMore) return;
+    const t = setTimeout(() => onLoadHistory?.(), 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [findOn, conversation?.id]);
   const stepFind = (d) => setFindIdx((i) => (findHits.length ? (i + d + findHits.length) % findHits.length : 0));
   const closeFind = () => { setFindOpen(false); setFindQ(""); setFindIdx(0); };
   useEffect(() => { closeFind(); }, [conversation?.id]);
@@ -1251,17 +1296,18 @@ export default function ChatWindow({
     const H = typeof CSS !== "undefined" && CSS.highlights;
     const root = listRef.current;
     if (H) { H.delete("helora-find"); H.delete("helora-find-cur"); }
-    document.querySelectorAll(".bubble-row.find-cur").forEach((el) => el.classList.remove("find-cur"));
+    document.querySelectorAll(".find-cur").forEach((el) => el.classList.remove("find-cur"));
     const q = normFind(findQ.trim());
     if (!findOpen || q.length < 2 || !root) return;
     const curId = findHits[findIdx];
     const curEl = curId && document.getElementById(`msg-${curId}`);
     if (curEl) { curEl.classList.add("find-cur"); curEl.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    else if (curId) { onRevealMessage?.(curId); return; } // está no histórico: traz para a tela e este efeito roda de novo
     if (!H || typeof Highlight === "undefined") return;
     const all = [], cur = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!n.parentElement?.closest(".bubble")) continue;
+      if (!n.parentElement?.closest(".bubble, .chat-note")) continue;
       const t = normFind(n.nodeValue);
       if (t.length !== n.nodeValue.length) continue;
       for (let i = t.indexOf(q); i >= 0; i = t.indexOf(q, i + q.length)) {
@@ -1566,8 +1612,9 @@ export default function ChatWindow({
           <Search size={15} />
           <input autoFocus value={findQ} placeholder="Buscar mensagens nesta conversa" onChange={(e) => { setFindQ(e.target.value); setFindIdx(0); }}
             onKeyDown={(e) => { if (e.key === "Escape") closeFind(); if (e.key === "Enter") { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); } }} />
-          {findQ.trim() && <span className="chat-find-n">{findHits.length ? `${findIdx + 1} de ${findHits.length}` : "Nenhuma"}</span>}
-          {findQ.trim().length > 1 && hasMore && <button type="button" className="chat-find-more" onClick={() => onLoadOlder?.()}>Buscar em mais antigas</button>}
+          {findQ.trim() && <span className="chat-find-n">{findHits.length ? `${findIdx + 1} de ${findHits.length}` : history?.loading ? "" : "Nenhuma"}</span>}
+          {findOn && history?.loading && <span className="chat-find-n chat-find-busy">Buscando no histórico…</span>}
+          {findOn && history?.failed && !history.loading && <button type="button" className="chat-find-more" onClick={() => onLoadHistory?.()}>Buscar em mais antigas</button>}
           <button type="button" title="Mais antiga" disabled={findHits.length < 2} onClick={() => stepFind(1)}><ChevronUp size={16} /></button>
           <button type="button" title="Mais recente" disabled={findHits.length < 2} onClick={() => stepFind(-1)}><ChevronDown size={16} /></button>
           <button type="button" title="Fechar" onClick={closeFind}><X size={16} /></button>
@@ -1576,7 +1623,8 @@ export default function ChatWindow({
 
       <div className="chat-body">
         <div className="chat-column">
-          {floatDay && <div className="msg-day-float"><span>{floatDay}</span></div>}
+          {jumpBusy && <div className="msg-day-float"><span>Buscando a mensagem…</span></div>}
+          {floatDay && !jumpBusy && <div className="msg-day-float"><span>{floatDay}</span></div>}
           <div className="message-list" ref={listRef} onScroll={onListScroll}>
             {hasMore && <div className="msg-older">Role para cima para ver mensagens anteriores</div>}
             {!hasMore && conversation.platform === "whatsapp" && <OlderFromWhatsApp conversationId={conversation.id} onLoaded={onReloadMessages} />}
@@ -1602,6 +1650,7 @@ export default function ChatWindow({
                 onAction={handleAction}
                 onRetry={onRetry}
                 onStartChat={onStartChat}
+                onQuote={goToMessage}
                 onDeleteNote={m.extra?.byId === currentUserId && !String(m.id).startsWith("tmp-") ? onDeleteNote : undefined}
                 onButton={offline ? null : (b, msg) => onSend(b.text, signOn, quotedOf(msg))}
               />
