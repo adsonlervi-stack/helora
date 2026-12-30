@@ -534,7 +534,7 @@ function Knowledge({ agentId = null, isManager, onChange }) {
   );
 }
 
-function LearnCard({ isManager }) {
+function LearnCard({ isManager, onLearned }) {
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = () => integrations.brainLearn().then(setSt).catch(() => setSt({}));
@@ -550,7 +550,7 @@ function LearnCard({ isManager }) {
       {isManager && (
         <div className="ih-learn-a">
           <Switch checked={on} onChange={async (v) => { await integrations.setBrainLearn(!v); load(); }} />
-          {on && <button className="pill-btn" disabled={busy} onClick={async () => { setBusy(true); try { const r = await integrations.brainLearnNow(); notify(r.skipped ? "A Helora IA não está ativa." : r.conversations ? `${r.conversations} conversa(s) lida(s).` : "Nenhuma conversa nova encerrada.", "success"); load(); } catch (e) { notify(errText(e), "error"); } setBusy(false); }}>{busy ? "Lendo…" : "Aprender agora"}</button>}
+          {on && <button className="pill-btn" disabled={busy} onClick={async () => { setBusy(true); try { const r = await integrations.brainLearnNow(); notify(r.skipped ? "A Helora IA não está ativa." : r.conversations ? `${r.conversations} conversa(s) lida(s).` : "Nenhuma conversa nova encerrada.", "success"); load(); if (r.learned) onLearned?.(); } catch (e) { notify(errText(e), "error"); } setBusy(false); }}>{busy ? "Lendo…" : "Aprender agora"}</button>}
         </div>
       )}
     </div>
@@ -578,6 +578,7 @@ function BrainTab({ isManager }) {
   const [deep, setDeep] = useState(false);
   const [view, setView] = useState(null);
   const [graphKey, setGraphKey] = useState(0);
+  const [learnKey, setLearnKey] = useState(0);
   const [q, setQ] = useState("");
   const [ans, setAns] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -590,7 +591,7 @@ function BrainTab({ isManager }) {
   return (
     <div className="ih-brain">
       <div className="ih-card ih-graph-card"><BrainGraph key={graphKey} onOpenDoc={async (id) => { try { setView(await integrations.brainDoc(id)); } catch (e) { notify(errText(e), "error"); } }} /></div>
-      <LearnCard isManager={isManager} />
+      <LearnCard isManager={isManager} onLearned={() => { setGraphKey((k) => k + 1); setLearnKey((k) => k + 1); }} />
       <div className="ih-card ih-ask">
         <h3><Brain size={18} /> Pergunte ao cérebro</h3>
         <p>A IA responde só com o que a empresa ensinou, e mostra de onde tirou.</p>
@@ -604,7 +605,7 @@ function BrainTab({ isManager }) {
       </div>
       <div className="ih-card">
         <div className="ih-card-head"><div><h3>Conhecimento da empresa</h3><p>Vale para a Helora IA e todos os atendentes.</p></div></div>
-        <Knowledge isManager={isManager} onChange={() => setGraphKey((k) => k + 1)} />
+        <Knowledge key={learnKey} isManager={isManager} onChange={() => setGraphKey((k) => k + 1)} />
       </div>
       {view && (
         <Sheet title={view.title} subtitle={view.url || ""} onClose={() => setView(null)} width={700}>

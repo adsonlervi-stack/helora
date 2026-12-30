@@ -34,8 +34,17 @@ export async function learnFromConversations(accountId, { max = 25 } = {}) {
   const out = String(await aiChat({ accountId, system: SYSTEM, maxTokens: 1500, messages: [{ role: "user", content: parts.map((p, i) => `--- Conversa ${i + 1}\n${p}`).join("\n\n").slice(0, 60000) }] }) || "").trim();
   let learned = 0;
   if (out && !/^NADA\b/i.test(out)) {
-    const day = new Date().toISOString().slice(0, 10);
-    await addDoc(accountId, { source: "conversas", title: `Aprendido das conversas · ${day.split("-").reverse().join("/")}`, ref: `learn-${day}`, content: out, meta: { conversations: convs.length } });
+    const day = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // dia de Brasília
+    // Mais de uma leitura no mesmo dia: soma ao documento do dia (antes, a última apagava as anteriores).
+    const { data: prev, error: prevErr } = await supabase.from("brain_docs").select("id").eq("account_id", accountId).eq("source", "conversas").eq("ref", `learn-${day}`).maybeSingle();
+    if (prevErr) throw prevErr;
+    let before = "";
+    if (prev) {
+      const { data: ch, error: chErr } = await supabase.from("brain_chunks").select("content").eq("doc_id", prev.id).order("idx").limit(1000);
+      if (chErr) throw chErr;
+      before = (ch || []).map((c) => c.content).join("\n\n");
+    }
+    await addDoc(accountId, { source: "conversas", title: `Aprendido das conversas · ${day.split("-").reverse().join("/")}`, ref: `learn-${day}`, content: before ? `${before}\n\n${out}` : out, meta: { conversations: convs.length } });
     learned = 1;
   }
   await saveIntegration(accountId, "brain_learn", { ...st, lastAt, lastRun: new Date().toISOString(), total: (st.total || 0) + convs.length });
