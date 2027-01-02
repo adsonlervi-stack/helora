@@ -36,7 +36,7 @@ export const fillVars = (t, name, ctx = {}) => {
     primeiro_nome: parts[0] || "", firstname: parts[0] || "",
     nome: full, name: full, nome_completo: full,
     sobrenome: parts.slice(1).join(" "), lastname: parts.slice(1).join(" "),
-    protocolo: ctx.protocol || ctx.protocolo || (ctx.id ? String(ctx.id).replace(/-/g, "").slice(0, 8).toUpperCase() : ""),
+    protocolo: ctx.protocol || ctx.protocolo || (ctx.code ? String(ctx.code) : "") || (ctx.id ? String(ctx.id).replace(/-/g, "").slice(0, 8).toUpperCase() : ""),
     dia: now.toLocaleDateString("pt-BR"), hora: now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
     atendente: ctx.agentName || ""
   };

@@ -1,3 +1,4 @@
+import { isPilot } from "../pilot.js";
 import { authDataChanged } from "./authCacheBus.js";
 import { createClient } from "@supabase/supabase-js";
 
@@ -3160,8 +3161,178 @@ export async function buildAttendanceReport(accountId, { from, to, departmentId,
 }
 
 
+// ---------- Atendimentos (cada abertura e encerramento da conversa, com código próprio) ----------
+// A tabela é preenchida pelo banco (migration 049). Sem ela, tudo volta a funcionar por conversa, como antes.
+const ATT_SELECT = "*, agent:profiles!attendances_agent_id_fkey(name), closer:profiles!attendances_closed_by_fkey(name), departments(name), channels(name), conversations(name, phone, external_id, avatar_url, platform, status, is_group, channel_id, department_id, assigned_agent_id)";
+const attMissing = (e) => !!e && (missingTable(e) || /attendances/.test(e.message || "") && /schema cache|relationship/i.test(e.message || ""));
+function mapAttendance(r) {
+  const c = r.conversations || {};
+  return {
+    id: r.id, code: r.code, conversationId: r.conversation_id, openedAt: r.opened_at, closedAt: r.closed_at,
+    closedById: r.closed_by, closedByName: r.closer?.name || r.closed_by_name || null,
+    agentId: r.agent_id, agentName: r.agent?.name || null,
+    departmentId: r.department_id, departmentName: r.departments?.name || null,
+    channelId: r.channel_id, channelName: r.channels?.name || null,
+    reason: r.reason || null, note: r.note || null, preview: r.last_preview || null,
+    name: c.name || "Contato", phone: c.phone || (/@s\.whatsapp\.net$/.test(c.external_id || "") ? c.external_id.split("@")[0] : null),
+    avatarUrl: c.avatar_url || null, platform: c.platform, conversationStatus: c.status,
+    conversationAgentId: c.assigned_agent_id, conversationDepartmentId: c.department_id
+  };
+}
+/** Quem pode ver um atendimento encerrado: quem encerrou (ou estava com ele); gestor vê todos. Canais bloqueados valem para todos. */
+async function attendanceGate(accountId, viewer) {
+  if (viewer.superAdmin) return () => true;
+  if (viewer.role !== "agent") {
+    const mine = await getMyChannels(viewer.userId);
+    return (a) => ownerCanSee({ channelId: a.channelId }, mine);
+  }
+  const access = await getAgentAccess(accountId, viewer.userId, viewer.departmentIds);
+  return (a) => (a.closedById || a.agentId) === viewer.userId && canAgentSee({ channelId: a.channelId, assignedAgentId: viewer.userId }, access);
+}
+const uuidList = (v) => String(v || "").split(",").map((x) => x.trim()).filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 100);
+
+export async function listClosedAttendances(accountId, viewer, f = {}) {
+  if (!isPilot(accountId)) return { ready: false, items: [], hasMore: false };
+  const limit = 40;
+  const can = await attendanceGate(accountId, viewer);
+  const asc = f.sort === "old";
+  let ids = null, code = null;
+  const term = String(f.q || "").trim().toLowerCase();
+  const labels = uuidList(f.labels);
+  if (/^#?\d{4,9}$/.test(term)) code = Number(term.replace("#", ""));
+  if (term || labels.length) {
+    const digits = term.replace(/\D/g, "");
+    ids = (await loadAllConversations(accountId))
+      .filter((c) => !c.isGroup && (!labels.length || (c.labels || []).some((l) => labels.includes(l.id))))
+      .filter((c) => !term || (c.name || "").toLowerCase().includes(term) || (digits.length >= 4 && (c.phone || c.externalId || "").includes(digits)))
+      .slice(0, 150).map((c) => c.id);
+    if (!ids.length && !code) return { ready: true, items: [], hasMore: false };
+  }
+  const own = viewer.role === "agent" || f.all !== "1";
+  const items = [];
+  let cursor = f.before || null, hasMore = true;
+  // Canal bloqueado é filtrado depois da busca: continua até encher a página
+  for (let i = 0; i < 5 && hasMore && items.length < limit; i++) {
+    let q = supabase.from("attendances").select(ATT_SELECT).eq("account_id", accountId).not("closed_at", "is", null);
+    if (own) q = q.or(`closed_by.eq.${viewer.userId},and(closed_by.is.null,agent_id.eq.${viewer.userId})`);
+    if (code && ids?.length) q = q.or(`code.eq.${code},conversation_id.in.(${ids.join(",")})`);
+    else if (code) q = q.eq("code", code);
+    else if (ids) q = q.in("conversation_id", ids);
+    const agents = uuidList(f.agents), depts = uuidList(f.depts);
+    if (agents.length) q = q.or(`closed_by.in.(${agents.join(",")}),and(closed_by.is.null,agent_id.in.(${agents.join(",")}))`);
+    if (depts.length) q = q.in("department_id", depts);
+    if (cursor) q = asc ? q.gt("closed_at", cursor) : q.lt("closed_at", cursor);
+    const { data, error } = await q.order("closed_at", { ascending: asc }).limit(limit);
+    if (attMissing(error)) return { ready: false, items: [], hasMore: false };
+    if (error) throw error;
+    hasMore = data.length === limit;
+    if (data.length) cursor = data[data.length - 1].closed_at;
+    items.push(...data.map(mapAttendance).filter(can));
+  }
+  return { ready: true, items: await applySavedNames(accountId, items), hasMore, cursor };
+}
+
+/** Um atendimento encerrado com as mensagens só daquele período. */
+export async function getAttendance(accountId, viewer, id) {
+  if (!isPilot(accountId)) return null;
+  const { data: row, error } = await supabase.from("attendances").select(ATT_SELECT).eq("account_id", accountId).eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!row) return null;
+  const a = mapAttendance(row);
+  if (!(await attendanceGate(accountId, viewer))(a)) return { denied: true };
+  await applySavedNames(accountId, [a]);
+  const { data: next } = await supabase.from("attendances").select("opened_at").eq("conversation_id", a.conversationId)
+    .gt("opened_at", a.openedAt).order("opened_at", { ascending: true }).limit(1).maybeSingle();
+  const from = new Date(new Date(a.openedAt).getTime() - 1000).toISOString();
+  const to = next ? new Date(new Date(next.opened_at).getTime() - 1000).toISOString() : null;
+  const messages = [];
+  for (let p = 0; p < 4; p++) {
+    let q = supabase.from("messages").select("*").eq("account_id", accountId).eq("conversation_id", a.conversationId).gte("timestamp", from);
+    if (to) q = q.lt("timestamp", to);
+    const { data, error: e } = await q.order("timestamp", { ascending: true }).order("id", { ascending: true }).range(p * 1000, p * 1000 + 999);
+    if (e) throw e;
+    messages.push(...data.map(mapMessage));
+    if (data.length < 1000) break;
+  }
+  return { attendance: a, messages };
+}
+
+/** Motivo e observação do encerramento, no atendimento que acabou de fechar. */
+export async function setAttendanceReason(conversationId, reason, note) {
+  if (!reason && !note) return;
+  const { data } = await supabase.from("attendances").select("id").eq("conversation_id", conversationId).not("closed_at", "is", null)
+    .order("closed_at", { ascending: false }).limit(1).maybeSingle();
+  if (data) await supabase.from("attendances").update({ reason: reason || null, note: note ? String(note).slice(0, 1000) : null }).eq("id", data.id);
+}
+
+/** Código do atendimento em aberto de cada conversa (para o topo do chat, a busca e {{protocolo}}). */
+const openCodesCache = new Map(); // accountId -> { at, promise }
+export function openAttendanceCodes(accountId) {
+  if (!isPilot(accountId)) return Promise.resolve(new Map());
+  const hit = openCodesCache.get(accountId);
+  if (hit && Date.now() - hit.at < 8000) return hit.promise;
+  const promise = (async () => {
+    const m = new Map();
+    for (let p = 0; p < 6; p++) {
+      const { data, error } = await supabase.from("attendances").select("conversation_id, code").eq("account_id", accountId).is("closed_at", null).order("code").range(p * 1000, p * 1000 + 999);
+      if (error) break;
+      for (const r of data) m.set(r.conversation_id, r.code);
+      if (data.length < 1000) break;
+    }
+    return m;
+  })();
+  openCodesCache.set(accountId, { at: Date.now(), promise });
+  return promise;
+}
+
+async function attendanceReport(accountId, f) {
+  if (!isPilot(accountId)) return null;
+  const col = f.by === "closed" ? "closed_at" : "opened_at";
+  const rows = [];
+  for (let p = 0; p < 5; p++) {
+    let q = supabase.from("attendances").select(ATT_SELECT).eq("account_id", accountId);
+    const code = String(f.code || "").replace(/\D/g, "").slice(0, 15);
+    if (code) q = q.eq("code", Number(code));
+    else {
+      if (f.from) q = q.gte(col, `${f.from}T00:00:00-03:00`);
+      if (f.to) q = q.lte(col, `${f.to}T23:59:59-03:00`);
+    }
+    if (f.status === "resolved") q = q.not("closed_at", "is", null);
+    else if (f.status) q = q.is("closed_at", null);
+    if (f.channelId) q = q.eq("channel_id", f.channelId);
+    const { data, error } = await q.order(col, { ascending: false }).range(p * 1000, p * 1000 + 999);
+    if (attMissing(error)) return null;
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  const deptName = new Map(), agentName = new Map(), labels = new Map();
+  for (const c of await loadAllConversations(accountId)) {
+    labels.set(c.id, c.labels || []);
+    if (c.departmentId) deptName.set(c.departmentId, c.departmentName);
+    if (c.assignedAgentId) agentName.set(c.assignedAgentId, c.assignedAgentName);
+  }
+  let list = await applySavedNames(accountId, rows.map(mapAttendance));
+  // Em aberto: vale o atendente e o setor em que a conversa está agora
+  list = list.map((a) => a.closedAt
+    ? { ...a, who: a.closedById || a.agentId, whoName: a.closedByName || a.agentName }
+    : { ...a, who: a.conversationAgentId, whoName: agentName.get(a.conversationAgentId) || null, departmentId: a.conversationDepartmentId, departmentName: deptName.get(a.conversationDepartmentId) || null });
+  if (f.agentId) list = list.filter((a) => a.who === f.agentId);
+  if (f.departmentId) list = list.filter((a) => a.departmentId === f.departmentId);
+  if (f.name) list = list.filter((a) => (a.name || "").toLowerCase().includes(String(f.name).toLowerCase()));
+  if (f.contact) list = list.filter((a) => (a.phone || "").includes(String(f.contact).replace(/\D/g, "")));
+  if (f.labelId) list = list.filter((a) => (labels.get(a.conversationId) || []).some((l) => l.id === f.labelId));
+  return list.map((a) => ({
+    id: a.id, ticket: `#${a.code}`, status: a.closedAt ? "resolved" : "open", name: a.name, phone: a.phone,
+    channel: a.channelName || a.platform, agent: a.whoName, department: a.departmentName, reason: a.reason,
+    labels: (labels.get(a.conversationId) || []).map((l) => l.name || l.title), createdAt: a.openedAt, resolvedAt: a.closedAt
+  }));
+}
+
 /** Relatório "Consultar atendimentos" (estilo ClickMassa): lista com filtros. */
 export async function listAttendances(accountId, f = {}) {
+  const byAttendance = await attendanceReport(accountId, f);
+  if (byAttendance) return byAttendance;
   const dateCol = f.by === "closed" ? "resolved_at" : "created_at";
   let q = supabase.from("conversations").select(CONVERSATION_SELECT).eq("account_id", accountId).eq("is_group", false);
   if (f.from) q = q.gte(dateCol, `${f.from}T00:00:00-03:00`);
@@ -3430,7 +3601,7 @@ export async function logConversationEvent(accountId, conversationId, kind, text
 // ---------- Mesclar conversas duplicadas do mesmo contato ----------
 // Acontece quando a mesma pessoa veio uma vez pelo número e outra pelo ID interno "@lid"
 // (ou com/sem o nono dígito). Junta tudo na conversa mais recente e apaga a cópia vazia.
-const MERGE_TABLES = ["messages", "notes", "csat_responses", "deals", "scheduled_messages", "tasks", "crm_leads"]; // message_audit é registro fixo: fica como está
+const MERGE_TABLES = ["messages", "notes", "csat_responses", "deals", "scheduled_messages", "tasks", "crm_leads", "attendances"]; // message_audit é registro fixo: fica como está
 const canonPhone = (p) => {
   const d = onlyDigits(p);
   if (/^55\d{2}\d{8}$/.test(d) && /^[6-9]/.test(d.slice(4))) return d.slice(0, 4) + "9" + d.slice(4); // celular sem o 9
@@ -3472,6 +3643,7 @@ export async function mergeDuplicateConversations(accountId, channelId = null) {
         }
         // 2) Mensagens, notas, negócios, tarefas… passam para a conversa que fica
         let ok = true;
+        await supabase.from("attendances").delete().eq("conversation_id", dup.id).is("closed_at", null); // só um em aberto por conversa: fica o da que permanece
         for (const t of MERGE_TABLES) {
           const { error: e } = await supabase.from(t).update({ conversation_id: keep.id }).eq("conversation_id", dup.id);
           if (e && !missingTable(e)) { ok = false; console.error(`[Mesclar] ${t}:`, e.message); break; }

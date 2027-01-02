@@ -166,8 +166,9 @@ r.post("/atendimentos/:id/transferir", wrap(async (req, res) => {
   res.json(atendimento(await conv(req)));
 }));
 r.post("/atendimentos/:id/finalizar", wrap(async (req, res) => {
+  const atual = await getConversation(req.accountId, req.params.id);
   await conv(req);
-  await updateConversation(req.accountId, req.params.id, { status: "resolved" });
+  await updateConversation(req.accountId, req.params.id, { status: "resolved", flowVars: { ...(atual?.flowVars || {}), __closedBy: null } });
   await logConversationEvent(req.accountId, req.params.id, "closed", "Conversa encerrada pela API", "API");
   res.json(atendimento(await conv(req)));
 }));

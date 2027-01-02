@@ -38,6 +38,37 @@ export const TEMPLATES = [
     ]
   },
   {
+    key: "indicacao",
+    pilot: true, // só para as empresas de pilot.js
+    name: "Indicações",
+    group: "Por tipo de empresa",
+    kindField: "tipo_indicacao",
+    description: "Indicações e renovações que chegam das corretoras parceiras. Com data futura para o contato, o card espera em Agendados e volta sozinho para A tratar no dia.",
+    stages: [
+      { id: "a_tratar", name: "A tratar", color: "#30d158" },
+      { id: "em_validacao", name: "Em validação", color: "#0a84ff" },
+      { id: "em_negociacao", name: "Em negociação", color: "#ffcc00",
+        automations: [{ id: "a1", type: "task", active: true, title: "Retornar proposta de {nome_completo}", days: 2 }] },
+      { id: "fechado", name: "Fechados", color: "#248a3d" },
+      { id: "perdido", name: "Perdidos", color: "#ff453a" },
+      { id: "agendados", name: "Agendados", color: "#8e8e93" }
+    ],
+    fields: [
+      { id: "tipo_indicacao", label: "Tipo", type: "select", options: ["Indicação", "Renovação"], free: false },
+      { id: "corretora", label: "Corretora parceira", type: "text", card: true },
+      { id: "indicado_por", label: "Indicado por", type: "text" },
+      { id: "contato_em", label: "Entrar em contato em", type: "date", card: true, schedule: { wait: "agendados", ready: "a_tratar" } },
+      { id: "vigencia", label: "Vigência (vencimento)", type: "date", card: true, alert: true },
+      { id: "negociacao_com", label: "Negociação com", type: "select", options: ["Cliente", "Corretor / consultor"], free: false },
+      { id: "melhor_horario", label: "Melhor horário para contato", type: "select", options: HORARIOS },
+      { id: "tipo_seguro", label: "Tipo de seguro", type: "select", options: RAMO_LIST, free: true, card: true },
+      { id: "produto_seguro", label: "Produto", type: "select", options: PRODUTO_OPTIONS, parent: "tipo_seguro", free: true },
+      { id: "seguradora", label: "Seguradora", type: "select", options: SEGURADORAS, free: true },
+      { id: "apolice", label: "Apólice", type: "text" },
+      { id: "observacao", label: "Observação", type: "textarea" }
+    ]
+  },
+  {
     key: "sinistro",
     name: "Acompanhamento de sinistro",
     group: "Por tipo de empresa",
@@ -212,7 +243,9 @@ export function cleanFields(list) {
       ...(type === "select" ? { options: (Array.isArray(f.options) ? f.options : String(f.options || "").split(/[\n,;]/)).map((o) => String(o).trim()).filter(Boolean).slice(0, 250) } : {}),
       ...(type === "select" && f.free === false ? { free: false } : type === "select" && f.free ? { free: true } : {}),
       ...(type === "select" && f.parent ? { parent: slug(f.parent) } : {}),
-      card: !!f.card, ...(type === "date" && f.alert ? { alert: true } : {}), ...(type === "select" && f.kind ? { kind: true } : {}),
+      card: !!f.card, ...(type === "date" && f.alert ? { alert: true } : {}),
+      // Data de agendamento: futura = espera na etapa "wait"; chegou o dia = volta para "ready"
+      ...(type === "date" && f.schedule?.wait && f.schedule?.ready ? { schedule: { wait: String(f.schedule.wait).slice(0, 40), ready: String(f.schedule.ready).slice(0, 40) } } : {}), ...(type === "select" && f.kind ? { kind: true } : {}),
       ...(type === "date" && Array.isArray(f.reminders) && f.reminders.length ? {
         reminders: f.reminders.slice(0, 5).map((r) => ({
           days: Math.max(-60, Math.min(365, parseInt(r.days, 10) || 0)), text: String(r.text || "").slice(0, 2000), sendFiles: !!r.sendFiles

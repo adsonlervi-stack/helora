@@ -3,6 +3,7 @@ import Sidebar from "./Sidebar.jsx";
 import ChatWindow from "./ChatWindow.jsx";
 import NewConversationModal from "./NewConversationModal.jsx";
 import { notify, askConfirm } from "../dialogs.js";
+import { AttendanceView } from "./Attendances.jsx";
 import CloseConversationModal from "./CloseConversationModal.jsx";
 import {
   getConversationMessages,
@@ -49,6 +50,9 @@ export default function ConversationsPage({
   const [selectedId, setSelectedId] = useState(null);
   // Conversa aberta agora: mensagem dela não abre janela de aviso (só o som), como no WhatsApp.
   useEffect(() => { window.__heloraOpenConv = selectedId; return () => { if (window.__heloraOpenConv === selectedId) window.__heloraOpenConv = null; }; }, [selectedId]);
+  // Atendimento encerrado aberto na tela (aba Fechados): ocupa o lugar da conversa
+  const [attendance, setAttendance] = useState(null);
+  useEffect(() => { if (selectedId) setAttendance(null); }, [selectedId]);
   const [showNew, setShowNew] = useState(false);
   const [startContact, setStartContact] = useState(null);
 
@@ -456,6 +460,18 @@ export default function ConversationsPage({
     }
   };
 
+  // Reabrir a partir do atendimento: quem encerrou e está reabrindo volta a ser o atendente
+  const reopenAttendance = async (a) => {
+    const id = a.conversationId;
+    try {
+      await setConversationStatus(id, "open");
+      if (a.closedById === currentUserId && a.conversationAgentId !== currentUserId) await assignConversation(id, currentUserId).catch(() => {});
+      patchConversation(id, { status: "open" });
+      refreshConversations();
+      handleSelect(id);
+    } catch (err) { notify(err.response?.data?.error || err.message, "error"); }
+  };
+
   const selectedConversation =
     conversations.find((c) => c.id === selectedId) || (extraConv?.id === selectedId ? extraConv : null);
 
@@ -469,10 +485,12 @@ export default function ConversationsPage({
         canSeeAll={canSeeAll}
         onNewConversation={() => setShowNew(true)}
         onMarkUnread={async (id) => { await markUnreadApi(id); if (id === selectedId) setSelectedId(null); refreshConversations(); }}
-        className={selectedId ? "hidden-mobile" : ""}
+        className={selectedId || attendance ? "hidden-mobile" : ""}
+        attendanceId={attendance?.id || null}
+        onSelectAttendance={(a) => { setSelectedId(null); setAttendance(a); }}
       />
 
-      <ChatWindow
+      {attendance ? <AttendanceView item={attendance} onBack={() => setAttendance(null)} onOpenConversation={handleSelect} onReopen={reopenAttendance} /> : <ChatWindow
         conversation={selectedConversation}
         messages={messages}
         loadingMessages={msgLoading}
@@ -516,7 +534,7 @@ export default function ConversationsPage({
         currentUserId={currentUserId}
         onBack={() => setSelectedId(null)}
         className={selectedId ? "visible-mobile" : ""}
-      />
+      />}
       {closing && (
         <CloseConversationModal
           conversation={closing}

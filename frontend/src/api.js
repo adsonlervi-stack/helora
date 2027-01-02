@@ -256,6 +256,10 @@ export const getChannelPermissionsApi = (id) => api.get(`/channels/${id}/permiss
 export const setChannelPermissionsApi = (id, profileIds) =>
   api.post(`/channels/${id}/permissions`, { profileIds }).then((r) => r.data);
 
+// ---- Atendimentos encerrados (aba Fechados) ----
+export const getClosedAttendances = (params) => api.get("/attendances", { params: Object.fromEntries(Object.entries(params).filter(([, v]) => v)) }).then((r) => r.data);
+export const getAttendanceApi = (id) => api.get(`/attendances/${id}`).then((r) => r.data);
+
 // ---- Notas internas ----
 export const getNotes = (conversationId) =>
   api.get(`/conversations/${conversationId}/notes`).then((r) => r.data);

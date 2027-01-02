@@ -4,7 +4,7 @@
  * (horário de Brasília), e nunca manda o mesmo lembrete duas vezes para o mesmo card.
  */
 import { supabase } from "./config/db.js";
-import { leadConversation, runPipelineAutomations } from "./routes/crm.js";
+import { leadConversation, runPipelineAutomations, runStageAutomations, applySchedule } from "./routes/crm.js";
 import { sendTextToConversation, sendMediaUrlToConversation } from "./messaging.js";
 import { runAs } from "./whatsapp/sendGuard.js";
 
@@ -128,7 +128,35 @@ export async function runTimedRules() {
   }
 }
 
+/** Cards em "Agendados": no dia do contato voltam para "A tratar" com uma atividade para o responsável. */
+let runningSchedule = false;
+async function runSchedules() {
+  if (runningSchedule || todaySP().hour < 6) return;
+  runningSchedule = true;
+  try {
+    const { data: pipes } = await supabase.from("crm_pipelines").select("id, account_id, stages, fields");
+    for (const pipe of pipes || []) {
+      const wait = (pipe.fields || []).find((f) => f.schedule)?.schedule.wait;
+      if (!wait) continue;
+      const { data: acc } = await supabase.from("accounts").select("server_id").eq("id", pipe.account_id).maybeSingle();
+      if (acc && String(acc.server_id || "1").replace(/^main$/, "1") !== SERVER) continue;
+      const { data: leads } = await supabase.from("crm_leads").select("*").eq("pipeline_id", pipe.id).eq("stage", wait).is("deleted_at", null).is("archived_at", null).is("snooze_until", null).limit(1000);
+      for (const lead of leads || []) {
+        if (!(await applySchedule(pipe, lead))) continue;
+        await supabase.from("crm_events").insert({ account_id: pipe.account_id, lead_id: lead.id, kind: "tarefa", title: `Entrar em contato com ${lead.name || "o cliente"}`.slice(0, 120), starts_at: new Date().toISOString(), owner_id: lead.owner_id || null, notes: "Dia do contato agendado" });
+        await runStageAutomations(pipe.account_id, lead, "Agendamento");
+      }
+    }
+  } catch (err) {
+    console.warn("[CRM agendados]", err.message);
+  } finally {
+    runningSchedule = false;
+  }
+}
+
 export function startCrmReminders() {
+  setTimeout(runSchedules, 75 * 1000);
+  setInterval(runSchedules, 30 * 60 * 1000);
   setTimeout(runTimedRules, 90 * 1000);
   setInterval(runTimedRules, 60 * 60 * 1000);
   setTimeout(() => runAs("auto", runCrmReminders), 60 * 1000);

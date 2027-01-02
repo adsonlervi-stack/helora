@@ -5299,3 +5299,27 @@ body:has(.fchat) #hl-dock { right: 414px; }
 .msg-flash .bubble, .msg-flash .chat-note { animation: msgFlash 2.2s ease-out; }
 @keyframes msgFlash { 0%, 45% { box-shadow: 0 0 0 3px rgba(0,113,227,.55); } 100% { box-shadow: 0 0 0 3px rgba(0,113,227,0); } }
 .chat-find-busy { color: #0071e3; }
+
+/* Atendimentos com código (aba Fechados) */
+.att-code { flex: none; font-size: 11px; color: #6e6e73; font-variant-numeric: tabular-nums; }
+.att-code.head { font-size: inherit; }
+.att-why { display: flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 12px; color: #6e6e73; }
+.att-why svg { color: #2e9e5b; flex: none; }
+.att-more { display: block; margin: 12px auto 18px; border: 0; border-radius: 999px; padding: 8px 16px; background: #eef0f3; color: #1d1d1f; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.att-more:disabled { opacity: .6; }
+.att-link { border: 0; background: none; padding: 0; font: inherit; color: #0071e3; cursor: pointer; display: block; margin: 0 auto; }
+.cv-head .cv-listbar .att-who { margin-left: 0 !important; max-width: 160px !important; text-overflow: ellipsis; }
+.att-bar { display: flex; align-items: center; gap: 14px; margin: 12px 18px 0; padding: 11px 16px; border-radius: 12px; background: #eef5ff; color: #234a7d; font-size: 13px; }
+.att-bar-t { flex: 1; min-width: 0; }
+.att-bar-h { display: flex; align-items: center; gap: 5px; font-weight: 600; color: #153e75; }
+.att-bar-h span { font-weight: 400; font-size: 12px; color: #4d6d96; }
+.att-bar-h button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 7px; padding: 0; background: none; color: #4d6d96; cursor: pointer; }
+.att-bar-h button:hover { background: rgba(0,113,227,.1); }
+.att-bar-i { margin-top: 1px; overflow-wrap: anywhere; }
+.att-full { flex: none; border: 0; border-radius: 999px; padding: 8px 15px; background: #0071e3; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.att-foot { padding: 15px 18px; min-height: 50px; border-top: 1px solid #e9ecf1; background: #fff; text-align: center; font-size: 13px; color: #6e6e73; }
+.closed-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 13.5px; color: #6e6e73; }
+.closed-bar > div { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 860px) { .att-bar { flex-wrap: wrap; margin: 10px 12px 0; } .att-full { width: 100%; } }
+.att-foot-btn { display: none !important; }
+@media (max-width: 860px) { .att-view .chat-header-right { display: none !important; } .att-foot .att-foot-btn { display: flex !important; width: max-content; margin: 10px auto 0; } }

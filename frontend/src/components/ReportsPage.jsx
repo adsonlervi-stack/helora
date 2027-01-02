@@ -1,3 +1,4 @@
+import { pilotOn } from "../pilot.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Download, MessageCircle, CheckCircle2, Timer, Star, Search, Printer } from "lucide-react";
 import CrmCarteira from "./CrmCarteira.jsx";
@@ -45,7 +46,7 @@ const STATUS_LABEL = { open: "Aberto", pending: "Pendente", resolved: "Fechado",
 const dt = (v) => (v ? new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
 function AttendanceQuery() {
-  const [f, setF] = useState({ from: daysAgo(1), to: iso(new Date()), name: "", contact: "", status: "", channelId: "", agentId: "", departmentId: "", labelId: "", by: "created" });
+  const [f, setF] = useState({ from: daysAgo(1), to: iso(new Date()), name: "", contact: "", status: "", channelId: "", agentId: "", departmentId: "", labelId: "", code: "", by: "created" });
   const [opts, setOpts] = useState({ departments: [], team: [], channels: [], labels: [] });
   const [rows, setRows] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -66,8 +67,9 @@ function AttendanceQuery() {
   };
   const [shown, setShown] = useState(100);
   useEffect(() => setShown(100), [rows]);
-  const head = ["Bilhete", "Status", "Nome", "Contato", "Canal", "Agente", "Setor", "Etiquetas", "Aberto em", "Fechado em"];
-  const line = (r) => [r.ticket, STATUS_LABEL[r.status] || r.status, r.name, r.phone ? "+" + r.phone : "", r.channel, r.agent || "", r.department || "", r.labels.join(", "), dt(r.createdAt), r.resolvedAt ? dt(r.resolvedAt) : ""];
+  const pilot = pilotOn();
+  const head = [pilot ? "Código" : "Bilhete", "Status", "Nome", "Contato", "Canal", "Agente", "Setor", ...(pilot ? ["Motivo"] : []), "Etiquetas", "Aberto em", "Fechado em"];
+  const line = (r) => [r.ticket, STATUS_LABEL[r.status] || r.status, r.name, r.phone ? "+" + r.phone : "", r.channel, r.agent || "", r.department || "", ...(pilot ? [r.reason || ""] : []), r.labels.join(", "), dt(r.createdAt), r.resolvedAt ? dt(r.resolvedAt) : ""];
   const excel = () => {
     const csv = [head, ...(rows || []).map(line)].map((l) => l.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
     const a = document.createElement("a");
@@ -102,7 +104,8 @@ function AttendanceQuery() {
         {sel("channelId", "Canal", opts.channels, (c) => c.name || c.platform)}
         {sel("agentId", "Agente", opts.team)}
         {sel("departmentId", "Setor", opts.departments)}
-        {sel("labelId", "Etiqueta", opts.labels)}
+        {sel("labelId", "Etiqueta", opts.labels, (l) => l.title || l.name)}
+        {pilot && <label className="rq-field"><span>Código</span><input value={f.code} onChange={set("code")} placeholder="Ex.: 10482" /></label>}
       </div>
       <div className="gestao-row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
         <div className="rq-radio">

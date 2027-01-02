@@ -1,10 +1,12 @@
+import { pilotOn } from "../pilot.js";
 import { newTabHandlers } from "../newTab.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Search, SquarePen, SlidersHorizontal, X, MessageCircle, Hourglass, Users, CheckCircle2, BellOff, Pin, PinOff, ChevronDown, MailOpen } from "lucide-react";
 import { useMuted } from "../muted.js";
-import { getLabels, getDepartments, prefetchMessages, getPinsApi, savePinsApi, getChannelColors } from "../api.js";
+import { getLabels, getDepartments, prefetchMessages, getPinsApi, savePinsApi, getChannelColors, getTeam } from "../api.js";
 import { priorityMeta } from "./PrioritySelector.jsx";
 import Avatar from "./Avatar.jsx";
+import { ClosedList } from "./Attendances.jsx";
 
 
 function formatWhen(iso) {
@@ -57,7 +59,7 @@ import HeloraMascot from "./HeloraMascot.jsx";
 import { Sheet, Group, Row, Switch, Button } from "./ui.jsx";
 const PLAT_LABEL = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Facebook", facebook: "Facebook", email: "E-mail", webchat: "Site" };
 
-export default function Sidebar({ conversations, selectedId, onSelect, onNewConversation, onMarkUnread, currentUserId, canSeeAll = false, className = "" }) {
+export default function Sidebar({ conversations, selectedId, onSelect, onNewConversation, onMarkUnread, currentUserId, canSeeAll = false, className = "", attendanceId = null, onSelectAttendance }) {
   // Conversas fixadas: de cada usuário (salvas no servidor, valem em qualquer computador dele).
   const [pins, setPins] = useState([]);
   useEffect(() => { getPinsApi().then(setPins).catch(() => {}); }, [currentUserId]);
@@ -84,6 +86,11 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
   const isMuted = useMuted();
   const [search, setSearch] = useState("");
   const [queue, setQueue] = useState("pending");
+  // Fechados por atendimento (com código). Se o banco ainda não tiver a tabela, usa a lista antiga por conversa.
+  const [byAttendance, setByAttendance] = useState(pilotOn);
+  const [closedAgent, setClosedAgent] = useState("");
+  const closedMode = queue === "closed" && byAttendance && !!onSelectAttendance;
+  const closedKey = useMemo(() => conversations.filter((c) => c.status === "resolved" && !c.isGroup).map((c) => `${c.id}${c.resolvedAt || ""}`).sort().join().length + ":" + conversations.reduce((m, c) => (c.status === "resolved" && c.resolvedAt > m ? c.resolvedAt : m), ""), [conversations]);
   const [viewAll, setViewAll] = useState(() => {
     try {
       return canSeeAll && localStorage.getItem("helora_view_all") === "1";
@@ -101,6 +108,8 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
   const [showFilters, setShowFilters] = useState(false);
   const [labels, setLabels] = useState([]);
   const [departments, setDepartments] = useState([]);
+  const [team, setTeam] = useState([]);
+  useEffect(() => { if (queue === "closed" && canSeeAll && !team.length) getTeam().then((t) => setTeam([...(t || [])].sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""))))).catch(() => {}); }, [queue, canSeeAll]);
   // Filtros avançados (ficam salvos neste navegador)
   const EMPTY_F = { sort: "recent", window: "all", depts: [], labels: [], agents: [], unanswered: false, unread: false };
   const [f, setF] = useState(() => { try { return { ...EMPTY_F, ...JSON.parse(localStorage.getItem("helora_conv_filters") || "{}") }; } catch { return EMPTY_F; } });
@@ -143,6 +152,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
           ? true
           : (c.name || "").toLowerCase().includes(term) ||
             (c.externalId || "").includes(term.replace(/\D/g, "") || "§") ||
+            (c.code && String(c.code) === term.replace("#", "")) ||
             (c.lastMessagePreview || "").toLowerCase().includes(term)
       );
   }, [conversations, search, queue, f, currentUserId, viewAll]);
@@ -209,7 +219,7 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
 
         <div className="cv-search">
           <Search size={15} />
-          <input placeholder="Buscar nome, número ou mensagem" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input placeholder={closedMode ? "Buscar nome, número ou código" : byAttendance ? "Buscar nome, número, código ou mensagem" : "Buscar nome, número ou mensagem"} value={search} onChange={(e) => setSearch(e.target.value)} />
           {search && (
             <button onClick={() => setSearch("")} aria-label="Limpar">
               <X size={14} />
@@ -250,16 +260,30 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
           {canSeeAll && viewAll ? (
             <button className="cv-scope-chip" onClick={toggleViewAll} title="Voltar a ver só os seus atendimentos">Toda a equipe <X size={11} /></button>
           ) : <span />}
-          <select className="cv-sort" value={f.sort} onChange={(e) => setF((x) => ({ ...x, sort: e.target.value }))} title="Ordenar a lista">
+          {closedMode && canSeeAll && viewAll && (
+            <select className="cv-sort att-who" value={closedAgent} onChange={(e) => setClosedAgent(e.target.value)} title="Ver os fechados de um atendente">
+              <option value="">Todos os atendentes</option>
+              {team.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+          {closedMode ? (
+            <select className="cv-sort" value={f.sort === "old" ? "old" : "recent"} onChange={(e) => setF((x) => ({ ...x, sort: e.target.value }))} title="Ordenar a lista">
+              <option value="recent">Recentes</option>
+              <option value="old">Antigas</option>
+            </select>
+          ) : <select className="cv-sort" value={f.sort} onChange={(e) => setF((x) => ({ ...x, sort: e.target.value }))} title="Ordenar a lista">
             <option value="recent">Recentes</option>
             <option value="waiting">Esperando</option>
             <option value="old">Antigas</option>
             <option value="unread">Não lidas</option>
             <option value="name">Nome (A–Z)</option>
-          </select>
+          </select>}
         </div>
 
-        {activeFilters > 0 && (
+        {closedMode && f.depts.length + f.labels.length > 0 && (
+          <div className="cv-active-filters"><span>Filtro de setor ou etiqueta ativo</span><button onClick={() => setF((x) => ({ ...x, depts: [], labels: [] }))}>Limpar</button></div>
+        )}
+        {!closedMode && activeFilters > 0 && (
           <div className="cv-active-filters">
             <span>{activeFilters} filtro{activeFilters > 1 ? "s" : ""} ativo{activeFilters > 1 ? "s" : ""} · {sorted.length} conversa{sorted.length === 1 ? "" : "s"}</span>
             <button onClick={() => setF(EMPTY_F)}>Limpar</button>
@@ -284,7 +308,9 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
       )}
 
       <div className="conversation-list cv-list">
-        {sorted.map((c) => {
+        {closedMode && <ClosedList query={search} viewAll={canSeeAll && viewAll} agentId={canSeeAll && viewAll ? closedAgent : ""} depts={f.depts} labels={f.labels} sort={f.sort} refreshKey={closedKey}
+          selectedId={attendanceId} onSelect={onSelectAttendance} chColor={chColor} multiChannel={multiChannel} onUnavailable={() => setByAttendance(false)} />}
+        {!closedMode && sorted.map((c) => {
           const pMeta = c.priority ? priorityMeta(c.priority) : null;
           const waiting = queue === "pending" && c.mode === "human" && !c.assignedAgentId;
           return (
@@ -351,9 +377,10 @@ export default function Sidebar({ conversations, selectedId, onSelect, onNewConv
           );
         })()}
 
-        {filtered.length === 0 && (
+        {!closedMode && filtered.length === 0 && (
           <div className="cv-empty">
             {(queue === "pending" || queue === "active") && <div className="cv-empty-mascot"><HeloraMascot size={44} /></div>}
+            {queue !== "closed" && byAttendance && /^#?\d{4,9}$/.test(search.trim()) && <button className="att-link" style={{ marginBottom: 8 }} onClick={() => setQueue("closed")}>Procurar este código em Fechados</button>}
             {queue === "active" && (viewAll ? "Ninguém da equipe está em atendimento agora." : "Nenhum atendimento com você agora. Veja em Pendentes.")}
             {queue === "pending" && "Nada pendente. Ninguém esperando atendimento."}
             {queue === "groups" && "Nenhum grupo ainda. As mensagens de grupos do WhatsApp conectado aparecem aqui."}

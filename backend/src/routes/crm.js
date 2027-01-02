@@ -1,3 +1,4 @@
+import { isPilot } from "../pilot.js";
 import { Router } from "express";
 import { supabase } from "../config/db.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -92,7 +93,34 @@ export async function leadConversation(accountId, lead, { departmentId, agentId,
   return conv;
 }
 
+/** Etapa em que o card deve ficar pela data de agendamento do funil (null = não muda). Datas "AAAA-MM-DD" comparam como texto. */
+export function scheduledStage(pipe, lead, today, { fresh = false } = {}) {
+  const f = (pipe?.fields || []).find((x) => x.type === "date" && x.schedule);
+  const has = (id) => (pipe?.stages || []).some((s) => s.id === id);
+  if (!f || !has(f.schedule.wait) || !has(f.schedule.ready) || lead.outcome) return null;
+  const when = String((lead.custom || {})[f.id] || "").slice(0, 10);
+  const valid = /^20\d{2}-\d{2}-\d{2}$/.test(when); // ano ainda sendo digitado (0202-…) não conta
+  if (fresh && valid && when > today && lead.stage !== f.schedule.wait) return f.schedule.wait;
+  if (lead.stage === f.schedule.wait && (valid ? when <= today : fresh && !when)) return f.schedule.ready;
+  return null;
+}
+const todayBR = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+/** Aplica o agendamento no card (muda a etapa e registra no histórico). Devolve true se mudou. */
+export async function applySchedule(pipe, lead, { fresh = false, by = "Agendamento" } = {}) {
+  if (!pipe && lead.pipeline_id) ({ data: pipe } = await supabase.from("crm_pipelines").select("id, stages, fields").eq("id", lead.pipeline_id).maybeSingle());
+  const to = scheduledStage(pipe, lead, todayBR(), { fresh });
+  if (!to) return false;
+  const from = lead.stage, now = new Date().toISOString();
+  // só muda se o card ainda estiver onde estava (ninguém mexeu nele nesse meio-tempo)
+  const { data } = await supabase.from("crm_leads").update({ stage: to, stage_changed_at: now }).eq("id", lead.id).eq("stage", from).select("id");
+  if (!data?.length) return false;
+  lead.stage = to; lead.stage_changed_at = now;
+  await pushHistory(lead.id, [{ type: "stage", from, to, fromPipeline: lead.pipeline_id, toPipeline: lead.pipeline_id, by }]);
+  return true;
+}
+
 export async function runStageAutomations(accountId, lead, byName, opts = {}) {
+  if (opts.created) await applySchedule(null, lead, { fresh: true }).catch((e) => console.warn("[CRM] agendamento:", e.message));
   // Automações de processo do funil (quando → se → então)
   if ((opts.depth || 0) <= 3) runPipelineAutomations(accountId, lead, { type: opts.created ? "created" : "moved", stageId: lead.stage }, byName, opts.depth || 0).catch((e) => console.warn("[CRM] regras:", e.message));
   try {
@@ -323,7 +351,7 @@ router.post("/pipelines", async (req, res) => {
     if (!isManager(req)) return res.status(403).json({ error: "Só o gestor cria funis." });
     const { data, error } = await supabase.from("crm_pipelines")
       .insert((() => {
-        const t = TEMPLATES.find((x) => x.key === req.body?.template);
+        const t = TEMPLATES.find((x) => x.key === req.body?.template && (!x.pilot || isPilot(req.accountId)));
         return {
           account_id: req.accountId, name: String(req.body?.name || t?.name || "Novo funil").slice(0, 60),
           stages: req.body?.stages || t?.stages || DEFAULT_STAGES, fields: t ? t.fields : [], template: t?.key || null
@@ -359,7 +387,7 @@ router.delete("/pipelines/:id", async (req, res) => {
 });
 
 router.get("/templates", (req, res) => {
-  res.json(TEMPLATES.map((t) => ({ key: t.key, name: t.name, group: t.group, description: t.description, stages: t.stages.map((s) => ({ name: s.name, color: s.color })), fields: t.fields.map((f) => f.label) })));
+  res.json(TEMPLATES.filter((t) => !t.pilot || isPilot(req.accountId)).map((t) => ({ key: t.key, name: t.name, group: t.group, description: t.description, stages: t.stages.map((s) => ({ name: s.name, color: s.color })), fields: t.fields.map((f) => f.label) })));
 });
 
 // ---------------------------------------------------------------- Leads
@@ -810,6 +838,7 @@ router.post("/leads", async (req, res) => {
     const row = { ...leadRow(b), account_id: req.accountId, owner_id: b.ownerId || req.userId, stage_changed_at: new Date().toISOString() };
     const { data, error } = await supabase.from("crm_leads").insert(row).select(LEAD_SELECT).single();
     if (error) throw error;
+    await applySchedule(null, data, { fresh: true }).catch(() => {});
     emitEvent(req.accountId, "lead.criado", mapLead(data));
     runStageAutomations(req.accountId, data, req.userName, { created: true });
     res.status(201).json(mapLead(data));
@@ -883,6 +912,12 @@ router.patch("/leads/:id", async (req, res) => {
     if (before && row.outcome !== undefined && row.outcome && row.outcome !== before.outcome) runPipelineAutomations(req.accountId, data, { type: row.outcome }, req.userName).catch(() => {});
     if (before && row.custom !== undefined) {
       const changedF = [...new Set([...Object.keys(before.custom || {}), ...Object.keys(row.custom || {})])].filter((k) => String((before.custom || {})[k] ?? "") !== String((row.custom || {})[k] ?? ""));
+      // Mudou a data de contato (sem mover o card à mão): vai para Agendados ou volta
+      if (changedF.length && !row.stage) {
+        const { data: pipe } = await supabase.from("crm_pipelines").select("id, stages, fields").eq("id", data.pipeline_id).maybeSingle();
+        const sf = (pipe?.fields || []).find((x) => x.schedule);
+        if (sf && changedF.includes(sf.id) && await applySchedule(pipe, data, { fresh: true, by: by || undefined }).catch(() => false)) runStageAutomations(req.accountId, data, req.userName);
+      }
       if (changedF.length) runPipelineAutomations(req.accountId, data, { type: "field", fields: changedF }, req.userName).catch(() => {});
     }
     if (hist.length) { await pushHistory(data.id, hist); data.history = [...(data.history || []), ...hist.map((h) => ({ ...h, at: new Date().toISOString() }))]; }

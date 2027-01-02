@@ -532,7 +532,7 @@ function FunnelView({ ctx }) {
                           {chipsF.length > 0 && (
                             <div className="cc-chips">
                               {chipsF.map((f) => (
-                                f.alert ? <DueBadge key={f.id} date={l.custom[f.id]} /> : <span key={f.id} className="cc-chip" title={f.label}>{fmtField(f, l.custom[f.id])}</span>
+                                f.alert ? <DueBadge key={f.id} date={l.custom[f.id]} /> : <span key={f.id} className="cc-chip" title={f.label}>{f.schedule ? "Contato " : ""}{fmtField(f, l.custom[f.id])}</span>
                               ))}
                             </div>
                           )}
@@ -1009,7 +1009,7 @@ function LeadSheet({ ctx, lead, onClose, onSaved }) {
             const v = custom[fd.id] ?? "";
             const setV = (val) => setCustom((c) => ({ ...c, [fd.id]: val }));
             return (
-              <Row key={fd.id} label={fd.label} stack={fd.type === "textarea"}>
+              <Row key={fd.id} label={fd.schedule ? <span>{fd.label}<small style={{ display: "block", fontWeight: 400, color: "var(--text-muted)" }}>Data futura: fica em Agendados e volta no dia</small></span> : fd.label} stack={fd.type === "textarea"}>
                 {fd.type === "select" ? (
                   <SelectField fd={fd} value={v} onChange={setV} custom={custom} onAddOption={makeAddOption(ctx, curPipe, custom)} />
                 ) : isDocField(fd) ? (

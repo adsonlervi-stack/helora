@@ -1,3 +1,4 @@
+import { setPilotAccount } from "./pilot.js";
 import { startSignWatch } from "./signature.js";
 import PageLoader from "./components/PageLoader.jsx";
 import React, { useEffect, useState, useCallback, useRef } from "react";
@@ -221,6 +222,7 @@ export default function App() {
 
         // Super admin "dentro" de uma empresa: age como gestor dela.
         const acting = data.is_super_admin ? getActingAccount() : null;
+        setPilotAccount(acting?.id || data.account_id);
         setProfile({
           id: session.user.id,
           accountId: acting?.id || data.account_id,

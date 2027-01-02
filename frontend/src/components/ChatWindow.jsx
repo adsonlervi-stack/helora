@@ -1,3 +1,4 @@
+import { pilotOn } from "../pilot.js";
 import { askConfirm, askPrompt, notify } from "../dialogs.js";
 import { createPortal } from "react-dom";
 import HeloraMascot from "./HeloraMascot.jsx";
@@ -21,8 +22,8 @@ import { Sheet, Group, Row, Button } from "./ui.jsx";
 import TransferModal from "./TransferModal.jsx";
 
 // Separador de dia como no WhatsApp: Hoje, Ontem, dia da semana (até 6 dias) ou data.
-const dayKey = (t) => { if (!t) return null; const d = new Date(t); return isNaN(d) ? null : d.toDateString(); };
-function dayLabel(t) {
+export const dayKey = (t) => { if (!t) return null; const d = new Date(t); return isNaN(d) ? null : d.toDateString(); };
+export function dayLabel(t) {
   const d = new Date(t), now = new Date();
   const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((start(now) - start(d)) / 86400000);
@@ -975,6 +976,7 @@ export default function ChatWindow({
   className = ""
 }) {
   const isMuted = useMuted();
+  const closed = pilotOn() && !!conversation && conversation.status === "resolved" && !conversation.isGroup; // encerrada: só escreve depois de reabrir
   const [noteMode, setNoteMode] = useState(false);
   useEffect(() => { setNoteMode(false); }, [conversation?.id]);
   const [text, setText] = useState(() => DRAFTS.get(conversation?.id) || "");
@@ -1389,6 +1391,7 @@ export default function ChatWindow({
     setMenuId(null);
     if (action === "react") return onReact(m.id, emoji);
     if (action === "reply") {
+      if (closed) return notify("Conversa encerrada. Clique em Reabrir para responder.");
       setReplyTo(m);
       return inputRef.current?.focus();
     }
@@ -1446,6 +1449,7 @@ export default function ChatWindow({
   const stageFiles = async (list) => {
     const raws = [...(list || [])].slice(0, 10);
     if (!raws.length || offline) return;
+    if (closed) return notify("Conversa encerrada. Clique em Reabrir para enviar.");
     const files = await Promise.all(raws.map((r) => compressImage(r)));
     setPendingFile((cur) => {
       const add = files.map((f) => ({ file: f, url: URL.createObjectURL(f) }));
@@ -1538,6 +1542,7 @@ export default function ChatWindow({
                 : PLATFORM_LABELS[conversation.platform]}
               {conversation.departmentName ? ` · ${conversation.departmentName}` : ""}
               {conversation.assignedAgentName ? ` · com ${conversation.assignedAgentName}` : " · pendente"}
+              {conversation.code && <span className="att-code head" title="Código deste atendimento"> · #{conversation.code}</span>}
             </div>
           </div>
           </button>
@@ -1663,7 +1668,7 @@ export default function ChatWindow({
                 onStartChat={onStartChat}
                 onQuote={goToMessage}
                 onDeleteNote={m.extra?.byId === currentUserId && !String(m.id).startsWith("tmp-") ? onDeleteNote : undefined}
-                onButton={offline ? null : (b, msg) => onSend(b.text, signOn, quotedOf(msg))}
+                onButton={offline || closed ? null : (b, msg) => onSend(b.text, signOn, quotedOf(msg))}
               />
               </React.Fragment>
               );
@@ -1824,6 +1829,15 @@ export default function ChatWindow({
             )}
             {noteMode ? (
               <NoteComposer onSave={onAddNote} onClose={() => setNoteMode(false)} />
+            ) : closed ? (
+              <div className="closed-bar">
+                <span>Conversa encerrada. Reabra para voltar a falar com o cliente.</span>
+                <div>
+                  <button type="button" className="pill-btn" onClick={() => setNoteMode(true)}><StickyNote size={15} /> Nota interna</button>
+                  {conversation.platform === "whatsapp" && <button type="button" className="pill-btn" onClick={() => setShowSchedule(true)}><CalendarClock size={15} /> Agendar mensagem</button>}
+                  <button type="button" className="pill-btn primary" onClick={() => onSetStatus("open")}><RotateCcw size={15} /> Reabrir</button>
+                </div>
+              </div>
             ) : cloudCh && !cloudCh.windowOpen ? (
               <button type="button" className="wat-window" onClick={() => setTplOpen(true)}>
                 

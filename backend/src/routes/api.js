@@ -126,6 +126,10 @@ import {
   acceptLegal,
   buildAttendanceReport,
   listAttendances,
+  listClosedAttendances,
+  getAttendance,
+  setAttendanceReason,
+  openAttendanceCodes,
   updateDepartment,
   updateLabel,
   getPipelineStages,
@@ -835,7 +839,27 @@ router.get("/conversations", async (req, res) => {
     if (!onlineByChannel.has(c.channelId)) onlineByChannel.set(c.channelId, getOnlineJids(c.channelId));
     c.online = onlineByChannel.get(c.channelId).has(c.externalId);
   }
+  const codes = await openAttendanceCodes(req.accountId).catch(() => new Map());
+  for (const c of conversations) if (codes.has(c.id)) c.code = codes.get(c.id);
   res.json(conversations);
+});
+
+// Atendimentos encerrados (aba Fechados): um registro por atendimento, com código
+const viewerOf = (req) => ({ role: req.isSuperAdmin ? "owner" : req.role, userId: req.userId, departmentIds: req.departmentIds, superAdmin: !!req.isSuperAdmin });
+router.get("/attendances", async (req, res) => {
+  try { res.json(await listClosedAttendances(req.accountId, viewerOf(req), req.query)); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+router.get("/attendances/:id", async (req, res) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: "Atendimento não encontrado." });
+    const r = await getAttendance(req.accountId, viewerOf(req), req.params.id);
+    if (!r) return res.status(404).json({ error: "Atendimento não encontrado." });
+    if (r.denied) return res.status(403).json({ error: "Você não tem acesso a este atendimento." });
+    // Pode abrir a conversa de agora? (ela pode ter ido para outro setor ou atendente)
+    const c = await getConversationForList(req.accountId, r.attendance.conversationId, { role: viewerOf(req).role, departmentIds: req.departmentIds, userId: req.userId, superAdmin: !!req.isSuperAdmin });
+    res.json({ ...r, canOpen: !!c, conversationStatus: c?.status || r.attendance.conversationStatus });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // Uma conversa só, no mesmo formato da lista: o painel usa quando chega mensagem nova,
@@ -846,6 +870,8 @@ router.get("/conversations/:id/summary", async (req, res) => {
     const c = await getConversationForList(req.accountId, req.params.id, scope);
     if (!c) return res.status(404).json({ error: "Conversa não encontrada." });
     if (c.platform === "whatsapp" && !c.isGroup && c.channelId) c.online = getOnlineJids(c.channelId).has(c.externalId);
+    const code = c.status === "open" ? (await openAttendanceCodes(req.accountId).catch(() => new Map())).get(c.id) : null;
+    if (code) c.code = code;
     res.json(c);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1409,6 +1435,7 @@ router.post("/conversations/:id/status", async (req, res) => {
   const conversation = await updateConversation(req.accountId, req.params.id, { status, ...(closing ? { flowVars: { ...(before.flowVars || {}), __closedBy: req.userId } } : {}) });
   if (before.status !== status) {
     if (status === "resolved") await setConversationCloseInfo(req.accountId, req.params.id, reason?.id, req.body?.closeNote).catch(() => {});
+    if (status === "resolved") await setAttendanceReason(req.params.id, reason?.name, String(req.body?.closeNote || "").trim()).catch(() => {});
     const note = String(req.body?.closeNote || "").trim();
     await logConversationEvent(req.accountId, req.params.id, status === "resolved" ? "closed" : "reopened",
       status === "resolved"
